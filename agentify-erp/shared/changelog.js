@@ -6,6 +6,12 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.129', date: '2026-11-30', title: 'Simpler Super Admin console menu',
+    items: [
+      { text: 'The console menu now has 5 short sections (Overview, Customers, Money, Growth, System) and 13 pages. Pages that used to be separate menu items, such as Alerts, Renewals, Payment approvals, Plan margins and Backups, are now tabs along the top of their page. Every old link still works.', where: 'Console > left menu', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.128', date: '2026-11-28', title: 'Free AI credits for trial workspaces',
     items: [
       { text: 'New setting "Free AI credits for trial workspaces": give every trial a monthly number of AI credits so they can try Edit with AI and Creative Studio. Empty or 0 keeps trials without credits; a number set on one workspace still wins.', where: 'Console > AI > Budget and limits', audience: 'platform' },

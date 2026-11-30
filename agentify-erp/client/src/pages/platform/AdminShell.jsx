@@ -24,29 +24,43 @@ export function Allowed({ perm, children }) {
   return can(perm) ? children : <Empty title="You do not have access to this page" hint="Your role does not include it. Ask a Super Admin if you need it." />;
 }
 
-/** Navigation: [label, path, permission]. Groups and pages the user cannot use are hidden. */
+/** Navigation: sections hold pages; each page is a hub whose tabs are the screens that used to be separate menu items.
+ *  A tab is [label, path, permission]. Pages and tabs the signed-in user cannot use are hidden. Every old address still works. */
 export const NAV = [
-  { key: 'dash', label: 'Dashboard', icon: 'dashboard', items: [['Overview', '/platform', 'dashboard.view'], ['System health', '/platform/health', 'system.view'], ['Alerts', '/platform/notifications', 'dashboard.view'], ["What's new", '/platform/whats-new', 'self']] },
-  { key: 'ws', label: 'Workspaces', icon: 'building', items: [['All workspaces', '/platform/workspaces', 'workspaces.view'], ['Brands', '/platform/brands', 'workspaces.view'], ['Active', '/platform/workspaces?status=active', 'workspaces.view'], ['Free trials', '/platform/workspaces?status=trial', 'workspaces.view'], ['Paying', '/platform/workspaces?status=paying', 'workspaces.view'], ['Need attention', '/platform/workspaces?status=attention', 'workspaces.view'], ['Suspended', '/platform/workspaces?status=suspended', 'workspaces.view'], ['Cancelled', '/platform/workspaces?status=cancelled', 'workspaces.view'], ['Data deleted', '/platform/workspaces?status=deleted', 'workspaces.view']] },
-  { key: 'subs', label: 'Plans & Subscriptions', icon: 'layers', items: [['Plans, add-ons & coupons', '/platform/plans', 'billing.view'], ['Plan margins', '/platform/plans/margin', 'billing.view'], ['Launch offer', '/platform/plans/launch-offer', 'billing.view'], ['Renewals & expiry', '/platform/expiry', 'workspaces.view'], ['Storage & quotas', '/platform/storage', 'billing.view'], ['Subscription history', '/platform/subscriptions/history', 'billing.view']] },
-  { key: 'billing', label: 'Billing & Payments', icon: 'wallet', items: [['Transactions & invoices', '/platform/transactions', 'billing.view'], ['Payment approvals', '/platform/payments', 'billing.view'], ['Billing mail & receipts', '/platform/billing/mail', 'billing.view'], ['Stripe configuration', '/platform/billing/stripe', 'billing.configure'], ['Payment gateways', '/platform/billing/gateways', 'billing.configure'], ['Local payment accounts', '/platform/billing/accounts', 'billing.view'], ['Reconciliation', '/platform/reconciliation', 'billing.view']] },
-  { key: 'reports', label: 'Reports & Analytics', icon: 'chart', items: [['Revenue & subscriptions', '/platform/finance', 'finance.view'], ['AI', '/platform/ai-usage', 'finance.view'], ['Cost & profit', '/platform/profit', 'finance.view'], ['Website analytics', '/platform/analytics', 'analytics.view'], ['Reports & exports', '/platform/reports', 'dashboard.view']] },
-  { key: 'marketing', label: 'Marketing', icon: 'task', items: [['Content calendar', '/platform/content', 'content.calendar'], ['Blog agent', '/platform/blog-agent', 'content.manage']] },
-  { key: 'growth', label: 'Website builder', icon: 'globe', items: [['Landing page editor', '/platform/website/visual', 'content.manage'], ['Content, partners & legal', '/platform/website', 'content.manage'], ['Free websites', '/platform/free-sites', 'system.view'], ['Customer reviews', '/platform/reviews', 'content.manage'], ['Demo requests', '/platform/demo-requests', 'workspaces.view'], ['Announcements & releases', '/platform/announcements', 'dashboard.view']] },
-  { key: 'support', label: 'Support', icon: 'chat', items: [['Support desk', '/platform/support', 'support.manage'], ['Support knowledge', '/platform/support-knowledge', 'system.view']] },
-  { key: 'mailbox', label: 'Mailbox', icon: 'mail', items: [['Inbox', '/platform/mailbox', 'mailbox.manage'], ['Sent log', '/platform/mailbox/sent', 'mailbox.manage'], ['Settings', '/platform/mailbox/settings', 'mailbox.manage'], ['Tenant email', '/platform/email', 'system.view']] },
-  { key: 'security', label: 'Security & Access', icon: 'shield', items: [['Console users & roles', '/platform/admins', 'admins.manage'], ['Active sessions', '/platform/security/sessions', 'self'], ['Sign-in history', '/platform/security/logins', 'audit.view'], ['Two-factor sign-in', '/platform/security', 'self'], ['Email safety', '/platform/security/email', 'system.view']] },
-  { key: 'system', label: 'System', icon: 'settings', items: [['Platform setup', '/platform/setup', 'system.view'], ['Integrations', '/platform/integrations', 'system.view'], ['Social posting', '/platform/social-posting', 'finance.view'], ['Regions', '/platform/regions', 'regions.support'], ['Mobile app', '/platform/mobile-app', 'system.view'], ['Template library', '/platform/library', 'library.manage'], ['Training videos', '/platform/training-videos', 'system.view'], ['Maintenance & errors', '/platform/maintenance', 'system.view'], ['Backups', '/platform/backups', 'system.view']] },
-  { key: 'audit', label: 'Audit', icon: 'history', items: [['Audit log', '/platform/audit', 'audit.view']] },
+  { section: 'Overview', pages: [
+    { key: 'overview', label: 'Overview', icon: 'dashboard', tabs: [['Overview', '/platform', 'dashboard.view'], ['Alerts', '/platform/notifications', 'dashboard.view'], ["What's new", '/platform/whats-new', 'self']] },
+  ] },
+  { section: 'Customers', pages: [
+    { key: 'ws', label: 'Workspaces', icon: 'building', tabs: [['Workspaces', '/platform/workspaces', 'workspaces.view'], ['Renewals & expiry', '/platform/expiry', 'workspaces.view'], ['Brands', '/platform/brands', 'workspaces.view']] },
+    { key: 'leads', label: 'Leads & reviews', icon: 'user', tabs: [['Demo requests', '/platform/demo-requests', 'workspaces.view'], ['Customer reviews', '/platform/reviews', 'content.manage']] },
+  ] },
+  { section: 'Money', pages: [
+    { key: 'billing', label: 'Billing', icon: 'wallet', tabs: [['Transactions & invoices', '/platform/transactions', 'billing.view'], ['Payment approvals', '/platform/payments', 'billing.view'], ['Reconciliation', '/platform/reconciliation', 'billing.view'], ['Billing mail', '/platform/billing/mail', 'billing.view'], ['Stripe', '/platform/billing/stripe', 'billing.configure'], ['Payment gateways', '/platform/billing/gateways', 'billing.configure'], ['Local accounts', '/platform/billing/accounts', 'billing.view']] },
+    { key: 'plans', label: 'Plans', icon: 'layers', tabs: [['Plans, add-ons & coupons', '/platform/plans', 'billing.view'], ['Plan margins', '/platform/plans/margin', 'billing.view'], ['Launch offer', '/platform/plans/launch-offer', 'billing.view'], ['Storage & quotas', '/platform/storage', 'billing.view'], ['Subscription history', '/platform/subscriptions/history', 'billing.view']] },
+    { key: 'reports', label: 'Reports', icon: 'chart', tabs: [['Revenue & subscriptions', '/platform/finance', 'finance.view'], ['AI', '/platform/ai-usage', 'finance.view'], ['Cost & profit', '/platform/profit', 'finance.view'], ['Website analytics', '/platform/analytics', 'analytics.view'], ['Reports & exports', '/platform/reports', 'dashboard.view']] },
+  ] },
+  { section: 'Growth', pages: [
+    { key: 'website', label: 'Website & content', icon: 'globe', tabs: [['Landing page editor', '/platform/website/visual', 'content.manage'], ['Content, partners & legal', '/platform/website', 'content.manage'], ['Free websites', '/platform/free-sites', 'system.view'], ['Content calendar', '/platform/content', 'content.calendar'], ['Blog agent', '/platform/blog-agent', 'content.manage'], ['Social posting', '/platform/social-posting', 'finance.view'], ['Announcements & releases', '/platform/announcements', 'dashboard.view']] },
+    { key: 'support', label: 'Support', icon: 'chat', tabs: [['Support desk', '/platform/support', 'support.manage'], ['Support knowledge', '/platform/support-knowledge', 'system.view']] },
+    { key: 'mailbox', label: 'Mailbox', icon: 'mail', tabs: [['Inbox', '/platform/mailbox', 'mailbox.manage'], ['Sent log', '/platform/mailbox/sent', 'mailbox.manage'], ['Settings', '/platform/mailbox/settings', 'mailbox.manage'], ['Workspace email', '/platform/email', 'system.view']] },
+  ] },
+  { section: 'System', pages: [
+    { key: 'health', label: 'Health & backups', icon: 'bolt', tabs: [['System health', '/platform/health', 'system.view'], ['Maintenance & errors', '/platform/maintenance', 'system.view'], ['Backups', '/platform/backups', 'system.view']] },
+    { key: 'setup', label: 'Setup', icon: 'settings', tabs: [['Platform setup', '/platform/setup', 'system.view'], ['Integrations', '/platform/integrations', 'system.view'], ['Regions', '/platform/regions', 'regions.support'], ['Mobile app', '/platform/mobile-app', 'system.view'], ['Template library', '/platform/library', 'library.manage'], ['Training videos', '/platform/training-videos', 'system.view']] },
+    { key: 'team', label: 'Team & security', icon: 'shield', tabs: [['Console users & roles', '/platform/admins', 'admins.manage'], ['Two-factor sign-in', '/platform/security', 'self'], ['Active sessions', '/platform/security/sessions', 'self'], ['Sign-in history', '/platform/security/logins', 'audit.view'], ['Email safety', '/platform/security/email', 'system.view']] },
+    { key: 'audit', label: 'Audit log', icon: 'history', tabs: [['Audit log', '/platform/audit', 'audit.view']] },
+  ] },
 ];
 
-const isActive = (loc, to) => {
-  const [p, q] = to.split('?');
-  if (q) return loc.pathname === p && loc.search === `?${q}`;
-  if (p === '/platform') return loc.pathname === '/platform' || loc.pathname === '/platform/';
-  if (p === '/platform/security' || p === '/platform/mailbox' || p === '/platform/website' || p === '/platform/support') return loc.pathname === p || loc.pathname === `${p}/`;
-  return p === '/platform/workspaces' ? loc.pathname.startsWith(p) && !loc.search.includes('status=') : loc.pathname.startsWith(p);
+/** How well a tab's address matches the current page: 0 = no match, longer matching address = better. */
+const score = (loc, to) => {
+  const p = to.split('?')[0];
+  const here = loc.pathname.replace(/\/$/, '') || '/';
+  if (p === '/platform') return here === '/platform' ? 1 : 0;
+  if (here === p) return 1000 + p.length;
+  return here.startsWith(`${p}/`) ? p.length : 0;
 };
+const bestTab = (loc, tabs) => tabs.reduce((best, t, i) => { const sc = score(loc, t[1]); return sc > best.sc ? { i, sc } : best; }, { i: -1, sc: 0 }).i;
 
 function GlobalSearch() {
   const nav = useNavigate();
@@ -108,16 +122,15 @@ function Bell() {
 export default function AdminShell({ me, onSignOut, onChangePassword, children }) {
   const loc = useLocation();
   const can = (perm) => perm === 'self' || me.permissions?.includes(perm);
-  const nav_ = NAV.map((g) => ({ ...g, items: g.items.filter(([, , perm]) => can(perm)) })).filter((g) => g.items.length);
+  // sections > pages > tabs, keeping only what this user's role allows
+  const nav_ = NAV.map((sec) => ({ ...sec, pages: sec.pages.map((pg) => ({ ...pg, tabs: pg.tabs.filter(([, , perm]) => can(perm)) })).filter((pg) => pg.tabs.length) })).filter((sec) => sec.pages.length);
+  const allPages = nav_.flatMap((sec) => sec.pages);
+  const curPage = allPages.map((pg) => ({ pg, i: bestTab(loc, pg.tabs) })).filter((x) => x.i >= 0).sort((x, y) => score(loc, y.pg.tabs[y.i][1]) - score(loc, x.pg.tabs[x.i][1]))[0];
   const nav = useNavigate();
   const [collapsed, setCollapsed] = useState(() => store.get('pa-collapsed', false));
   const [mobile, setMobile] = useState(false);
-  const [open, setOpen] = useState(() => store.get('pa-groups', { dash: true, ws: true }));
   useEffect(() => { store.set('pa-collapsed', collapsed); }, [collapsed]);
-  useEffect(() => { store.set('pa-groups', open); }, [open]);
   useEffect(() => { setMobile(false); }, [loc.pathname, loc.search]);
-  // the group holding the current page always shows its pages
-  useEffect(() => { const g = nav_.find((x) => x.items.some(([, to]) => isActive(loc, to))); if (g && !open[g.key]) setOpen((o) => ({ ...o, [g.key]: true })); }, [loc.pathname, loc.search]); // eslint-disable-line react-hooks/exhaustive-deps
   const initials = (me.name || me.email || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join('');
   return (
     <div className={`pa ${collapsed ? 'collapsed' : ''} ${mobile ? 'mobile-open' : ''}`}>
@@ -125,22 +138,15 @@ export default function AdminShell({ me, onSignOut, onChangePassword, children }
       <aside className="pa-side" aria-label="Super admin navigation">
         <div className="pa-brand"><div className="pa-logo"><LogoMark size={36} title="Agentify ERP" /></div><div className="pa-brand-text"><b>AGENTIFY</b><small>ERP · Super Admin</small></div></div>
         <nav className="pa-nav">
-          {nav_.map((g) => {
-            const activeGroup = g.items.some(([, to]) => isActive(loc, to));
-            const single = g.items.length === 1;
-            if (single || collapsed) {
-              const [label, to] = single ? g.items[0] : [g.label, g.items[0][1]];
-              return <Link key={g.key} to={to} className={`pa-link ${activeGroup ? 'active' : ''}`} title={collapsed ? g.label : undefined}><Icon name={g.icon} size={18} /><span className="pa-label">{single ? label : g.label}</span></Link>;
-            }
-            return (
-              <div key={g.key}>
-                <button className={`pa-group-btn ${open[g.key] ? 'open' : ''} ${activeGroup ? 'active' : ''}`} aria-expanded={!!open[g.key]} onClick={() => setOpen((o) => ({ ...o, [g.key]: !o[g.key] }))}>
-                  <Icon name={g.icon} size={18} /><span className="pa-label">{g.label}</span><Icon name="chevD" size={14} className="pa-caret" />
-                </button>
-                {open[g.key] && <div className="pa-sub">{g.items.map(([label, to]) => <Link key={to} to={to} className={`pa-link ${isActive(loc, to) ? 'active' : ''}`} aria-current={isActive(loc, to) ? 'page' : undefined}>{label}</Link>)}</div>}
-              </div>
-            );
-          })}
+          {nav_.map((sec) => (
+            <div key={sec.section} className="pa-sec">
+              <div className="pa-sec-label">{sec.section}</div>
+              {sec.pages.map((pg) => {
+                const on = curPage?.pg.key === pg.key;
+                return <Link key={pg.key} to={pg.tabs[0][1]} className={`pa-link ${on ? 'active' : ''}`} title={collapsed ? pg.label : undefined} aria-current={on ? 'page' : undefined}><Icon name={pg.icon} size={18} /><span className="pa-label">{pg.label}</span></Link>;
+              })}
+            </div>
+          ))}
         </nav>
         <button className="pa-link pa-collapse" onClick={() => setCollapsed((c) => !c)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}><Icon name={collapsed ? 'chevR' : 'chevL'} size={16} /><span className="pa-label">Collapse sidebar</span></button>
         <div className="pa-me">
@@ -171,6 +177,11 @@ export default function AdminShell({ me, onSignOut, onChangePassword, children }
         <main className="pa-content">
           {me.maintenance && <div className="alert warn" style={{ marginBottom: 12 }} role="status">Maintenance mode is on: every workspace is closed to customers. <Link to="/platform/maintenance">Manage</Link></div>}
           {me.mfa_setup_needed && <div className="alert err" style={{ marginBottom: 12 }} role="alert">Two-factor sign-in is required for console users. Set it up to use the rest of the console. <Link to="/platform/security">Set up now</Link></div>}
+          {curPage && curPage.pg.tabs.length > 1 && (
+            <nav className="pa-tabs" aria-label={`${curPage.pg.label} sections`}>
+              {curPage.pg.tabs.map(([label, to], i) => <Link key={to} to={to} className={`pa-tab ${i === curPage.i ? 'active' : ''}`} aria-current={i === curPage.i ? 'page' : undefined}>{label}</Link>)}
+            </nav>
+          )}
           <MeContext.Provider value={me}>{children}</MeContext.Provider>
         </main>
       </div>
