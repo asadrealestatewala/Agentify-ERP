@@ -660,6 +660,44 @@ r.get('/finance/export', requireOperator, need('finance.view'), need('workspaces
   res.send(file.body);
 }));
 r.get('/health', requireOperator, need('system.view'), (_req, res) => res.json(health()));
+// The Overview home: a few headline numbers plus one live line per module, each only when the role can see that module.
+r.get('/home', requireOperator, need('dashboard.view'), asyncH((req, res) => {
+  const db = platformDb();
+  const one = (sql, ...a) => { try { return db.prepare(sql).get(...a); } catch { return null; } };
+  const out = { modules: {} };
+  const d = dashboard({ range: 'month' }, req);
+  const k = d.kpis || {};
+  const pick = (x) => (x ? { value: x.value ?? null, link: x.link || null } : null);
+  out.kpis = { total: pick(k.total_workspaces), paying: pick(k.paying_workspaces), trials: pick(k.trial_workspaces), attention: null, received: null, currency: k.currency || null };
+  if (can(req.operator, 'finance.view') && k.net_received && !k.net_received.hidden) out.kpis.received = { value: k.net_received.value ?? 0, link: k.net_received.link || '/platform/transactions' };
+  if (can(req.operator, 'billing.view')) {
+    const p = one("SELECT COUNT(*) n FROM payment_submissions WHERE status='pending'");
+    out.modules.billing = { pending: p?.n ?? 0 };
+  }
+  try { generateNotifications(req); } catch { /* alerts are best effort here */ }
+  const alerts = listNotifications(req.operator.id).items.filter((n) => !n.resolved);
+  out.kpis.attention = { value: alerts.filter((n) => n.severity !== 'info').length, link: '/platform/notifications' };
+  out.attention = alerts.slice(0, 6).map((n) => ({ id: n.id, severity: n.severity, title: n.title, body: n.body, link: n.link }));
+  if (can(req.operator, 'support.manage')) {
+    const t = one("SELECT SUM(status='open') open, SUM(status='open' AND first_response_at IS NULL) unanswered FROM support_tickets");
+    out.modules.support = { open: t?.open ?? 0, unanswered: t?.unanswered ?? 0 };
+  }
+  if (can(req.operator, 'workspaces.view')) {
+    const r2 = one("SELECT COUNT(*) n FROM demo_requests WHERE status='new'");
+    out.modules.leads = { new_requests: r2?.n ?? 0 };
+  }
+  if (can(req.operator, 'finance.view')) {
+    const today = new Date(); const day = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())).toISOString();
+    const a = one('SELECT COUNT(*) n FROM ai_usage WHERE at>=?', day);
+    out.modules.ai = { calls_today: a?.n ?? 0, switched_off: aiu.flag('ai_kill_switch') };
+  }
+  if (can(req.operator, 'system.view')) {
+    const checks = health().checks || [];
+    out.modules.health = { problems: checks.filter((c) => c.state === 'unhealthy' || c.state === 'degraded').length, checks: checks.length };
+  }
+  out.activity = can(req.operator, 'audit.view') ? db.prepare('SELECT id, admin, action, created_at FROM platform_audit ORDER BY id DESC LIMIT 8').all() : null;
+  res.json(out);
+}));
 r.get('/notifications', requireOperator, need('dashboard.view'), asyncH((req, res) => { generateNotifications(req); res.json(listNotifications(req.operator.id, { all: req.query.all === '1' })); }));
 r.post('/notifications/read', requireOperator, need('dashboard.view'), asyncH((req, res) => res.json({ marked: markRead(req.operator.id, req.body?.ids) })));
 r.get('/search', requireOperator, need('dashboard.view'), (req, res) => res.json(search(req.query.q)));

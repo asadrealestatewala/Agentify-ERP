@@ -67,7 +67,7 @@ export function Dashboard() {
   ];
   return (
     <>
-      <PageTitle title="Overview" sub={d ? `${d.range.from} to ${d.range.to} (${d.range.timezone}) · compared with ${d.range.prev_from} to ${d.range.prev_to}` : 'Platform performance at a glance'}>
+      <PageTitle title="Platform report" sub={d ? `${d.range.from} to ${d.range.to} (${d.range.timezone}) · compared with ${d.range.prev_from} to ${d.range.prev_to}` : 'Every platform figure and chart for the period you pick'}>
         <select className="input" style={{ width: 170 }} value={q.range} onChange={(e) => setQ({ ...q, range: e.target.value })} aria-label="Date range">{RANGE_LABELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         {q.range === 'custom' && <><input type="date" className="input" value={q.from} onChange={(e) => setQ({ ...q, from: e.target.value })} aria-label="From" /><input type="date" className="input" value={q.to} onChange={(e) => setQ({ ...q, to: e.target.value })} aria-label="To" /></>}
       </PageTitle>
