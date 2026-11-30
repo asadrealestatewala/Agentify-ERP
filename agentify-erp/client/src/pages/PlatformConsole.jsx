@@ -34,6 +34,7 @@ import EmailOps from './platform/EmailOps.jsx';
 import { RegionsPage } from "./platform/Regions.jsx";
 import WhatsNew from './WhatsNew.jsx';
 import FreeSitesPage from './platform/FreeSites.jsx';
+import HomePage from './platform/Home.jsx';
 
 const A = '/api/platform/admin';
 const LINK = { background: 'none', border: 0, padding: 0, color: 'var(--primary)', cursor: 'pointer', font: 'inherit', textDecoration: 'underline' };
@@ -503,7 +504,8 @@ function ConsoleRoutes() {
   return (
     <>
       <Routes>
-        <Route index element={can('dashboard.view') || !can('content.calendar') ? <Allowed perm="dashboard.view"><Dashboard /></Allowed> : <Navigate to="/platform/content" replace />} />
+        <Route index element={can('dashboard.view') || !can('content.calendar') ? <Allowed perm="dashboard.view"><HomePage /></Allowed> : <Navigate to="/platform/content" replace />} />
+        <Route path="report" element={<Allowed perm="dashboard.view"><Dashboard /></Allowed>} />
         <Route path="profit" element={<Allowed perm="finance.view"><CostProfitPage /></Allowed>} />
         <Route path="storage" element={<Allowed perm="billing.view"><StoragePage /></Allowed>} />
         <Route path="brands" element={<Allowed perm="workspaces.view"><BrandsPage /></Allowed>} />
