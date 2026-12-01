@@ -6,6 +6,12 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.136', date: '2026-12-01', title: 'Gold seal on the partner certificate',
+    items: [
+      { text: 'The Agentify Partner Network certificate now carries a gold official seal with the Agentify house mark beside the authorised signatory. Download the certificate again to get the new version.', where: 'Menu > Plan & billing > Partner certificate and badges', guide: 'partner-certificate' },
+    ],
+  },
+  {
     version: 'v1.135', date: '2026-12-01', title: 'Partner certificate download fixed',
     items: [
       { text: 'The "Download certificate" button for the Agentify Partner Network certificate now downloads the PDF instead of showing an error.', where: 'Menu > Plan & billing > Partner certificate and badges', guide: 'partner-certificate' },
