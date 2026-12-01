@@ -7,6 +7,7 @@ import { api } from '../../api.js';
 import { useToast } from '../../context.jsx';
 import { A, PageTitle } from './AdminShell.jsx';
 import { fmtWhen } from './dates.js';
+import FilterTabs from './FilterTabs.jsx';
 
 const n0 = (v) => Number(v || 0).toLocaleString();
 const limitText = (v) => (v == null ? 'Unlimited' : n0(v));
@@ -332,9 +333,9 @@ export function TransactionsPage() {
       </PageTitle>
       <Card flush title={d ? `${d.total} record${d.total === 1 ? '' : 's'}${Object.keys(d.paid_totals).length ? ` · paid ${Object.entries(d.paid_totals).map(([c, v]) => `${c} ${n0(v)}`).join(' · ')}` : ''}${Object.keys(d.refund_totals || {}).length ? ` · refunded ${Object.entries(d.refund_totals).map(([c, v]) => `${c} ${n0(v)}`).join(' · ')}` : ''}` : 'Loading'} actions={<>
         <input className="input" style={{ width: 220 }} placeholder="Reference or workspace" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value, page: 0 })} aria-label="Search transactions" />
-        <select className="input" style={{ width: 190 }} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value, page: 0 })} aria-label="Status">{TX_STATUS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         <select className="input" style={{ width: 160 }} value={f.method} onChange={(e) => setF({ ...f, method: e.target.value, page: 0 })} aria-label="Method"><option value="">Any method</option>{['stripe', 'bank', 'raast', 'easypaisa', 'jazzcash', 'sadapay', 'nayapay', 'manual'].map((m) => <option key={m}>{m}</option>)}</select>
       </>}>
+        <FilterTabs label="Status" value={f.status} onChange={(v) => setF({ ...f, status: v, page: 0 })} tabs={TX_STATUS.map(([v, l]) => [v, v ? l : 'All'])} />
         <ErrorBox error={err} />
         {!d ? (!err && <Loading />) : !d.rows.length ? <Empty title="No transactions match" /> : (
           <div className="table-wrap"><table className="t"><thead><tr><th>Date</th><th>Workspace</th><th>Reference</th><th>Method</th><th className="right">Amount</th><th>Payment</th><th>Invoice</th><th>Covers</th></tr></thead><tbody>

@@ -5,7 +5,8 @@ import { useToast } from '../context.jsx';
 import Icon from '../components/Icon.jsx';
 import TwoFactor from '../components/TwoFactor.jsx';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { Workspaces, WorkspaceDetail, Expiry, FILTERS } from './SuperAdmin.jsx';
+import { Workspaces, WorkspaceDetail, Expiry } from './SuperAdmin.jsx';
+import FilterTabs from './platform/FilterTabs.jsx';
 import AdminShell, { PageTitle, Allowed, useCan } from './platform/AdminShell.jsx';
 import { fmtDay, fmtWhen } from './platform/dates.js';
 import MobileAppPage from './platform/MobileApp.jsx';
@@ -287,15 +288,21 @@ function Payments() {
   const [ask, setAsk] = useState(null);
   const load = useCallback(() => api.get('/api/platform/payments').then(setRows).catch((e) => toast(e.message, 'err')), [toast]);
   useEffect(() => { load(); }, [load]);
+  const [tab, setTab] = useState(null);
   if (!rows) return <Loading />;
+  const count = (k) => (k === 'all' ? rows.length : rows.filter((r) => r.status === k).length);
+  // open on the payments still waiting, unless there are none
+  const cur = tab || (count('pending') ? 'pending' : 'all');
+  const shown = cur === 'all' ? rows : rows.filter((r) => r.status === cur);
   const decide = async () => {
     try { await api.post(`/api/platform/payments/${ask.s.id}/${ask.act}`, { note }); setAsk(null); setNote(''); load(); toast(ask.act === 'approve' ? 'Payment approved' : 'Payment rejected'); } catch (e) { toast(e.message, 'err'); }
   };
   return (
-    <Card flush>
-      {!rows.length ? <Empty title="No payments submitted" hint="Customers who pay by Raast, Easypaisa, JazzCash, SadaPay, NayaPay or bank transfer appear here." /> : (
+    <Card flush title={`${shown.length} payment${shown.length === 1 ? '' : 's'}`}>
+      {rows.length > 0 && <FilterTabs label="Payment status" value={cur} onChange={setTab} tabs={[['pending', 'Waiting for you', count('pending')], ['approved', 'Approved', count('approved')], ['rejected', 'Rejected', count('rejected')], ['all', 'All', count('all')]]} />}
+      {!rows.length ? <Empty title="No payments submitted" hint="Customers who pay by Raast, Easypaisa, JazzCash, SadaPay, NayaPay or bank transfer appear here." /> : !shown.length ? <Empty title="Nothing in this tab" hint="Pick another tab above to see other payments." /> : (
         <div className="table-wrap"><table className="t"><thead><tr><th>Date</th><th>Workspace</th><th>Plan</th><th>Method</th><th>Amount</th><th>Reference</th><th>Status</th><th /></tr></thead><tbody>
-          {rows.map((s) => (
+          {shown.map((s) => (
             <tr key={s.id}>
               <td className="nowrap">{fmtDay(s.created_at)}</td><td><b>{s.tenant_name}</b><div className="muted">{s.slug}</div></td>
               <td style={{ textTransform: 'capitalize' }}>{s.plan} / {s.interval}</td><td>{s.method}</td><td className="mono nowrap">{s.currency} {Number(s.amount).toLocaleString()}</td>
@@ -498,7 +505,6 @@ function ConsoleRoutes() {
   const loc = useLocation();
   const open = (id) => nav(`/platform/workspaces/${id}${loc.search}`);
   const wsMatch = loc.pathname.match(/^\/platform\/workspaces\/(\d+)/);
-  const filterLabel = FILTERS.find(([k]) => k === new URLSearchParams(loc.search).get('status'))?.[1] || 'All workspaces';
   const can = useCan();
   const page = (title, sub, el) => <><PageTitle title={title} sub={sub} />{el}</>;
   return (
@@ -518,7 +524,7 @@ function ConsoleRoutes() {
         <Route path="health" element={<Allowed perm="system.view"><HealthPage /></Allowed>} />
         <Route path="notifications" element={<Allowed perm="dashboard.view"><NotificationsPage /></Allowed>} />
         <Route path="setup" element={<Allowed perm="system.view"><SetupPage /></Allowed>} />
-        <Route path="workspaces/*" element={<Allowed perm="workspaces.view">{page(filterLabel, 'Every company on the platform, with setup progress, usage and access dates. Click a row to manage it.', <Workspaces onOpen={open} />)}</Allowed>} />
+        <Route path="workspaces/*" element={<Allowed perm="workspaces.view">{page('Workspaces', 'Every company on the platform, with setup progress, usage and access dates. Click a row to manage it.', <Workspaces onOpen={open} />)}</Allowed>} />
         <Route path="expiry" element={<Allowed perm="workspaces.view">{page('Renewals & expiry', 'Trials and paid periods by how soon they end.', <Expiry onOpen={open} />)}</Allowed>} />
         <Route path="plans/margin" element={<Allowed perm="billing.view">{page('Plan margins', 'What each tier earns after AI, storage, fixed costs, payment fees, tax and the commission estimate.', <PlanMarginPage />)}</Allowed>} />
         <Route path="plans/launch-offer" element={<Allowed perm="billing.view">{page('Launch offer', 'A discount on the first months, shown on the landing page and charged automatically at checkout.', <LaunchOfferPage />)}</Allowed>} />

@@ -6,6 +6,12 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.131', date: '2026-12-01', title: 'Filter tabs with counts on console lists',
+    items: [
+      { text: 'Workspaces, Payment approvals, Transactions and the Support desk now have one row of filter tabs above the list, with the number in each tab (for example All 12, Free trials 3, Need attention 2). Payment approvals opens on the payments waiting for you.', where: 'Console > Workspaces, Billing and Support', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.130', date: '2026-11-30', title: 'New console Overview',
     items: [
       { text: 'The console Overview now shows what needs you today: five plain numbers (workspaces, paying, free trials, money received this month, open alerts), a shortcut card per area with one live line (payments to confirm, open support tickets, new demo requests, AI use today, system checks), a "Needs attention" list and recent console activity. The full set of figures and charts moved to Reports > Platform report.', where: 'Console > Overview', audience: 'platform' },

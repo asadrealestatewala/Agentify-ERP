@@ -8,6 +8,7 @@ import { useToast } from '../../context.jsx';
 import { A, PageTitle } from './AdminShell.jsx';
 import { PRIORITIES, STATUSES, LANG_NAMES, st } from '../../../../shared/supportDesk.js';
 import { fmtWhen as when } from './dates.js';
+import FilterTabs from './FilterTabs.jsx';
 
 const SLA_TONE = { met: 'ok', ok: 'ok', at_risk: 'warn', breached: 'bad' };
 const SLA_WORD = { met: 'met', ok: 'on track', at_risk: 'due soon', breached: 'overdue' };
@@ -123,10 +124,9 @@ export default function SupportDesk() {
       {sel ? <Ticket id={sel} onClose={() => { setSel(null); load(); }} onChanged={load} /> : <>
         <FoldCard id="support-queue" title="Ticket queue" defaultOpen tone={c?.unread ? 'warn' : 'ok'}
           summary={c ? `${c.open} open · ${c.pending} waiting on the customer · ${c.unread} unread · ${c.solved} solved` : 'Loading…'}>
-          <div className="row wrap" style={{ gap: 8, alignItems: 'flex-end', marginBottom: 10 }}>
-            <Field label="Show"><select className="input" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
-              <option value="active">Open and waiting</option>{STATUSES.map((s) => <option key={s} value={s}>{st('en', `st.${s}`)}</option>)}<option value="">All</option>
-            </select></Field>
+          <FilterTabs bare label="Ticket status" value={f.status} onChange={(v) => setF({ ...f, status: v })} tabs={[['active', 'Open and waiting', c ? c.open + c.pending : null], ['open', 'Open', c?.open], ['pending', 'Waiting on customer', c?.pending], ['solved', 'Solved', c?.solved], ['closed', 'Closed', c?.closed], ['', 'All', c ? c.open + c.pending + c.solved + c.closed : null]]} />
+          <div className="row wrap" style={{ gap: 8, alignItems: 'flex-end', margin: '12px 0 10px' }}>
+
             <Field label="Priority"><select className="input" value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })}><option value="">Any</option>{PRIORITIES.map((p) => <option key={p} value={p}>{st('en', `pri.${p}`)}</option>)}</select></Field>
             <Field label="Search"><input className="input" placeholder="Subject, workspace or e-mail" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} /></Field>
             <button className="btn info" onClick={load}>Refresh</button>
