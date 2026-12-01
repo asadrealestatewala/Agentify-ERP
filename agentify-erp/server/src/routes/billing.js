@@ -46,7 +46,7 @@ r.get('/status', (req, res) => {
 
 r.get('/', can('settings', 'view'), (req, res) => res.json({ ...summary(req), invoices: req.tenant.is_legacy ? [] : invoicesFor(req.tenant.id), payments: req.tenant.is_legacy ? [] : submissionsFor(req.tenant.id),
   refunds: req.tenant.is_legacy ? [] : refundsFor(req.tenant.id), addons: listAddons({ activeOnly: true, product: req.tenant.product === 'bundle' ? null : req.tenant.product }),
-  my_addons: req.tenant.is_legacy ? [] : tenantAddons(req.tenant.id), card_portal: req.tenant.billing_provider === 'stripe', history: req.tenant.is_legacy ? [] : paymentHistory(req.tenant.id) }));
+  my_addons: req.tenant.is_legacy ? [] : tenantAddons(req.tenant.id), card_portal: ['stripe', 'paddle'].includes(req.tenant.billing_provider), history: req.tenant.is_legacy ? [] : paymentHistory(req.tenant.id) }));
 
 /** The plan card: plan name, credits left, posts left, emails left, reel length and features, plus the plans to upgrade to. */
 r.get('/allowance', can('settings', 'view'), asyncH((req, res) => {

@@ -12,8 +12,9 @@ import crypto from 'node:crypto';
 import { PLANS, graceDays, assertSellable, isInterval, intervalMonths } from './plans.js';
 import { recordSubscriptionChange } from './subscriptions.js';
 import { bad, HttpError } from '../util.js';
-import { platformDb, getTenant, getTenantBySlug, logTenantEvent } from '../platform.js';
+import { platformDb, getTenant, getTenantBySlug, logTenantEvent, BASE_DOMAIN, isMultiTenant } from '../platform.js';
 import * as stripe from './stripe.js';
+import * as paddle from './paddle.js';
 import { PROVIDERS } from '../gateways/providers.js';
 import { platformGatewayOffers } from './platformGateways.js';
 import { sendMail, layout } from './mailer.js';
@@ -123,7 +124,7 @@ export function applyBillingEvent(provider, ev) {
   // one receipt per paid invoice (the key is the provider's invoice id, so a retried webhook cannot send a second one)
   if (ev.invoice?.id && String(ev.invoice.status || 'paid') === 'paid' && Number(ev.invoice.amount) > 0) {
     const t2 = getTenant(tenant.id);
-    void sendPaymentReceipt(`invoice:${provider}:${ev.invoice.id}`, { tenant_id: tenant.id, to: t2.owner_email, amount: ev.invoice.amount, currency: ev.invoice.currency || 'USD', plan: t2.plan, interval: t2.billing_interval, method: provider === 'stripe' ? 'Card' : provider, reference: ev.invoice.id, period_end: iso(ev.invoice.period_end) || iso(t2.current_period_end) });
+    void sendPaymentReceipt(`invoice:${provider}:${ev.invoice.id}`, { tenant_id: tenant.id, to: t2.owner_email, amount: ev.invoice.amount, currency: ev.invoice.currency || 'USD', plan: t2.plan, interval: t2.billing_interval, method: ['stripe', 'paddle'].includes(provider) ? 'Card' : provider, reference: ev.invoice.id, period_end: iso(ev.invoice.period_end) || iso(t2.current_period_end) });
   }
   if (ev.type === 'subscription.activated' && tenant.subscription_status !== 'active') recordServerEvent('subscription_activated', { product: PLANS[ev.plan || tenant.plan]?.product, plan: ev.plan || tenant.plan, tenant_id: tenant.id });
   return { applied: true, tenant: getTenant(tenant.id) };
@@ -170,7 +171,7 @@ export function localAccounts() {
 /** What the signed-in tenant may use to pay. */
 export function availableMethods(tenant) {
   const out = [];
-  if (stripe.stripeConfigured() || providerName() === 'generic') out.push({ id: 'card', label: 'Card (Visa, Mastercard)', kind: 'online' });
+  if (paddle.paddleConfigured() || stripe.stripeConfigured() || providerName() === 'generic') out.push({ id: 'card', label: 'Card (Visa, Mastercard)', kind: 'online' });
   for (const g of platformGatewayOffers(tenant)) out.push({ id: g.id, label: g.label, kind: 'gateway', test_mode: g.test_mode });
   for (const a of localAccounts()) out.push({ id: a.method, label: LOCAL_METHODS[a.method], kind: 'transfer', account: a.account, account_name: a.name || null, note: a.note || null });
   return out;
@@ -178,16 +179,25 @@ export function availableMethods(tenant) {
 
 const origin = (req) => `${req.protocol}://${req.get('host')}`;
 
-/** Start paying for a plan by card. Stripe when configured, otherwise the generic hosted-link flow. */
+/** Which card provider takes new card payments: Paddle when it is set up, otherwise Stripe. */
+export const cardProvider = () => (paddle.paddleConfigured() ? 'paddle' : stripe.stripeConfigured() ? 'stripe' : null);
+/** The main-domain origin that serves the Paddle /pay page. */
+const payOrigin = (req) => (isMultiTenant() && BASE_DOMAIN ? `https://${BASE_DOMAIN}` : origin(req));
+
+/** Start paying for a plan by card. Paddle or Stripe when configured, otherwise the generic hosted-link flow. */
 export async function startCardCheckout(req, { plan, interval = 'month' }) {
   assertSellable(plan, req.tenant);
   if (!isInterval(interval)) throw bad('Interval must be month, 6 months or year');
-  // Stripe card checkout charges fixed Stripe prices, so it cannot give the launch price. Refuse rather than charge more than the page promised.
-  if (stripe.stripeConfigured() && launchLine(req.tenant, PLANS[plan], String(req.tenant.currency || '').toUpperCase(), interval, PLANS[plan]?.price?.[String(req.tenant.currency || '').toUpperCase()]?.month)) throw bad('The launch price cannot be paid by card yet. Please pay by bank transfer, wallet or an online payment option, or choose yearly billing.');
-  if (stripe.stripeConfigured()) return stripe.createCheckout(req.tenant, { plan, interval, email: req.user.email, origin: origin(req), firstPayment: !platformDb().prepare("SELECT 1 FROM invoices WHERE tenant_id=? AND status='paid'").get(req.tenant.id) });
+  const card = cardProvider();
+  // card checkout charges fixed provider prices, so it cannot give the launch price. Refuse rather than charge more than the page promised.
+  if (card && launchLine(req.tenant, PLANS[plan], String(req.tenant.currency || '').toUpperCase(), interval, PLANS[plan]?.price?.[String(req.tenant.currency || '').toUpperCase()]?.month)) throw bad('The launch price cannot be paid by card yet. Please pay by bank transfer, wallet or an online payment option, or choose yearly billing.');
+  const firstPayment = !platformDb().prepare("SELECT 1 FROM invoices WHERE tenant_id=? AND status='paid'").get(req.tenant.id);
+  if (card === 'paddle') return paddle.createCheckout(req.tenant, { plan, interval, email: req.user.email, payOrigin: payOrigin(req), firstPayment });
+  if (card === 'stripe') return stripe.createCheckout(req.tenant, { plan, interval, email: req.user.email, origin: origin(req), firstPayment });
   return startCheckout(req.tenant, { plan, interval, email: req.user.email });
 }
-export const openCardPortal = (req) => stripe.createPortal(req.tenant, { origin: origin(req) });
+/** Manage the card subscription with whichever provider holds it. */
+export const openCardPortal = (req) => (req.tenant.billing_provider === 'paddle' ? paddle.createPortal(req.tenant) : stripe.createPortal(req.tenant, { origin: origin(req) }));
 
 const addMonths = (dateStr, n) => {
   const d = new Date(`${dateStr}T00:00:00Z`); const day = d.getUTCDate();

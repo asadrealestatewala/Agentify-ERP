@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { uploadDir, get } from './db.js';
 import { scheduleBackups } from './services/backup.js';
-import { tenantContext, bootstrapTenants, forEachTenant, forEachTenantAsync, isMultiTenant, resolveTenant, BASE_DOMAIN } from './platform.js';
+import { tenantContext, bootstrapTenants, forEachTenant, forEachTenantAsync, isMultiTenant, resolveTenant, BASE_DOMAIN, getTenantBySlug } from './platform.js';
 import { runDuePosts } from './integrations/social.js';
 import { runBlogAgent, fillMissingPhotos } from './services/blogAgent.js';
 import { injectMeta, platformSitemap, platformRobots, MARKETING_ROUTES, blogSlugOf } from './services/marketing.js';
@@ -18,7 +18,8 @@ import { injectSiteMeta, websiteOnlyOnCustomDomain, freeSiteToSitesDomain } from
 import { ensureFirstAdmin } from './services/platformAuth.js';
 import { markJob, snapshot, generateNotifications } from './services/platformMetrics.js';
 import { maintenanceGate, recordError } from './services/maintenance.js';
-import { runLifecycle } from './services/lifecycle.js';
+import { runLifecycle, billingUrl } from './services/lifecycle.js';
+import { payPage } from './services/paddle.js';
 import platformRoutes, { siteInfo, marketingInfo } from './routes/platform.js';
 import hifiOneRoutes from './routes/hifiOne.js';
 import { fastLanding } from './services/fastLanding.js';
@@ -139,6 +140,18 @@ export function createApp() {
   app.get('/sitemap.xml', (req, res, next) => (onMain(req) ? res.type('application/xml').send(platformSitemap(req)) : next()));
   app.get('/robots.txt', (req, res, next) => (onMain(req) ? res.type('text/plain').send(platformRobots(req)) : next()));
   // Google Search Console ownership file for agentifyerp.co (keep it, or Google drops the verification)
+  // Paddle checkout page (the "default payment link" set in Paddle): opens the overlay for ?_ptxn, then returns to the workspace's Plan & Billing
+  app.get('/pay', (req, res, next) => {
+    if (!onMain(req)) return next();
+    const t = req.query.w ? getTenantBySlug(String(req.query.w)) : null;
+    const back = t ? billingUrl(t) : '/';
+    const email = /^[^\s@]{1,64}@[^\s@]{1,190}$/.test(String(req.query.e || '')) ? String(req.query.e) : null;
+    const page = payPage({ returnUrl: back, email });
+    if (!page) return res.redirect(back);
+    res.setHeader('Content-Security-Policy', `default-src 'self'; script-src 'nonce-${page.nonce}' https://cdn.paddle.com; frame-src https://*.paddle.com; connect-src https://*.paddle.com; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://*.paddle.com; base-uri 'none'; form-action 'self'`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.type('text/html').send(page.html);
+  });
   app.get('/googlea752702b6eef04aa.html', (req, res, next) => (onMain(req) ? res.type('text/html').send('google-site-verification: googlea752702b6eef04aa.html') : next()));
   // promo videos for the content calendar: fixed file names only, public so social networks and managers can fetch them
   const PROMO_DIR = path.join(here, '..', 'assets', 'promo');

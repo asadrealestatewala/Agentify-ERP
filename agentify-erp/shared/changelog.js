@@ -6,6 +6,13 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.139', date: '2026-12-01', title: 'Paddle card checkout (sandbox first) and Paddle-ready legal pages',
+    items: [
+      { text: 'Paddle can now take card payments as merchant of record. Add the sandbox or live API key, client-side token, webhook secret and a Paddle price for each plan; once Paddle is ready, new card checkouts open the Paddle overlay on agentifyerp.co/pay and return to the workspace\'s Plan & Billing. Paddle webhooks activate, renew, cancel and refund plans, and owners manage their card in the Paddle portal. Existing Stripe subscriptions and bank or wallet payments keep working.', where: 'Console > Billing > Paddle', audience: 'platform' },
+      { text: 'The Terms, Privacy, Refund (14 days) and Subscription templates name Hifi Marketing and Technologies Pvt Ltd and Paddle as reseller and merchant of record; the footer shows the company legal name. Review and publish them in the console.', where: 'Console > Website & content > Content, partners & legal', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.138', date: '2026-12-01', title: 'One workspace per email, clearer "awaiting payment" status',
     items: [
       { text: 'Self-serve signup now allows one workspace per owner email (Gmail dots and +tags count as the same address), so repeat free trials and junk workspaces stop. Super Admins can still create extra workspaces for a customer in the console. Workspaces with no trial now show "Awaiting payment" instead of a red "Paid", and a new "Same email" filter lists workspaces that share an owner email.', where: 'Console > Workspaces', audience: 'platform' },

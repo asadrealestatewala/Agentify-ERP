@@ -24,7 +24,7 @@ const pdb = () => platformDb();
 const day = (v) => String(v || '').slice(0, 10);
 const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
-const STRIPE_RENEWS = new Set(['stripe', 'generic']);
+const STRIPE_RENEWS = new Set(['stripe', 'paddle', 'generic']);
 
 export const billingUrl = (t) => (isMultiTenant() ? `https://${t.custom_domain || `${t.slug}.${BASE_DOMAIN}`}/settings/billing` : '/settings/billing');
 
