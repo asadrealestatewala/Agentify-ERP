@@ -167,13 +167,21 @@ export function HealthPage() {
     <>
       <PageTitle title="System health" sub="Only verified results are shown as healthy. Items nothing has checked are marked “Not checked”."><button className="btn sm info" onClick={load}>Check again</button></PageTitle>
       <ErrorBox error={err} />
-      {!d ? (!err && <Loading />) : (
+      {!d ? (!err && <Loading />) : (<>
+        <div className="pa-kpis">
+          {[['Healthy', d.checks.filter((h) => h.state === 'healthy').length, 'checked and working'],
+            ['Need a look', d.checks.filter((h) => h.state === 'degraded' || h.state === 'unhealthy').length, d.checks.some((h) => h.state === 'unhealthy') ? 'at least one is not working' : 'nothing is broken'],
+            ['Not checked', d.unknown, 'nothing can test these yet'],
+            ['Last check', new Date(d.checked_at).toLocaleTimeString(), 'press Check again to refresh']].map(([l, v, c]) => (
+            <div key={l} className="pa-kpi" style={{ cursor: 'default' }}><div className="l">{l}</div><div className="v">{v}</div><div className="c">{c}</div></div>
+          ))}
+        </div>
         <Card title={<span>Overall <HealthBadge state={d.overall} /></span>} actions={<span className="muted">Checked {new Date(d.checked_at).toLocaleTimeString()}{d.unknown ? ` · ${d.unknown} not checked` : ''}</span>} flush>
           <div className="table-wrap"><table className="t"><thead><tr><th>Component</th><th>Status</th><th>Detail</th><th /></tr></thead><tbody>
             {d.checks.map((h) => <tr key={h.id}><td><b>{h.label}</b></td><td><HealthBadge state={h.state} /></td><td>{h.detail}</td><td className="right">{h.link && <button className="btn sm" onClick={() => nav(h.link)}>Open</button>}</td></tr>)}
           </tbody></table></div>
         </Card>
-      )}
+      </>)}
     </>
   );
 }
