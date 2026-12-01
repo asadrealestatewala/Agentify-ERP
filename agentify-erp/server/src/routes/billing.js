@@ -12,6 +12,8 @@ import { platformDb, logTenantEvent } from '../platform.js';
 import { marketingContent } from '../services/marketing.js';
 import { projectKinds } from '../services/projectKinds.js';
 import { allotmentEnabled } from '../services/allotment.js';
+import * as partner from '../services/partnerCert.js';
+import { siteOrigin } from '../services/marketing.js';
 import multer from 'multer';
 import { creditsAllowance, creditsUsed, creditsLeft } from '../services/aiGate.js';
 import { postsUsage } from '../services/socialCalendar.js';
@@ -126,6 +128,28 @@ r.get('/invoices/:id/pdf', can('settings', 'view'), asyncH(async (req, res) => {
   res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', `attachment; filename="${invoiceNumber(inv)}.pdf"`); res.setHeader('X-Content-Type-Options', 'nosniff');
   res.send(await invoicePdf(req.tenant, inv));
 }));
+
+/** Partner certificate: a printable certificate and shareable badges for paid workspaces (see services/partnerCert.js). */
+const ownCert = (req) => { const c = partner.activeFor(req.tenant.id); if (!c) throw bad('Get your partner certificate first'); return c; };
+r.get('/partner', can('settings', 'view'), (req, res) => res.json(partner.tenantView(req.tenant, siteOrigin(req))));
+r.post('/partner', can('settings', 'edit'), asyncH((req, res) => {
+  if (!partner.selfServeEnabled() && !partner.activeFor(req.tenant.id)) throw bad('Your partner certificate is issued by the Agentify team. Contact support to request it.');
+  const had = !!partner.activeFor(req.tenant.id);
+  const c = partner.issueFor(req.tenant.id, { by: req.user?.email, source: 'self', location: req.body?.location });
+  if (!had) audit(req, 'Claimed partner certificate', 'billing', c.id, c.cert_no);
+  res.status(had ? 200 : 201).json(partner.tenantView(req.tenant, siteOrigin(req)));
+}));
+r.get('/partner/certificate.pdf', can('settings', 'view'), asyncH(async (req, res) => {
+  const c = ownCert(req);
+  if (!partner.standing(req.tenant).ok) throw bad('The certificate is not in force while the subscription is not active');
+  res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', `attachment; filename="${c.cert_no}.pdf"`); res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.send(await partner.certificatePdf(c, siteOrigin(req)));
+}));
+r.get('/partner/badge/:kind.svg', can('settings', 'view'), (req, res) => {
+  const c = ownCert(req);
+  if (!partner.standing(req.tenant).ok) throw bad('Badges are available while the subscription is active');
+  res.type('image/svg+xml').set('X-Content-Type-Options', 'nosniff').send(partner.badgeSvg(c, siteOrigin(req), req.params.kind, req.query.theme === 'light' ? 'light' : 'midnight'));
+});
 
 /**
  * The workspace owner asks to close the account and delete its data. Nothing is deleted here: the platform team is

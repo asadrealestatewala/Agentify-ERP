@@ -113,6 +113,13 @@ CREATE INDEX IF NOT EXISTS idx_tenant_notes ON tenant_notes(tenant_id, id);
 
 // added after the first release (run after the column upgrades above)
 const PLATFORM_SCHEMA_2 = `
+-- partner certificates: a printable certificate and shareable badges for paid workspaces, checked through a public page (services/partnerCert.js)
+CREATE TABLE IF NOT EXISTS partner_certificates(
+  id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, cert_no TEXT UNIQUE, code TEXT UNIQUE NOT NULL,
+  display_name TEXT NOT NULL, location TEXT, issued_at TEXT NOT NULL DEFAULT (datetime('now')), issued_by TEXT, source TEXT NOT NULL DEFAULT 'console',
+  status TEXT NOT NULL DEFAULT 'issued' CHECK(status IN ('issued','revoked')), revoked_at TEXT, revoked_by TEXT, revoke_reason TEXT,
+  scans INTEGER NOT NULL DEFAULT 0, last_scanned_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_partner_cert_tenant ON partner_certificates(tenant_id, status);
 -- brand groups: several workspaces of one owner that share a logo and colours, nothing else (services/brands.js)
 CREATE TABLE IF NOT EXISTS brands(
   id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, owner_email TEXT, logo TEXT, primary_color TEXT, accent_color TEXT,
@@ -319,7 +326,7 @@ export function tenantContext(req, res, next) {
       if (apex && req.method === 'GET') return res.redirect(302, `https://${BASE_DOMAIN}/`);
       return res.status(404).type('text/plain').send('This website does not exist.');
     }
-    if (needsTenant && !req.path.startsWith('/api/platform/')) return res.status(404).json({ error: 'Workspace not found' });
+    if (needsTenant && !req.path.startsWith('/api/platform/') && !req.path.startsWith('/api/verify/partner/')) return res.status(404).json({ error: 'Workspace not found' });
     return next();
   }
   if (tenant.status !== 'active' && needsTenant) return res.status(403).json({ error: 'This workspace is suspended. Please contact support.' });
