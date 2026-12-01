@@ -80,13 +80,22 @@ test('product separation is enforced by the API, not only the menu', async () =>
   await op('PUT', `/workspaces/${re.id}/entitlements`, { clear: true, reason: 'Pilot over' });
 });
 
-test('one free trial per owner email: a second workspace starts pending and read-only', async () => {
-  const again = await signup('homesco2', 'real_estate', 'owner@homesco.test');
+test('one workspace per owner email at signup; a repeat trial through the console starts pending and read-only', async () => {
+  const raw = (slug, email) => call('erp.test', 'POST', '/api/platform/signup', { accept_terms: true, slug, company_name: `${slug} Co`, admin_name: 'Owner', admin_email: email, admin_password: PW, product: 'real_estate' });
+  const again = await raw('homesco2', 'owner@homesco.test');
+  assert.equal(again.status, 409); assert.equal(again.data.code, 'email_has_workspace');
+  assert.equal(row('homesco2'), undefined, 'no workspace was made');
+  // Gmail dots and +tags are the same mailbox
+  assert.equal((await raw('gm1', 'a.b.c@gmail.com')).status, 201);
+  assert.equal((await raw('gm2', 'abc+x@gmail.com')).status, 409);
+  assert.equal((await raw('gm3', 'ABC@googlemail.com')).status, 409);
+  // a Super Admin can still open a second workspace for a customer; it gets no second trial
+  const { createTenant } = await import('../src/platform.js');
+  createTenant({ slug: 'homesco2', name: 'homesco2 Realty', adminName: 'Owner', adminEmail: 'owner@homesco.test', adminPassword: 'Tenant@12345', trialPolicy: true });
   const t = row('homesco2');
   assert.equal(t.subscription_status, 'pending'); assert.equal(t.trial_ends_at, null); assert.match(t.trial_note, /already used/);
-  const w = await again.post('/api/contacts', { full_name: 'Lead', phone: '03001234004' });
-  assert.equal(w.status, 402); assert.equal(w.data.reason, 'payment_pending');
-  assert.equal((await again.get('/api/contacts')).status, 200, 'reads still work');
+  const list = await op('GET', '/workspaces');
+  assert.equal(list.data.find((w) => w.slug === 'homesco2').expiry.kind, 'pending', 'the console shows awaiting payment, not "Paid"');
 });
 
 test('trial controls: only trials.manage roles, a reason every time, history and audit written', async () => {

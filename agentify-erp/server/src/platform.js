@@ -356,8 +356,25 @@ export function assertOwnerEmailFree(email) {
   if (e && pget('SELECT 1 FROM platform_admins WHERE lower(trim(email))=? LIMIT 1', e))
     throw new HttpError(409, 'This email already exists. Use a different email address for the workspace.', { code: 'email_exists', field: 'admin_email' });
 }
+/** One mailbox, one identity: Gmail ignores dots and "+tag", so a.b+x@gmail.com and ab@gmail.com are the same person. */
+export function canonicalEmail(email) {
+  const e = String(email || '').trim().toLowerCase();
+  const m = e.match(/^([^@]+)@(gmail\.com|googlemail\.com)$/);
+  return m ? `${m[1].split('+')[0].replace(/\./g, '')}@gmail.com` : e;
+}
+const canonHash = (e) => emailHash(canonicalEmail(e));
 /** Has this owner email already had a free trial on the platform? (only a hash of the address is kept) */
-export const trialUsed = (email) => !!pget('SELECT 1 FROM trial_claims WHERE email_hash=?', emailHash(email));
+export const trialUsed = (email) => !!pget('SELECT 1 FROM trial_claims WHERE email_hash IN (?,?)', emailHash(email), canonHash(email));
+/**
+ * Self-serve signup only: one email may own one workspace, paid or not. Extra workspaces are created by a Super Admin in the console
+ * (that path does not call this check).
+ */
+export function assertSignupAllowed(email) {
+  const c = canonicalEmail(email);
+  if (!c) return;
+  const has = platformDb().prepare('SELECT owner_email FROM tenants WHERE data_deleted_at IS NULL AND is_legacy=0').all().some((t) => canonicalEmail(t.owner_email) === c);
+  if (has) throw new HttpError(409, 'This email already has a workspace. Sign in to it instead. Each email can have one workspace, and a free trial can be used once.', { code: 'email_has_workspace', field: 'admin_email' });
+}
 
 /**
  * Provision a new tenant: register it, create its database with the base configuration and its first Super Admin.
@@ -399,7 +416,7 @@ export function createTenant({ slug, name, adminName, adminEmail, adminPassword,
   const id = Number(prun('INSERT INTO tenants(slug,name,plan,trial_ends_at,trial_started_at,subscription_status,trial_note,product,db_file,upload_dir,timezone,currency,owner_email,region,sub_region,money_scale,locale,language,units_system) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     s, String(name).trim(), plan, trialEnds, trialStart, status, note, product, path.join('tenants', s, 'erp.db'), path.join('tenants', s), timezone, String(currency).toUpperCase(), email,
     region, sub_region || null, rp.money_scale ?? 0, rp.locale, language || rp.language || 'en', rp.units_system || null).lastInsertRowid);
-  if (days) prun('INSERT OR IGNORE INTO trial_claims(email_hash,tenant_id) VALUES(?,?)', emailHash(email), id);
+  if (days) { prun('INSERT OR IGNORE INTO trial_claims(email_hash,tenant_id) VALUES(?,?)', emailHash(email), id); prun('INSERT OR IGNORE INTO trial_claims(email_hash,tenant_id) VALUES(?,?)', canonHash(email), id); }
   const tenant = getTenant(id);
   try {
     withTenant(tenant, () => {

@@ -25,6 +25,9 @@ function ago(ts) {
 }
 
 const LEVEL_TONE = { expired: 'red', urgent: 'red', soon: 'amber', ok: 'green' };
+// the same mailbox can hide behind Gmail dots and +tags
+const canonMail = (e) => { const v = String(e || '').trim().toLowerCase(); const m = v.match(/^([^@]+)@(gmail\.com|googlemail\.com)$/); return m ? `${m[1].split('+')[0].replace(/\./g, '')}@gmail.com` : v; };
+const withDupes = (rows) => { const n = {}; rows.forEach((t) => { if (t.owner_email && !t.data_deleted_at) n[canonMail(t.owner_email)] = (n[canonMail(t.owner_email)] || 0) + 1; }); return rows.map((t) => ({ ...t, owner_dupes: t.data_deleted_at ? 0 : n[canonMail(t.owner_email)] || 0 })); };
 export function ExpiryBadge({ e }) {
   if (!e) return null;
   const left = e.days_left;
@@ -34,13 +37,14 @@ export function ExpiryBadge({ e }) {
     trial: e.locked ? 'Trial ended' : `Trial${when}`,
     grace: e.locked ? 'Grace ended' : `Payment failed${when}`,
     ends: e.locked ? 'Subscription ended' : `Ends${when}`,
+    pending: e.locked ? 'Awaiting payment' : 'No trial',
     renews: e.date ? `Paid${when}` : 'Paid',
   }[e.kind] || e.kind;
-  return <span className="pa-exp" title={e.date ? `Date: ${fmtDay(e.date)}` : undefined}><StatusBadge status={e.level} tone={e.kind === 'never' ? 'grey' : LEVEL_TONE[e.level]} label={label} />{e.date && <div className="muted">{fmtDay(e.date)}</div>}</span>;
+  return <span className="pa-exp" title={e.date ? `Date: ${fmtDay(e.date)}` : undefined}><StatusBadge status={e.level} tone={e.kind === 'never' ? 'grey' : e.kind === 'pending' ? 'amber' : LEVEL_TONE[e.level]} label={label} />{e.date && <div className="muted">{fmtDay(e.date)}</div>}</span>;
 }
 
 // ---------------------------------------------------------------- workspace list
-export const FILTERS = [['all', 'All'], ['active', 'Active'], ['trial', 'Free trials'], ['paying', 'Paying'], ['attention', 'Need attention'], ['suspended', 'Suspended'], ['cancelled', 'Cancelled'], ['deleted', 'Data deleted (records only)']];
+export const FILTERS = [['all', 'All'], ['active', 'Active'], ['trial', 'Free trials'], ['paying', 'Paying'], ['attention', 'Need attention'], ['dupes', 'Same email'], ['suspended', 'Suspended'], ['cancelled', 'Cancelled'], ['deleted', 'Data deleted (records only)']];
 const matches = (t, f) => {
   const e = t.expiry;
   // workspaces whose data was deleted stay only as a billing record: hidden everywhere except their own filter
@@ -48,6 +52,7 @@ const matches = (t, f) => {
   if (t.data_deleted_at) return false;
   if (f === 'trial') return e.kind === 'trial' && t.status === 'active';
   if (f === 'paying') return e.billing_status === 'active' && t.status === 'active' && !t.is_legacy;
+  if (f === 'dupes') return t.owner_dupes > 1;
   if (f === 'attention') return t.status === 'active' && ['expired', 'urgent', 'soon'].includes(e.level);
   if (f === 'active') return t.status === 'active';
   if (f === 'suspended') return t.status === 'suspended';
@@ -72,7 +77,7 @@ export function Workspaces({ onOpen }) {
   const PER = 25;
   const blank = { slug: '', company_name: '', admin_name: '', admin_email: '', admin_password: '', trial_days: 7, demo: false, product: 'real_estate' };
   useEffect(() => { if (params.get('new') === '1') { setCreate(blank); const p = new URLSearchParams(params); p.delete('new'); setParams(p, { replace: true }); } }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
-  const load = useCallback(() => api.get(`${A}/workspaces`).then(setRows).catch((e) => toast(e.message, 'err')), [toast]);
+  const load = useCallback(() => api.get(`${A}/workspaces`).then((r) => setRows(withDupes(r))).catch((e) => toast(e.message, 'err')), [toast]);
   useEffect(() => { load(); }, [load]);
   const shown = useMemo(() => {
     const list = (rows || []).filter((t) => matches(t, f) && (!prod || t.product === prod) && (!q || `${t.name} ${t.slug} ${t.owner_email}`.toLowerCase().includes(q.toLowerCase())));
@@ -132,11 +137,11 @@ export function Workspaces({ onOpen }) {
           {pageRows.map((t) => (
             <tr key={t.id} style={{ cursor: 'pointer' }} onClick={() => onOpen(t.id)}>
               <td onClick={(e) => e.stopPropagation()}>{(deletable(t) || removable(t)) && <input type="checkbox" aria-label={`Select ${t.name}`} checked={sel.has(t.id)} onChange={() => toggle(t.id)} />}</td>
-              <td><div className="pa-cell"><b>{t.name}</b><div className="muted">{t.slug}{t.custom_domain ? ` · ${t.custom_domain}` : ''}</div><div className="muted">{t.owner_email || ''}</div></div></td>
+              <td><div className="pa-cell"><b>{t.name}</b><div className="muted">{t.slug}{t.custom_domain ? ` · ${t.custom_domain}` : ''}</div><div className="muted">{t.owner_email || ''}</div>{t.owner_dupes > 1 && <div><span className="muted" style={{ color: 'var(--warn, #b45309)' }} title="Several workspaces share this owner email">{t.owner_dupes} workspaces on this email</span></div>}</div></td>
               <td className="pa-ws-prog">{t.progress ? <><ProgressBar value={t.progress.percent} tone="green" /><div className="muted">{t.progress.done} of {t.progress.total} steps</div></> : <span className="err">{t.error || '—'}</span>}</td>
               <td>{t.stats && <div className="pa-cell"><div className="nowrap">{limit(t.stats.seats, t.expiry.limits?.seats)} users</div><div className="muted">{limit(t.stats.projects, t.expiry.limits?.projects)} projects · {num(t.stats.properties)} properties · {num(t.stats.sales)} sales</div></div>}</td>
               <td className="nowrap pa-ws-last">{ago(t.stats?.last_activity)}</td>
-              <td><div className="pa-cell"><div><b style={{ textTransform: 'capitalize' }}>{t.is_legacy ? 'Original (unmetered)' : t.plan}</b>{PRODUCT_SHORT[t.product] ? <span className="muted"> · {PRODUCT_SHORT[t.product]}</span> : null}</div>{!(t.status === 'cancelled' && t.expiry.kind === 'cancelled') && <ExpiryBadge e={t.expiry} />}</div></td>
+              <td><div className="pa-cell"><div><b style={{ textTransform: 'capitalize' }}>{t.is_legacy ? 'Original (unmetered)' : t.expiry?.billing_status === 'pending' ? 'No trial' : t.plan}</b>{PRODUCT_SHORT[t.product] ? <span className="muted"> · {PRODUCT_SHORT[t.product]}</span> : null}</div>{!(t.status === 'cancelled' && t.expiry.kind === 'cancelled') && <ExpiryBadge e={t.expiry} />}</div></td>
               <td className="nowrap"><div className="pa-cell"><StatusBadge status={t.status} />{t.data_deleted_at && <div className="muted" title="The workspace's database and files were permanently deleted. This row stays only so its invoices, payments and subscription history are kept.">Data deleted {fmtDay(t.data_deleted_at)}<div>Billing records kept</div></div>}{removable(t) && <div><button className="btn sm danger" onClick={(e) => { e.stopPropagation(); setRem({ ids: [t.id], names: [t.name], reason: '', confirm: '' }); }}>Remove record…</button></div>}{!!t.data_deleted_at && t.remove_blocker && <div className="muted" title="Billing and usage history must be kept">Kept: {t.remove_blocker.replace(/^It has /, '')}</div>}{deletable(t) && <div><button className="btn sm danger" onClick={(e) => { e.stopPropagation(); setDel({ ids: [t.id], names: [t.name], reason: '', owner_request: false, keep_archive: false, confirm: '' }); }}>Delete…</button></div>}</div></td>
             </tr>
           ))}
