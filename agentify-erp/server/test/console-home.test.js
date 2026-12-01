@@ -50,3 +50,18 @@ test('console overview home: numbers, module lines, alerts and activity', async 
   assert.ok(Array.isArray(d.activity), 'owner can read activity');
   assert.ok(d.attention.length <= 6 && d.activity.length <= 8);
 });
+
+test('storage page: a trial shows its trial plan storage, and a workspace limit does not change the plan figure', async () => {
+  const row = async () => (await adm('GET', '/storage')).data.tenants.find((t) => t.slug === 'alpha');
+  const before = await row();
+  assert.ok(before, 'workspace listed');
+  assert.equal(before.override_mb, undefined);
+  assert.equal(before.plan_mb, before.quota_mb, 'plan figure matches the limit actually applied');
+  assert.notEqual(before.plan_mb, null, 'a trial is not shown as unlimited when its trial plan has a limit');
+  const put = await adm('PUT', `/storage/workspaces/${before.id}`, { storage_mb: 5120, reason: 'Test own limit' });
+  assert.equal(put.status, 200, JSON.stringify(put.data));
+  const after = await row();
+  assert.equal(after.override_mb, 5120);
+  assert.equal(after.quota_mb, 5120);
+  assert.equal(after.plan_mb, before.plan_mb, 'the plan figure ignores the workspace limit');
+});
