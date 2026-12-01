@@ -960,7 +960,7 @@ r.get('/partner-certificates/:id(\\d+)/certificate.pdf', requireOperator, need('
 }));
 r.get('/partner-certificates/:id(\\d+)/badge/:kind.svg', requireOperator, need('workspaces.view'), asyncH((req, res) => {
   const c = partner.getCertificate(req.params.id); if (!c) throw notFound('Certificate not found');
-  res.type('image/svg+xml').send(partner.badgeSvg(c, siteOrigin(req), req.params.kind, req.query.theme === 'teal' ? 'teal' : 'light'));
+  res.type('image/svg+xml').send(partner.badgeSvg(c, siteOrigin(req), req.params.kind, req.query.theme === 'light' ? 'light' : 'midnight'));
 }));
 
 r.get('/brands', requireOperator, need('workspaces.view'), (_req, res) => res.json(brands.listBrands()));

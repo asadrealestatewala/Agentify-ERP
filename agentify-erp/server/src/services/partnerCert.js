@@ -1,4 +1,4 @@
-// Partner certificates: a printable "Registered Agentify Partner" certificate (PDF) and shareable badges (SVG, saved as PNG by the
+// Partner certificates: a printable Agentify Partner Network membership certificate (PDF) and shareable badges (SVG, saved as PNG by the
 // browser) for paid workspaces. Each certificate has an unguessable verification code; the QR code and the badges point to a public
 // page that says whether it is genuine and still in force. Validity follows the subscription: a certificate is "in force" only
 // while the workspace is on a paid plan that is not locked, so there is nothing to switch off when a plan lapses. The platform team
@@ -19,7 +19,7 @@ export const BADGE_KINDS = {
   wide: { label: 'Cover / link share (wide)', w: 1200, h: 630 },
   seal: { label: 'Website seal (round)', w: 600, h: 600 },
 };
-export const BADGE_THEMES = { light: 'White background', teal: 'Teal background' };
+export const BADGE_THEMES = { midnight: 'Midnight (matches the certificate)', light: 'White background' };
 const SELF_SERVE_KEY = 'partner_cert_self_serve';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -195,53 +195,59 @@ function drawHouseTile(doc, x, y, size) {
   doc.save().translate(x, y).scale(k).path('M7 24V13l9-6 9 6v11h-6v-7h-6v7z').fill('#ffffff').restore();
 }
 
+/**
+ * The certificate: "Midnight" design (deep teal with gold lines, white and gold type), A4 landscape, all vector so it prints sharp
+ * at any size. Wording: Certificate of Membership in the Agentify Partner Network.
+ */
 export async function certificatePdf(cert, origin) {
   const url = verifyUrl(cert, origin);
-  const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 0, info: { Title: `Registered Agentify Partner - ${latin(cert.display_name)}`, Author: 'Agentify ERP', Subject: `Certificate ${cert.cert_no}` } });
+  const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 0, info: { Title: `Agentify Partner Network - ${latin(cert.display_name)}`, Author: 'Agentify ERP', Subject: `Certificate ${cert.cert_no}` } });
   const chunks = []; doc.on('data', (c) => chunks.push(c));
   const done = new Promise((res) => doc.on('end', () => res(Buffer.concat(chunks))));
   const W = doc.page.width, H = doc.page.height, cx = W / 2;
-  // frame
-  doc.rect(0, 0, W, H).fill('#ffffff');
-  doc.lineWidth(3).strokeColor(TEAL).rect(22, 22, W - 44, H - 44).stroke();
-  doc.lineWidth(0.8).strokeColor('#9fd0c7').rect(31, 31, W - 62, H - 62).stroke();
-  doc.rect(22, 22, W - 44, 8).fill(TEAL);
-  // brand
-  // logo tile + wordmark centred together as one unit, tagline centred beneath
-  doc.font('Helvetica-Bold').fontSize(24);
-  const lw = 40 + 12 + doc.widthOfString('Agentify ERP'), lx = cx - lw / 2;
-  drawHouseTile(doc, lx, 54, 40);
-  doc.fillColor(TEAL).font('Helvetica-Bold').fontSize(24).text('Agentify ERP', lx + 52, 62, { lineBreak: false });
-  doc.fillColor(GREY).font('Helvetica').fontSize(7.5).text('PROPERTY BUSINESS, AUTOMATED', 0, 102, { width: W, align: 'center', characterSpacing: 1.6 });
+  const GOLD = '#d9c08f', GOLD_D = '#b08d57', SOFT = '#cfe3df', MUTED = '#9dbdb7';
+  const centre = (text, y, font, size, color, { width = W, spacing = 0, gap = 0 } = {}) => doc.fillColor(color).font(font).fontSize(size).text(text, (W - width) / 2, y, { width, align: 'center', characterSpacing: spacing, lineGap: gap });
+  // background and frame
+  const g = doc.linearGradient(0, 0, W, H); g.stop(0, '#052a26').stop(0.55, '#0a4a41').stop(1, '#063631');
+  doc.rect(0, 0, W, H).fill(g);
+  doc.lineWidth(1.6).strokeColor(GOLD).rect(24, 24, W - 48, H - 48).stroke();
+  doc.lineWidth(0.5).strokeColor(GOLD_D).rect(31, 31, W - 62, H - 62).stroke();
+  doc.save().opacity(0.035).translate(cx - 150, 150).scale(300 / 32).path('M7 24V13l9-6 9 6v11h-6v-7h-6v7z').fill('#ffffff').restore();
+  // logo: white tile with teal house + full "Agentify ERP" wordmark, centred as one unit, slogan centred beneath
+  doc.font('Helvetica-Bold').fontSize(26);
+  const tile = 42, gap = 13, lw = tile + gap + doc.widthOfString('Agentify ERP'), lx = cx - lw / 2;
+  doc.roundedRect(lx, 50, tile, tile, 7 * tile / 32).fill('#ffffff');
+  doc.save().translate(lx, 50).scale(tile / 32).path('M7 24V13l9-6 9 6v11h-6v-7h-6v7z').fill(TEAL).restore();
+  doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(26).text('Agentify ERP', lx + tile + gap, 59, { lineBreak: false });
+  centre('PROPERTY BUSINESS, AUTOMATED', 102, 'Helvetica', 8.5, GOLD, { spacing: 2.6 });
   // title
-  doc.fillColor(INK).font('Helvetica-Bold').fontSize(30).text('CERTIFICATE OF PARTNERSHIP', 0, 128, { width: W, align: 'center', characterSpacing: 3 });
-  doc.moveTo(cx - 60, 172).lineTo(cx + 60, 172).lineWidth(2).strokeColor(TEAL).stroke();
-  doc.fillColor(GREY).font('Helvetica').fontSize(12).text('This is to certify that', 0, 190, { width: W, align: 'center' });
-  // company
+  centre('CERTIFICATE OF MEMBERSHIP', 128, 'Helvetica-Bold', 27, GOLD, { spacing: 3 });
+  doc.moveTo(cx - 110, 170).lineTo(cx - 8, 170).lineWidth(0.8).strokeColor(GOLD).stroke();
+  doc.moveTo(cx + 8, 170).lineTo(cx + 110, 170).stroke();
+  doc.save().translate(cx, 170).rotate(45).rect(-3.5, -3.5, 7, 7).fill(GOLD).restore();
+  centre('Proudly presented to', 184, 'Helvetica', 12, SOFT);
+  // member
   const name = latin(cert.display_name);
-  const size = fitText(doc, name, 'Helvetica-Bold', 38, 18, 640);
-  doc.fillColor(TEAL_DARK).font('Helvetica-Bold').fontSize(size).text(name, (W - 680) / 2, 214, { width: 680, align: 'center', lineBreak: false });
-  let y = 214 + size + 6;
-  if (cert.location) { doc.fillColor(GREY).font('Helvetica').fontSize(12).text(latin(cert.location), 0, y, { width: W, align: 'center' }); y += 20; }
-  y += 8;
-  doc.fillColor(INK).font('Helvetica').fontSize(13).text(`is a Registered Agentify Partner: an active subscriber to the Agentify ERP platform and a member of the Agentify partner family since ${longDate(cert.issued_at)}.`,
-    (W - 560) / 2, y, { width: 560, align: 'center', lineGap: 3 });
+  const size = fitText(doc, name, 'Helvetica-Bold', 38, 18, 660);
+  centre(name, 208, 'Helvetica-Bold', size, '#ffffff', { width: 700 });
+  let y = doc.y + 2;
+  if (cert.location) { centre(latin(cert.location).toUpperCase(), y, 'Helvetica', 9.5, GOLD, { spacing: 2 }); y = doc.y; }
+  centre(`a valued member of the Agentify Partner Network, running its property business on Agentify\u00a0ERP since ${longDate(cert.issued_at)}.`, y + 16, 'Helvetica', 13, '#e6efed', { width: 540, gap: 3 });
   // details (left), signature (middle), QR (right)
-  const by = 396;
-  const kv = (label, value, x, yy) => { doc.fillColor(GREY).font('Helvetica').fontSize(8).text(label.toUpperCase(), x, yy, { characterSpacing: 0.8, lineBreak: false }); doc.fillColor(INK).font('Helvetica-Bold').fontSize(11).text(value, x, yy + 11, { lineBreak: false }); };
-  kv('Certificate no.', cert.cert_no, 70, by); kv('Date of issue', longDate(cert.issued_at), 70, by + 36); kv('Verification code', prettyCode(cert.code), 70, by + 72);
-  doc.moveTo(cx - 90, by + 70).lineTo(cx + 90, by + 70).lineWidth(0.8).strokeColor(GREY).stroke();
-  doc.fillColor(INK).font('Helvetica-Bold').fontSize(10).text('Agentify ERP', cx - 90, by + 76, { width: 180, align: 'center' });
-  doc.fillColor(GREY).font('Helvetica').fontSize(8).text('Authorised signatory', cx - 90, by + 90, { width: 180, align: 'center' });
-  // QR
-  const qs = 96, qx = W - 70 - qs, qy = by - 6;
-  doc.roundedRect(qx - 6, qy - 6, qs + 12, qs + 12, 6).lineWidth(0.8).strokeColor('#9fd0c7').stroke();
+  const by = 404;
+  const kv = (label, value, yy) => { doc.fillColor(GOLD).font('Helvetica').fontSize(7.5).text(label.toUpperCase(), 80, yy, { characterSpacing: 0.9, lineBreak: false }); doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(11).text(value, 80, yy + 11, { lineBreak: false }); };
+  kv('Certificate no.', cert.cert_no, by); kv('Member since', longDate(cert.issued_at), by + 34); kv('Verification code', prettyCode(cert.code), by + 68);
+  doc.moveTo(cx - 85, by + 78).lineTo(cx + 85, by + 78).lineWidth(0.7).strokeColor(GOLD).stroke();
+  centre('Agentify ERP', by + 84, 'Helvetica-Bold', 10, '#ffffff', { width: 170 });
+  centre('Authorised signatory', by + 98, 'Helvetica', 7.5, MUTED, { width: 170 });
+  const qs = 82, qx = W - 80 - qs, qy = by - 4;
+  doc.roundedRect(qx - 8, qy - 8, qs + 16, qs + 16, 6).fill('#ffffff');
   doc.path(qrPath(url, qx, qy, qs)).fill(INK);
-  doc.fillColor(INK).font('Helvetica-Bold').fontSize(8.5).text('Scan to verify', qx - 30, qy + qs + 10, { width: qs + 60, align: 'center' });
-  doc.fillColor(GREY).font('Helvetica').fontSize(7.5).text(shortUrl(cert, origin), qx - 60, qy + qs + 22, { width: qs + 120, align: 'center' });
+  doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(8).text('Scan to verify', qx - 40, qy + qs + 13, { width: qs + 80, align: 'center' });
+  doc.fillColor(MUTED).font('Helvetica').fontSize(6.8).text(shortUrl(cert, origin), qx - 70, qy + qs + 24, { width: qs + 140, align: 'center' });
   // fine print
-  doc.fillColor(GREY).font('Helvetica').fontSize(7).text('This certificate recognises a commercial partnership with Agentify ERP. It is not a government licence, regulatory registration or professional accreditation. '
-    + 'It is in force only while the partner holds an active paid Agentify ERP subscription and has not been withdrawn; check its status at the address above.', 70, H - 62, { width: W - 140, align: 'center', lineGap: 1 });
+  centre('This certificate recognises membership of the Agentify Partner Network, a commercial programme of Agentify ERP. It is not a government licence, regulatory registration or professional accreditation. '
+    + 'It is in force only while the member holds an active paid Agentify ERP subscription and has not been withdrawn; check its status by scanning the QR code.', H - 58, 'Helvetica', 6.5, '#89aaa4', { width: W - 170, gap: 1 });
   doc.end();
   return done;
 }
@@ -258,67 +264,86 @@ function wrap(text, max, lines) {
 }
 const HOUSE = (x, y, s, tile = TEAL, fg = '#fff') => `<g transform="translate(${x} ${y}) scale(${s / 32})"><rect width="32" height="32" rx="7" fill="${tile}"/><path d="M7 24V13l9-6 9 6v11h-6v-7h-6v7z" fill="${fg}"/></g>`;
 const FONT = "font-family=\"Helvetica, Arial, 'Segoe UI', sans-serif\"";
+let metrics = null;
+/** Width of Helvetica Bold text (the badges use the same type as the certificate), so the logo lockup can be centred exactly. */
+const boldWidth = (text, size) => { metrics ||= new PDFDocument({ autoFirstPage: false }); return metrics.font('Helvetica-Bold').fontSize(size).widthOfString(text); };
+/** House tile + "Agentify ERP" centred on cx as one unit, with the slogan centred beneath. */
+function lockupSvg(cx, y, s, size, c) {
+  const gap = s * 0.3, total = s + gap + boldWidth('Agentify ERP', size), x = cx - total / 2;
+  return `${HOUSE(x, y, s, c.tile, c.tileFg)}<text x="${x + s + gap}" y="${y + s / 2 + size * 0.36}" font-size="${size}" font-weight="700" fill="${c.word}">Agentify ERP</text>
+<text x="${cx}" y="${y + s + size * 0.75}" text-anchor="middle" font-size="${Math.round(size * 0.36)}" letter-spacing="${(size * 0.1).toFixed(1)}" fill="${c.slogan}">PROPERTY BUSINESS, AUTOMATED</text>`;
+}
+function palette(theme, inactive) {
+  if (inactive) return { bg: '#ffffff', fg: INK, sub: GREY, accent: '#98a2b3', tile: '#98a2b3', tileFg: '#fff', word: '#667085', slogan: '#98a2b3', pill: '#f2f4f7', pillText: '#475467', ring: '#98a2b3', dark: false };
+  if (theme === 'midnight') return { bg: 'url(#mid)', fg: '#ffffff', sub: '#cfe3df', accent: '#d9c08f', tile: '#ffffff', tileFg: TEAL, word: '#ffffff', slogan: '#d9c08f', pill: 'rgba(217,192,143,0.14)', pillText: '#d9c08f', ring: '#d9c08f', dark: true };
+  return { bg: '#ffffff', fg: INK, sub: GREY, accent: TEAL, tile: TEAL, tileFg: '#fff', word: TEAL, slogan: GREY, pill: TEAL_SOFT, pillText: TEAL_DARK, ring: TEAL, dark: false };
+}
+const DEFS = '<defs><linearGradient id="mid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#052a26"/><stop offset="0.55" stop-color="#0a4a41"/><stop offset="1" stop-color="#063631"/></linearGradient></defs>';
 
-/** One badge as a self-contained SVG. The page turns it into a PNG in the browser; `inactive` draws a grey seal for a lapsed certificate. */
-export function badgeSvg(cert, origin, kind = 'square', theme = 'light', { inactive = false } = {}) {
+/**
+ * One badge as a self-contained SVG, in the certificate's "Midnight" look (or white). The page turns it into a PNG in the
+ * browser; `inactive` draws a grey seal for a certificate that is no longer in force.
+ */
+export function badgeSvg(cert, origin, kind = 'square', theme = 'midnight', { inactive = false } = {}) {
   const k = BADGE_KINDS[kind]; if (!k) throw bad('Unknown badge size');
   const { w, h } = k;
-  const dark = theme === 'teal' && !inactive;
-  const bg = dark ? TEAL : '#ffffff', fg = dark ? '#ffffff' : INK, sub = dark ? '#cfe9e4' : GREY, accent = dark ? '#ffffff' : (inactive ? '#98a2b3' : TEAL);
-  const tile = dark ? '#ffffff' : (inactive ? '#98a2b3' : TEAL), tileFg = dark ? TEAL : '#ffffff';
+  const c = palette(theme === 'light' ? 'light' : 'midnight', inactive);
   const url = verifyUrl(cert, origin);
-  const head = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" ${FONT} role="img" aria-label="Registered Agentify Partner: ${esc(cert.display_name)}">`;
-  const since = `Partner since ${monthYear(cert.issued_at)}`;
+  const head = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" ${FONT} role="img" aria-label="Agentify Partner Network member: ${esc(cert.display_name)}">${DEFS}`;
+  const since = `Member since ${monthYear(cert.issued_at)}`;
+  const PILL = 'AGENTIFY PARTNER NETWORK';
 
   if (kind === 'seal') {
     const nm = wrap(cert.display_name, 20, 2);
-    const ring = inactive ? '#98a2b3' : (dark ? '#ffffff' : TEAL);
-    return `${head}<rect width="${w}" height="${h}" fill="${theme === 'teal' || inactive ? 'none' : 'none'}"/>
-<circle cx="300" cy="300" r="292" fill="${dark ? TEAL : '#ffffff'}" stroke="${ring}" stroke-width="12"/>
-<circle cx="300" cy="300" r="262" fill="none" stroke="${ring}" stroke-opacity="0.45" stroke-width="3"/>
-${HOUSE(266, 74, 68, tile, tileFg)}
-<text x="300" y="196" text-anchor="middle" font-size="30" font-weight="700" fill="${accent}">Agentify ERP</text>
-<text x="300" y="262" text-anchor="middle" font-size="25" font-weight="700" letter-spacing="3" fill="${fg}">${inactive ? 'PARTNERSHIP' : 'REGISTERED'}</text>
-<text x="300" y="296" text-anchor="middle" font-size="25" font-weight="700" letter-spacing="3" fill="${fg}">${inactive ? 'NOT ACTIVE' : 'PARTNER'}</text>
-<line x1="220" y1="322" x2="380" y2="322" stroke="${accent}" stroke-width="3"/>
-${nm.map((t, i) => `<text x="300" y="${368 + i * 34}" text-anchor="middle" font-size="${t.length > 16 ? 26 : 30}" font-weight="700" fill="${fg}">${esc(t)}</text>`).join('\n')}
-<text x="300" y="${nm.length > 1 ? 462 : 430}" text-anchor="middle" font-size="22" fill="${sub}">${esc(inactive ? 'Check status online' : since)}</text>
-<text x="300" y="${nm.length > 1 ? 500 : 468}" text-anchor="middle" font-size="19" fill="${sub}">${esc(cert.cert_no)}</text>
+    return `${head}
+<circle cx="300" cy="300" r="292" fill="${c.bg}" stroke="${c.ring}" stroke-width="10"/>
+<circle cx="300" cy="300" r="266" fill="none" stroke="${c.ring}" stroke-opacity="0.55" stroke-width="2.5"/>
+${lockupSvg(300, 84, 58, 40, c)}
+<text x="300" y="250" text-anchor="middle" font-size="23" font-weight="700" letter-spacing="3" fill="${c.accent}">${inactive ? 'MEMBERSHIP' : 'PARTNER NETWORK'}</text>
+<text x="300" y="282" text-anchor="middle" font-size="23" font-weight="700" letter-spacing="3" fill="${c.accent}">${inactive ? 'NOT ACTIVE' : 'MEMBER'}</text>
+<line x1="230" y1="306" x2="292" y2="306" stroke="${c.accent}" stroke-width="2"/><rect x="295" y="301" width="10" height="10" transform="rotate(45 300 306)" fill="${c.accent}"/><line x1="308" y1="306" x2="370" y2="306" stroke="${c.accent}" stroke-width="2"/>
+${nm.map((t, i) => `<text x="300" y="${354 + i * 36}" text-anchor="middle" font-size="${t.length > 16 ? 27 : 31}" font-weight="700" fill="${c.fg}">${esc(t)}</text>`).join('\n')}
+<text x="300" y="${nm.length > 1 ? 452 : 418}" text-anchor="middle" font-size="21" fill="${c.sub}">${esc(inactive ? 'Check status online' : since)}</text>
+<text x="300" y="${nm.length > 1 ? 486 : 452}" text-anchor="middle" font-size="18" fill="${c.sub}">${esc(cert.cert_no)}</text>
 </svg>`;
   }
 
-  // layouts with a QR code
   const pad = Math.round(w * 0.07);
   const portrait = h > w * 1.4, wide = w > h * 1.5;
   const cxm = w / 2;
+  const frame = c.dark ? `<rect x="22" y="22" width="${w - 44}" height="${h - 44}" fill="none" stroke="#d9c08f" stroke-width="3"/><rect x="34" y="34" width="${w - 68}" height="${h - 68}" fill="none" stroke="#b08d57" stroke-width="1"/>`
+    : `<rect x="0" y="0" width="${w}" height="${Math.round(h * 0.012) + 6}" fill="${TEAL}"/>`;
   let body = '';
   if (wide) {
-    const nm = wrap(cert.display_name, 26, 2); const fs = nm.some((t) => t.length > 20) ? 54 : 64;
-    const qs = 220, qx = w - pad - qs - 20, qy = (h - qs) / 2 - 10;
-    body = `${HOUSE(pad, pad, 64, tile, tileFg)}<text x="${pad + 82}" y="${pad + 44}" font-size="34" font-weight="700" fill="${accent}">Agentify ERP</text>
-<rect x="${pad}" y="${pad + 110}" width="372" height="46" rx="23" fill="${dark ? 'rgba(255,255,255,0.18)' : TEAL_SOFT}"/>
-<text x="${pad + 186}" y="${pad + 141}" text-anchor="middle" font-size="22" font-weight="700" letter-spacing="2.2" fill="${dark ? '#fff' : TEAL_DARK}">REGISTERED PARTNER</text>
-${nm.map((t, i) => `<text x="${pad}" y="${pad + 250 + i * (fs + 8)}" font-size="${fs}" font-weight="700" fill="${fg}">${esc(t)}</text>`).join('\n')}
-<text x="${pad}" y="${h - pad - 36}" font-size="26" fill="${sub}">${esc(since)}${cert.location ? ' · ' + esc(cert.location) : ''}</text>
-<text x="${pad}" y="${h - pad}" font-size="22" fill="${sub}">${esc(cert.cert_no)}</text>
+    const nm = wrap(cert.display_name, 26, 2); const fs = nm.some((t) => t.length > 20) ? 52 : 62;
+    const qs = 220, qx = w - pad - qs - 20, qy = (h - qs) / 2 - 16;
+    const lx = pad + 10;
+    body = `${HOUSE(lx, pad, 60, c.tile, c.tileFg)}<text x="${lx + 78}" y="${pad + 42}" font-size="36" font-weight="700" fill="${c.word}">Agentify ERP</text>
+<text x="${lx}" y="${pad + 92}" font-size="15" letter-spacing="3.5" fill="${c.slogan}">PROPERTY BUSINESS, AUTOMATED</text>
+<rect x="${lx}" y="${pad + 120}" width="430" height="46" rx="23" fill="${c.pill}"${c.dark ? ' stroke="#d9c08f" stroke-width="1.2"' : ''}/>
+<text x="${lx + 215}" y="${pad + 151}" text-anchor="middle" font-size="20" font-weight="700" letter-spacing="2.4" fill="${c.pillText}">${PILL}</text>
+${nm.map((t, i) => `<text x="${lx}" y="${pad + 250 + i * (fs + 8)}" font-size="${fs}" font-weight="700" fill="${c.fg}">${esc(t)}</text>`).join('\n')}
+<text x="${lx}" y="${h - pad - 30}" font-size="25" fill="${c.sub}">${esc(since)}${cert.location ? ' · ' + esc(cert.location) : ''} · ${esc(cert.cert_no)}</text>
 <rect x="${qx - 14}" y="${qy - 14}" width="${qs + 28}" height="${qs + 28}" rx="16" fill="#fff"/><path d="${qrPath(url, qx, qy, qs)}" fill="${INK}"/>
-<text x="${qx + qs / 2}" y="${qy + qs + 52}" text-anchor="middle" font-size="22" font-weight="700" fill="${fg}">Scan to verify</text>`;
+<text x="${qx + qs / 2}" y="${qy + qs + 50}" text-anchor="middle" font-size="22" font-weight="700" fill="${c.fg}">Scan to verify</text>`;
   } else {
     const nm = wrap(cert.display_name, portrait ? 18 : 22, portrait ? 4 : 3);
-    const fs = portrait ? (nm.some((t) => t.length > 14) ? 76 : 92) : (nm.some((t) => t.length > 17) ? 72 : 88);
-    const top = portrait ? 260 : 190;
-    const qs = portrait ? 340 : 250, qy = h - pad - qs - (portrait ? 330 : 110);
-    body = `${HOUSE(cxm - 190, top - 118, 76, tile, tileFg)}<text x="${cxm - 96}" y="${top - 62}" font-size="44" font-weight="700" fill="${accent}">Agentify ERP</text>
-<rect x="${cxm - 250}" y="${top - 18}" width="500" height="58" rx="29" fill="${dark ? 'rgba(255,255,255,0.18)' : TEAL_SOFT}"/>
-<text x="${cxm}" y="${top + 22}" text-anchor="middle" font-size="28" font-weight="700" letter-spacing="3" fill="${dark ? '#fff' : TEAL_DARK}">REGISTERED PARTNER</text>
-${nm.map((t, i) => `<text x="${cxm}" y="${top + 150 + i * (fs + 14)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${fg}">${esc(t)}</text>`).join('\n')}
-<text x="${cxm}" y="${top + 150 + nm.length * (fs + 14) + 20}" text-anchor="middle" font-size="32" fill="${sub}">${esc(since)}${cert.location ? ' · ' + esc(cert.location) : ''}</text>
+    const fs = portrait ? (nm.some((t) => t.length > 14) ? 76 : 90) : (nm.some((t) => t.length > 17) ? 70 : 84);
+    const qs = portrait ? 330 : 240;
+    const block = 168 + 140 + nm.length * (fs + 12) + 14 + 130 + qs + 102; // logo to footer line, for centring the story layout
+    const top = portrait ? Math.round((h - block) / 2) + 168 : 250;
+    const qy = portrait ? top + 140 + nm.length * (fs + 12) + 14 + 130 : h - pad - qs - 116;
+    body = `${lockupSvg(cxm, top - 168, 80, 54, c)}
+<rect x="${cxm - 290}" y="${top - 20}" width="580" height="60" rx="30" fill="${c.pill}"${c.dark ? ' stroke="#d9c08f" stroke-width="1.5"' : ''}/>
+<text x="${cxm}" y="${top + 20}" text-anchor="middle" font-size="26" font-weight="700" letter-spacing="3" fill="${c.pillText}">${PILL}</text>
+${nm.map((t, i) => `<text x="${cxm}" y="${top + 140 + i * (fs + 12)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${c.fg}">${esc(t)}</text>`).join('\n')}
+<text x="${cxm}" y="${top + 140 + nm.length * (fs + 12) + 14}" text-anchor="middle" font-size="31" fill="${c.sub}">${esc(since)}${cert.location ? ' · ' + esc(cert.location) : ''}</text>
 <rect x="${cxm - qs / 2 - 18}" y="${qy - 18}" width="${qs + 36}" height="${qs + 36}" rx="20" fill="#fff"/><path d="${qrPath(url, cxm - qs / 2, qy, qs)}" fill="${INK}"/>
-<text x="${cxm}" y="${qy + qs + 66}" text-anchor="middle" font-size="30" font-weight="700" fill="${fg}">Scan to verify · ${esc(cert.cert_no)}</text>
-<text x="${cxm}" y="${qy + qs + 106}" text-anchor="middle" font-size="24" fill="${sub}">${esc(shortUrl(cert, origin))}</text>`;
+<text x="${cxm}" y="${qy + qs + 64}" text-anchor="middle" font-size="29" font-weight="700" fill="${c.fg}">Scan to verify · ${esc(cert.cert_no)}</text>
+<text x="${cxm}" y="${qy + qs + 102}" text-anchor="middle" font-size="23" fill="${c.sub}">${esc(shortUrl(cert, origin))}</text>`;
   }
-  return `${head}<rect width="${w}" height="${h}" fill="${bg}"/>
-${dark ? '' : `<rect x="0" y="0" width="${w}" height="${Math.round(h * 0.012) + 6}" fill="${TEAL}"/>`}
+  return `${head}<rect width="${w}" height="${h}" fill="${c.bg}"/>
+${frame}
 ${body}
 </svg>`;
 }

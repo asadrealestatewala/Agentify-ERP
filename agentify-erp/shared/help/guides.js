@@ -9,21 +9,21 @@ import { SCREEN_NOTES } from '../screenNotes.js';
 
 export const GUIDES = {
   'partner-certificate': {
-    title: 'Partner certificate and badges', since: 'v1.134', module: 'Plan & billing',
+    title: 'Agentify Partner Network certificate and badges', since: 'v1.134', module: 'Plan & billing',
     who: 'Paying workspaces; the owner or a staff member who can edit settings gets the certificate, anyone who can view settings can download it',
     keywords: ['certificate', 'partner', 'registered partner', 'badge', 'seal', 'frame', 'social media', 'logo', 'verify', 'qr', 'authorization', 'authorisation', 'agentify partner'],
     steps: [
       'Open Menu > Plan & billing and find the Partner certificate and badges card.',
       'Choose Get my certificate. It is ready straight away once your first payment is confirmed.',
       'Choose Download certificate to get a print-ready A4 landscape PDF. Print it on good paper and frame it for your office.',
-      'Pick a background (white or teal), then download a badge as PNG for Facebook, Instagram, WhatsApp status or LinkedIn. Use the story size for portrait posts, the wide size for covers and link previews, and the round seal for your website.',
+      'Pick a style (Midnight, which matches the certificate, or white), then download a badge as PNG for Facebook, Instagram, WhatsApp status or LinkedIn. Use the story size for portrait posts, the wide size for covers and link previews, and the round seal for your website.',
       'To put the live seal on your website, open "Add the live seal to your website", copy the code and paste it where you want the seal. It turns grey on its own if your subscription ends.',
       'Anyone can scan the QR code, or type the verification code at the check page, to see that the certificate is genuine and still active.',
     ],
     limits: [
       'Only paying workspaces qualify. Free trials, free websites and ended subscriptions do not, and downloads pause while the subscription is not active.',
       'The certificate recognises a commercial partnership with Agentify ERP. It is not a government licence, regulatory registration or professional accreditation, and should not be described as one.',
-      'The public check page shows only the company name, location, certificate number and the date the partnership began. It never shows your plan, price, owner or customers.',
+      'The public check page shows only the company name, location, certificate number and the date the membership began. It never shows your plan, price, owner or customers.',
       'The company name is printed as it is in your workspace. Ask support to correct the wording. Names in non-Latin scripts may not print correctly.',
     ],
     faq: [

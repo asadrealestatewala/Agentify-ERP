@@ -216,7 +216,7 @@ function PlanCard({ canEdit }) {
 }
 
 
-/** Registered Agentify Partner certificate and badges for paying workspaces. */
+/** Agentify Partner Network membership certificate and badges for paying workspaces. */
 function PartnerCard({ canEdit }) {
   const toast = useToast();
   const { data, reload } = useFetch('/api/billing/partner');
@@ -225,14 +225,14 @@ function PartnerCard({ canEdit }) {
   const c = data.certificate;
   const claim = async () => { setBusy(true); try { await api.post('/api/billing/partner', {}); toast('Your partner certificate is ready'); reload(); } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); } };
   const copy = async (text) => { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Copy failed. Select the text and copy it.', 'err'); } };
-  const snippet = c ? `<a href="${c.verify_url}"><img src="${new URL(c.verify_url).origin}/api/verify/partner/${c.code}/badge.svg" alt="Registered Agentify Partner" width="160" height="160"></a>` : '';
+  const snippet = c ? `<a href="${c.verify_url}"><img src="${new URL(c.verify_url).origin}/api/verify/partner/${c.code}/badge.svg" alt="Agentify Partner Network member" width="160" height="160"></a>` : '';
   return (
     <Card title="Partner certificate and badges">
       <div className="stack" data-tour="partner-card">
         {!c && !data.eligible && <div className="muted">{data.message || 'Available to paying workspaces.'}</div>}
         {!c && data.eligible && (
           <>
-            <div>You are a paying Agentify ERP customer. Get your <b>Registered Agentify Partner</b> certificate to frame in your office, and badges to share on social media and your website.</div>
+            <div>You are a paying Agentify ERP customer. Get your <b>Agentify Partner Network</b> membership certificate to frame in your office, and badges to share on social media and your website.</div>
             {canEdit && data.self_serve ? <div><button className="btn primary" disabled={busy} onClick={claim}>{busy ? 'Preparing…' : 'Get my certificate'}</button></div>
               : <div className="muted">Your certificate is issued by the Agentify team. Contact support to request it.</div>}
           </>

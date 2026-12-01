@@ -1,4 +1,4 @@
-// Partner certificates: a printable "Registered Agentify Partner" certificate and shareable badges for paying workspaces.
+// Partner certificates: a printable Agentify Partner Network membership certificate and shareable badges for paying workspaces.
 // Workspaces can claim their own from Plan & billing (switch below); here the team issues, edits, withdraws and downloads them.
 // A certificate is only "in force" while the workspace has an active paid subscription, so lapsed ones switch themselves off.
 import { useCallback, useEffect, useState } from 'react';
@@ -10,7 +10,7 @@ import { useToast } from '../../context.jsx';
 import { A, PageTitle, useCan } from './AdminShell.jsx';
 
 const KINDS = [{ id: 'square', label: 'Social post (square)', w: 1080, h: 1080 }, { id: 'story', label: 'Story / status (portrait)', w: 1080, h: 1920 }, { id: 'wide', label: 'Cover / link share (wide)', w: 1200, h: 630 }, { id: 'seal', label: 'Website seal (round)', w: 600, h: 600 }];
-const THEMES = [{ id: 'light', label: 'White background' }, { id: 'teal', label: 'Teal background' }];
+const THEMES = [{ id: 'midnight', label: 'Midnight (matches the certificate)' }, { id: 'light', label: 'White background' }];
 const stateOf = (c) => (c.status === 'revoked' ? ['Withdrawn', 'red'] : c.standing?.ok ? ['In force', 'green'] : ['Not in force', 'amber']);
 
 function Issue({ target, onClose, reload }) {
@@ -75,7 +75,7 @@ export default function PartnerCertificatesPage() {
   const rows = certs.filter((c) => tab === 'all' || (tab === 'force' ? c.status === 'issued' && c.standing?.ok : tab === 'off' ? c.status === 'issued' && !c.standing?.ok : c.status === 'revoked'));
   return (
     <>
-      <PageTitle title="Partner certificates" sub="A framed certificate and shareable badges for paying workspaces, with a QR code anyone can scan to check it is genuine. Worded as a Registered Agentify Partner, never a government licence." />
+      <PageTitle title="Partner certificates" sub="A framed certificate and shareable badges for paying workspaces, with a QR code anyone can scan to check it is genuine. Worded as membership of the Agentify Partner Network, never a government licence." />
       <ErrorBox error={err} />
       {!data ? (!err && <Loading />) : (
         <>

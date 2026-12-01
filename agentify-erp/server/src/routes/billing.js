@@ -148,7 +148,7 @@ r.get('/partner/certificate.pdf', can('settings', 'view'), asyncH(async (req, re
 r.get('/partner/badge/:kind.svg', can('settings', 'view'), (req, res) => {
   const c = ownCert(req);
   if (!partner.standing(req.tenant).ok) throw bad('Badges are available while the subscription is active');
-  res.type('image/svg+xml').set('X-Content-Type-Options', 'nosniff').send(partner.badgeSvg(c, siteOrigin(req), req.params.kind, req.query.theme === 'teal' ? 'teal' : 'light'));
+  res.type('image/svg+xml').set('X-Content-Type-Options', 'nosniff').send(partner.badgeSvg(c, siteOrigin(req), req.params.kind, req.query.theme === 'light' ? 'light' : 'midnight'));
 });
 
 /**

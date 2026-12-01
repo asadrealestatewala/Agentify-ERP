@@ -21,7 +21,7 @@ function save(blob, name) {
 
 export default function PartnerDownloads({ base, certNo, kinds, themes, disabled }) {
   const toast = useToast();
-  const [theme, setTheme] = useState('light');
+  const [theme, setTheme] = useState(themes[0]?.id || 'midnight');
   const [busy, setBusy] = useState('');
   const svgOf = async (kind) => {
     const res = await fetch(`${base}/badge/${kind}.svg?theme=${theme}`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'ERP' } });

@@ -6,9 +6,9 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
-    version: 'v1.134', date: '2026-12-01', title: 'Registered Agentify Partner certificate and badges',
+    version: 'v1.134', date: '2026-12-01', title: 'Agentify Partner Network certificate and badges',
     items: [
-      { text: 'Paying workspaces can now get a Registered Agentify Partner certificate to print and frame in the office, plus badges (square post, story, wide cover and a round website seal) to share on social media and websites. Each carries a QR code that opens a public page confirming the partnership is genuine and still active.', where: 'Menu > Plan & billing > Partner certificate and badges', guide: 'partner-certificate' },
+      { text: 'Paying workspaces can now get an Agentify Partner Network membership certificate to print and frame in the office, plus badges (square post, story, wide cover and a round website seal) to share on social media and websites. Each carries a QR code that opens a public page confirming the membership is genuine and still active.', where: 'Menu > Plan & billing > Partner certificate and badges', guide: 'partner-certificate' },
       { text: 'The certificate and badges stay valid only while your plan is active. If a subscription ends, the check page says so and the website seal turns grey.', where: 'Menu > Plan & billing > Partner certificate and badges', guide: 'partner-certificate' },
       { text: 'Issue, edit, withdraw and reinstate partner certificates, download them for any workspace, and switch workspace self-service on or off. Withdrawn or lapsed certificates show as not valid on the public check page.', where: 'Console > Customers > Workspaces > Partner certificates', audience: 'platform' },
     ],
