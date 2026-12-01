@@ -207,9 +207,12 @@ export async function certificatePdf(cert, origin) {
   doc.lineWidth(0.8).strokeColor('#9fd0c7').rect(31, 31, W - 62, H - 62).stroke();
   doc.rect(22, 22, W - 44, 8).fill(TEAL);
   // brand
-  drawHouseTile(doc, cx - 92, 52, 42);
-  doc.fillColor(TEAL).font('Helvetica-Bold').fontSize(24).text('Agentify ERP', cx - 42, 58, { lineBreak: false });
-  doc.fillColor(GREY).font('Helvetica').fontSize(9).text('Property Business, Automated', 0, 100, { width: W, align: 'center', characterSpacing: 1.2 });
+  // logo tile + wordmark centred together as one unit, tagline centred beneath
+  doc.font('Helvetica-Bold').fontSize(24);
+  const lw = 40 + 12 + doc.widthOfString('Agentify ERP'), lx = cx - lw / 2;
+  drawHouseTile(doc, lx, 54, 40);
+  doc.fillColor(TEAL).font('Helvetica-Bold').fontSize(24).text('Agentify ERP', lx + 52, 62, { lineBreak: false });
+  doc.fillColor(GREY).font('Helvetica').fontSize(7.5).text('PROPERTY BUSINESS, AUTOMATED', 0, 102, { width: W, align: 'center', characterSpacing: 1.6 });
   // title
   doc.fillColor(INK).font('Helvetica-Bold').fontSize(30).text('CERTIFICATE OF PARTNERSHIP', 0, 128, { width: W, align: 'center', characterSpacing: 3 });
   doc.moveTo(cx - 60, 172).lineTo(cx + 60, 172).lineWidth(2).strokeColor(TEAL).stroke();
