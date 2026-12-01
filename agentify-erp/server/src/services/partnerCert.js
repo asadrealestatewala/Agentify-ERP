@@ -196,6 +196,50 @@ function drawHouseTile(doc, x, y, size) {
 }
 
 /**
+ * Gold embossed-style seal for the signatory area: ribbon tails, a serrated gold rosette, a ring with
+ * "AGENTIFY PARTNER NETWORK" set around it, and the teal house mark in the middle. Drawn as vectors.
+ */
+function drawSeal(doc, cx, cy, R) {
+  const G1 = '#f3e2b3', G2 = '#d9c08f', G3 = '#b08d57', G4 = '#7d5f2e';
+  // ribbon tails
+  for (const dir of [-1, 1]) {
+    const x0 = cx + dir * R * 0.28, x1 = cx + dir * R * 0.78, y0 = cy + R * 0.45, y1 = cy + R * 1.08;
+    const rg = doc.linearGradient(x0, y0, x1, y1); rg.stop(0, G3).stop(1, G4);
+    doc.save().moveTo(x0 - dir * R * 0.22, y0).lineTo(x0 + dir * R * 0.22, y0).lineTo(x1 + dir * R * 0.12, y1)
+      .lineTo(x1 - dir * R * 0.08, y1 - R * 0.16).lineTo(x1 - dir * R * 0.3, y1).closePath().fill(rg).restore();
+  }
+  // serrated rosette edge
+  const n = 40;
+  doc.save().moveTo(cx + R, cy);
+  for (let i = 1; i <= n * 2; i += 1) { const a = (Math.PI * i) / n, r = i % 2 ? R * 0.92 : R; doc.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+  const eg = doc.radialGradient(cx - R * 0.3, cy - R * 0.3, R * 0.1, cx, cy, R); eg.stop(0, G1).stop(0.6, G2).stop(1, G3);
+  doc.closePath().fill(eg).restore();
+  // raised ring and inner disc
+  const rg = doc.linearGradient(cx - R, cy - R, cx + R, cy + R); rg.stop(0, G1).stop(0.5, G3).stop(1, G2);
+  doc.circle(cx, cy, R * 0.84).fill(rg);
+  doc.circle(cx, cy, R * 0.82).lineWidth(0.6).strokeColor(G4).stroke();
+  doc.circle(cx, cy, R * 0.56).lineWidth(0.6).strokeColor(G4).stroke();
+  const dg = doc.radialGradient(cx - R * 0.15, cy - R * 0.2, R * 0.05, cx, cy, R * 0.54); dg.stop(0, '#14907d').stop(1, '#0a4a41');
+  doc.circle(cx, cy, R * 0.53).fill(dg);
+  // ring text, one letter at a time around the circle
+  const text = 'AGENTIFY PARTNER NETWORK • OFFICIAL SEAL • ';
+  const rText = R * 0.645, size = R * 0.14;
+  doc.font('Helvetica-Bold').fontSize(size).fillColor(G4);
+  const widths = [...text].map((ch) => doc.widthOfString(ch) + size * 0.12);
+  const total = widths.reduce((a, b) => a + b, 0), scale = (2 * Math.PI * rText) / total;
+  let ang = -Math.PI / 2;
+  [...text].forEach((ch, i) => {
+    const w = widths[i] * scale, mid = ang + w / (2 * rText);
+    doc.save().translate(cx + rText * Math.cos(mid), cy + rText * Math.sin(mid)).rotate((mid * 180) / Math.PI + 90)
+      .text(ch, -doc.widthOfString(ch) / 2, -size * 0.36, { lineBreak: false }).restore();
+    ang += w / rText;
+  });
+  // house mark
+  const t = R * 0.5;
+  doc.save().translate(cx - t / 2, cy - t / 2 - R * 0.04).scale(t / 32).path('M7 24V13l9-6 9 6v11h-6v-7h-6v7z').fill('#ffffff').restore();
+}
+
+/**
  * The certificate: "Midnight" design (deep teal with gold lines, white and gold type), A4 landscape, all vector so it prints sharp
  * at any size. Wording: Certificate of Membership in the Agentify Partner Network.
  */
@@ -237,6 +281,7 @@ export async function certificatePdf(cert, origin) {
   const by = 404;
   const kv = (label, value, yy) => { doc.fillColor(GOLD).font('Helvetica').fontSize(7.5).text(label.toUpperCase(), 80, yy, { characterSpacing: 0.9, lineBreak: false }); doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(11).text(value, 80, yy + 11, { lineBreak: false }); };
   kv('Certificate no.', cert.cert_no, by); kv('Member since', longDate(cert.issued_at), by + 34); kv('Verification code', prettyCode(cert.code), by + 68);
+  drawSeal(doc, cx, by + 16, 50);
   doc.moveTo(cx - 85, by + 78).lineTo(cx + 85, by + 78).lineWidth(0.7).strokeColor(GOLD).stroke();
   centre('Agentify ERP', by + 84, 'Helvetica-Bold', 10, '#ffffff', { width: 170 });
   centre('Authorised signatory', by + 98, 'Helvetica', 7.5, MUTED, { width: 170 });
