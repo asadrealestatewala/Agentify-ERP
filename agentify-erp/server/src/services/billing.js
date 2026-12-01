@@ -171,7 +171,7 @@ export function localAccounts() {
 /** What the signed-in tenant may use to pay. */
 export function availableMethods(tenant) {
   const out = [];
-  if (paddle.paddleConfigured() || stripe.stripeConfigured() || providerName() === 'generic') out.push({ id: 'card', label: 'Card (Visa, Mastercard)', kind: 'online' });
+  if (cardProvider(tenant) || providerName() === 'generic') out.push({ id: 'card', label: 'Card (Visa, Mastercard)', kind: 'online' });
   for (const g of platformGatewayOffers(tenant)) out.push({ id: g.id, label: g.label, kind: 'gateway', test_mode: g.test_mode });
   for (const a of localAccounts()) out.push({ id: a.method, label: LOCAL_METHODS[a.method], kind: 'transfer', account: a.account, account_name: a.name || null, note: a.note || null });
   return out;
@@ -179,8 +179,11 @@ export function availableMethods(tenant) {
 
 const origin = (req) => `${req.protocol}://${req.get('host')}`;
 
-/** Which card provider takes new card payments: Paddle when it is set up, otherwise Stripe. */
-export const cardProvider = () => (paddle.paddleConfigured() ? 'paddle' : stripe.stripeConfigured() ? 'stripe' : null);
+/**
+ * Which card provider takes a workspace's new card payments: Paddle when it is set up and has a price in the workspace's currency,
+ * otherwise Stripe when set up. Null means no card option (a currency Paddle cannot charge while only Paddle is set up); local methods remain.
+ */
+export const cardProvider = (tenant) => (paddle.paddleConfigured() && paddle.offersCurrency(tenant?.currency) ? 'paddle' : stripe.stripeConfigured() ? 'stripe' : null);
 /** The main-domain origin that serves the Paddle /pay page. */
 const payOrigin = (req) => (isMultiTenant() && BASE_DOMAIN ? `https://${BASE_DOMAIN}` : origin(req));
 
@@ -188,7 +191,7 @@ const payOrigin = (req) => (isMultiTenant() && BASE_DOMAIN ? `https://${BASE_DOM
 export async function startCardCheckout(req, { plan, interval = 'month' }) {
   assertSellable(plan, req.tenant);
   if (!isInterval(interval)) throw bad('Interval must be month, 6 months or year');
-  const card = cardProvider();
+  const card = cardProvider(req.tenant);
   // card checkout charges fixed provider prices, so it cannot give the launch price. Refuse rather than charge more than the page promised.
   if (card && launchLine(req.tenant, PLANS[plan], String(req.tenant.currency || '').toUpperCase(), interval, PLANS[plan]?.price?.[String(req.tenant.currency || '').toUpperCase()]?.month)) throw bad('The launch price cannot be paid by card yet. Please pay by bank transfer, wallet or an online payment option, or choose yearly billing.');
   const firstPayment = !platformDb().prepare("SELECT 1 FROM invoices WHERE tenant_id=? AND status='paid'").get(req.tenant.id);

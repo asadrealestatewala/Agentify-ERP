@@ -133,3 +133,17 @@ test('mapEvent: past due, refunds and non-subscription transactions', () => {
   assert.deepEqual(rf.refund, { id: 'adj_1', amount: 25, invoice: 'txn_9', reason: null }); assert.equal(rf.tenant_id, 7);
   assert.equal(paddle.mapEvent({ event_id: 'e', event_type: 'adjustment.created', data: { action: 'refund', status: 'pending_approval', transaction_id: 'x' } }, lookup), null);
 });
+
+test('card is offered only to workspaces whose currency Paddle has a price for (no PKR or AED), local methods stay', async () => {
+  const w = await workspace('pkrco');
+  assert.equal(tenantRow('pkrco').currency, 'PKR');
+  // like production: only USD ladder prices, nothing for the home currency (PKR) or AED
+  assert.deepEqual(savePaddle({ prices: { sandbox: { growth_month: '', growth_year: '', lad_agent_plus_month_usd: 'pri_agentusd' } } }, 't').errors, []);
+  assert.equal(paddle.offersCurrency('PKR'), false); assert.equal(paddle.offersCurrency('AED'), false); assert.equal(paddle.offersCurrency('USD'), true);
+  const ids = async () => (await w.get('/api/billing')).data.methods.map((m) => m.id);
+  assert.ok(!(await ids()).includes('card'), 'no Card option for a PKR workspace');
+  platformDb().prepare("UPDATE tenants SET currency='USD' WHERE slug='pkrco'").run();
+  assert.ok((await ids()).includes('card'), 'Card shows for a USD workspace');
+  platformDb().prepare("UPDATE tenants SET currency='AED' WHERE slug='pkrco'").run();
+  assert.ok(!(await ids()).includes('card'), 'no Card option for an AED workspace');
+});
