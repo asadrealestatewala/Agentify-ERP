@@ -29,7 +29,7 @@ const call = (host, method, url, body, headers = {}, raw) => new Promise((resolv
   req.on('error', reject); if (data) req.write(data); req.end();
 });
 const PW = 'Tenant@12345';
-const SANDBOX_WH = 'pdl_ntfset_sandboxsecret0001';
+const SANDBOX_WH = 'pdl_ntfset_01gkpjp8bkh3dsd5yqrdhpssm1_6XVVlxsdhRV8fK4xD+U4/e4tK7XXtLw=';
 const LIVE_WH = 'pdl_ntfset_livesecret00000001';
 const tenantRow = (slug) => platformDb().prepare('SELECT * FROM tenants WHERE slug=?').get(slug);
 const sign = (raw, secret, ts = Math.floor(Date.now() / 1000)) => `ts=${ts};h1=${crypto.createHmac('sha256', secret).update(`${ts}:${raw}`).digest('hex')}`;
