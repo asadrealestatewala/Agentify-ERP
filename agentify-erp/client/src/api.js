@@ -83,7 +83,7 @@ async function request(method, url, body, isForm) {
 /** Build a query string, skipping empty values. */
 export function qs(params = {}) {
   const p = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) {
+  for (const [k, v] of Object.entries(params || {})) {
     if (v === undefined || v === null || v === '') continue;
     p.set(k, typeof v === 'object' ? JSON.stringify(v) : v);
   }
