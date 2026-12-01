@@ -32,7 +32,7 @@ export default function PartnerDownloads({ base, certNo, kinds, themes, disabled
   return (
     <div className="stack" data-tour="partner-downloads">
       <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <button className="btn primary" disabled={disabled || busy === 'pdf'} onClick={() => run('pdf', () => download(`${base}/certificate.pdf`, null, `${certNo}.pdf`))}>{busy === 'pdf' ? 'Preparing…' : 'Download certificate (PDF, for printing)'}</button>
+        <button className="btn primary" disabled={disabled || busy === 'pdf'} onClick={() => run('pdf', () => download(`${base}/certificate.pdf`, undefined, `${certNo}.pdf`))}>{busy === 'pdf' ? 'Preparing…' : 'Download certificate (PDF, for printing)'}</button>
       </div>
       <div>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>

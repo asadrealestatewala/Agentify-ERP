@@ -6,6 +6,12 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.135', date: '2026-12-01', title: 'Partner certificate download fixed',
+    items: [
+      { text: 'The "Download certificate" button for the Agentify Partner Network certificate now downloads the PDF instead of showing an error.', where: 'Menu > Plan & billing > Partner certificate and badges', guide: 'partner-certificate' },
+    ],
+  },
+  {
     version: 'v1.134', date: '2026-12-01', title: 'Agentify Partner Network certificate and badges',
     items: [
       { text: 'Paying workspaces can now get an Agentify Partner Network membership certificate to print and frame in the office, plus badges (square post, story, wide cover and a round website seal) to share on social media and websites. Each carries a QR code that opens a public page confirming the membership is genuine and still active.', where: 'Menu > Plan & billing > Partner certificate and badges', guide: 'partner-certificate' },
