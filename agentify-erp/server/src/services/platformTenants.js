@@ -89,6 +89,7 @@ export function expiryOf(t) {
   if (t.is_legacy) kind = 'never';
   else if (t.status === 'cancelled') kind = 'cancelled';
   else if (st.status === 'trialing') { date = st.trial_ends_at; kind = 'trial'; }
+  else if (st.status === 'pending') kind = 'pending';
   else if (st.status === 'past_due') { date = st.grace_until; kind = 'grace'; }
   else { date = st.period_end || null; kind = st.status === 'canceled' ? 'ends' : 'renews'; }
   const days = daysUntil(date);

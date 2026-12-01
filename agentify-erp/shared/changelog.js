@@ -6,6 +6,12 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.138', date: '2026-12-01', title: 'One workspace per email, clearer "awaiting payment" status',
+    items: [
+      { text: 'Self-serve signup now allows one workspace per owner email (Gmail dots and +tags count as the same address), so repeat free trials and junk workspaces stop. Super Admins can still create extra workspaces for a customer in the console. Workspaces with no trial now show "Awaiting payment" instead of a red "Paid", and a new "Same email" filter lists workspaces that share an owner email.', where: 'Console > Workspaces', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.137', date: '2026-12-01', title: 'New logo header on the partner certificate',
     items: [
       { text: 'The Agentify Partner Network certificate has a refined logo header: the slogan "Property Business, Automated" now sits neatly under the Agentify ERP name with a thin gold line. Download the certificate again to get the new version.', where: 'Menu > Plan & billing > Partner certificate and badges', guide: 'partner-certificate' },

@@ -67,7 +67,7 @@ test('signup rejects reserved, malformed and duplicate addresses', async () => {
 
 test('data written in one workspace is invisible in another, even with the same email', async () => {
   assert.equal((await signup('beta', 'owner@beta.test')).status, 201);
-  assert.equal((await signup('gamma', 'owner@acme.test')).status, 201, 'same email may own another workspace');
+  assert.equal((await signup('gamma', 'owner@acme.test')).status, 409, 'self-serve signup allows one workspace per email');
   const a = await login('acme.erp.test', 'owner@acme.test', 'Tenant@12345');
   const b = await login('beta.erp.test', 'owner@beta.test', 'Tenant@12345');
   const created = await a.post('/api/contacts', { full_name: 'Acme Only Lead', phone: '+92 300 1112223', lead_source: 'Walk-in' });
