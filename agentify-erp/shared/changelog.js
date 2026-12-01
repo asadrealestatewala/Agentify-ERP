@@ -6,6 +6,12 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.133', date: '2026-12-01', title: 'Correct plan storage for trials in the console',
+    items: [
+      { text: 'Storage & quotas now shows the storage a free trial really gets (from its trial plan) in "Edit limit" and in the plan column, instead of "Unlimited".', where: 'Console > Plans > Storage & quotas', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.132', date: '2026-12-01', title: 'Plainer health and storage pages in the console',
     items: [
       { text: 'System health now opens with four numbers (healthy, need a look, not checked, last check), each with a one-line explanation.', where: 'Console > Health & backups > System health', audience: 'platform' },

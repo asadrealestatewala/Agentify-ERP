@@ -106,6 +106,15 @@ export function setWorkspaceQuota(id, { mb, reason }, actor) {
 }
 const parse = (s) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 
+/**
+ * The storage the workspace's plan gives it (trial plan, add-ons included), ignoring a limit the console set for this
+ * workspace alone. Trials and free websites are not in PLANS, so the plan table cannot be used for them.
+ */
+function planStorageMb(t, ent, st) {
+  if (!ent || !('storage_mb' in ent)) return st.limits.storage_mb;
+  const { storage_mb: _own, ...rest } = ent;
+  return billingState({ ...t, entitlements: JSON.stringify(rest) }).limits.storage_mb;
+}
 /** Every workspace's usage against its quota, the plans, and the bucket total. Reads each workspace's own data, so it is exact. */
 export async function overview() {
   const rows = pdb().prepare("SELECT id FROM tenants WHERE is_legacy=0 AND data_deleted_at IS NULL ORDER BY name COLLATE NOCASE").all();
@@ -119,7 +128,7 @@ export async function overview() {
     const quota = st.limits.storage_mb == null ? null : st.limits.storage_mb * 1048576;
     tenants.push({
       id: t.id, slug: t.slug, name: t.name, status: t.status, subscription_status: t.subscription_status, plan: t.plan, plan_name: st.limits.name,
-      plan_mb: PLANS[t.plan]?.storage_mb ?? null, override_mb: ent && 'storage_mb' in ent ? ent.storage_mb : undefined, quota_mb: st.limits.storage_mb,
+      plan_mb: planStorageMb(t, ent, st), override_mb: ent && 'storage_mb' in ent ? ent.storage_mb : undefined, quota_mb: st.limits.storage_mb,
       public_bytes: disk, private_bytes: priv, used_bytes: disk + priv, quota_bytes: quota, pct: quota ? (disk + priv) / quota : null,
       bucket_bytes: t.storage_bucket_bytes ?? null, bucket_files: t.storage_bucket_files ?? null, warned: !!t.storage_warned_at, full: !!t.storage_full_notified_at,
     });
