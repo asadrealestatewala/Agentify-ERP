@@ -30,7 +30,7 @@ export const LEGAL_DEFAULTS = {
   terms: { title: 'Terms of Service', body: `${PLACEHOLDER_NOTE}
 
 ## 1. Who we are
-Agentify ERP is provided by [Company legal name], [registered address] ("we", "us"). These terms apply to your use of the Agentify ERP website and software ("the Service").
+Agentify ERP is provided by Hifi Marketing and Technologies Pvt Ltd (trading as Agentify ERP), a company registered with the SECP in Pakistan under registration number F305969, with its registered office at Office 01, Mezzanine Floor, Farooq Plaza, Main Ghous-e-Azam Road, Rawalpindi, Pakistan ("we", "us"). These terms apply to your use of the Agentify ERP website and software ("the Service").
 
 ## 2. Your account and workspace
 You must give accurate information when you sign up and keep your password and two-factor codes safe. The person who creates a workspace is its owner and is responsible for who they invite and what those users do.
@@ -39,27 +39,35 @@ You must give accurate information when you sign up and keep your password and t
 New workspaces may receive a free trial for the period shown at signup. One trial is offered per owner email. We may end a trial that is misused.
 
 ## 4. Subscriptions and payment
-Paid plans renew for the billing period you choose until cancelled. Prices, limits and included modules are shown on the pricing page and in Plan & Billing. Card payments are processed by our payment provider; we do not store card numbers. Bank and wallet payments start the plan once we confirm the money arrived.
+Paid plans renew for the billing period you choose until cancelled. Prices, limits and included modules are shown on the pricing page and in Plan & Billing. Our order process for card payments is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our card orders. Paddle handles payment, invoicing, sales tax and VAT, and answers payment questions; its Buyer Terms (https://www.paddle.com/legal/checkout-buyer-terms) apply to those orders. We do not store card numbers. Bank and wallet payments, where offered, start the plan once we confirm the money arrived.
+
+Fees, taxes and billing frequency are shown before you pay. Subscriptions renew automatically at the end of each billing period at the then-current price until you cancel; you can cancel any time (see the Cancellation & Refund Policy).
 
 ## 5. Your data
 You own the data you put into your workspace. Each workspace has its own separate database. If a subscription ends, your workspace becomes read-only: you can still sign in, view and export your data. See the Privacy Policy and the Cancellation & Refund Policy for retention.
 
 ## 6. Acceptable use
-Do not use the Service for unlawful purposes, to send unsolicited messages, to attack the Service or to access another customer's data.
+Do not use the Service for unlawful purposes, fraud, spam or unsolicited messages; to infringe anyone's intellectual property; to interfere with the security of the Service (including malware, probing or scraping); or to access another customer's data.
+
+## 6a. Our intellectual property
+We keep all rights in the Service, its software, brand and documentation. You receive a limited, non-transferable right to use it while your subscription or trial is active.
+
+## 6b. Suspension and termination
+We may suspend or end access for material breach of these terms, non-payment, security or fraud risk, or repeated or serious violations. You can stop using the Service and cancel at any time.
 
 ## 7. Availability and changes
-We work to keep the Service available but do not guarantee uninterrupted service. We may change features; material changes to these terms will be notified in advance.
+We work to keep the Service available but do not guarantee uninterrupted or error-free service. By continuing to use the Service you agree to these terms. We may change features; material changes to these terms will be notified in advance.
 
 ## 8. Liability
-[Limitation of liability clause to be drafted for your jurisdiction.]
+The Service is provided "as is" without warranties to the extent the law allows. Our total liability is limited to the fees you paid in the 12 months before the claim, except where the law does not allow a limit.
 
 ## 9. Governing law
-These terms are governed by the laws of [jurisdiction]. Contact: [legal contact email].
+These terms are governed by the laws of Pakistan. Contact: hello@agentifyerp.co, +92 316 8080801.
 ` },
   privacy: { title: 'Privacy Policy', body: `${PLACEHOLDER_NOTE}
 
 ## Who we are
-Agentify ERP ("we", "us") is provided by [Company legal name], [registered address]. This policy explains what personal data we handle in the website, the web app and the Android app, and the choices you have. Contact: [privacy contact email].
+Agentify ERP ("we", "us") is provided by Hifi Marketing and Technologies Pvt Ltd (trading as Agentify ERP), a company registered with the SECP in Pakistan under registration number F305969, with its registered office at Office 01, Mezzanine Floor, Farooq Plaza, Main Ghous-e-Azam Road, Rawalpindi, Pakistan. This policy explains what personal data we handle in the website, the web app and the Android app, and the choices you have. Contact: hello@agentifyerp.co.
 
 ## Two roles
 - For your account, billing and our website we decide why and how data is used (we are the controller).
@@ -77,16 +85,16 @@ Agentify ERP ("we", "us") is provided by [Company legal name], [registered addre
 To provide, secure and support the Service; bill subscriptions; send service emails (verification, invitations, receipts, reminders); prevent fraud and abuse; meet legal duties; and, with your consent, improve the website. We do not sell personal data and we do not show advertising in the apps.
 
 ## Sharing
-We share data only with service providers that help us run the Service, under contract: hosting, email delivery, payments, maps (OpenStreetMap for address search and map tiles) and, where a company switches them on, telephony, video, AI and calendar providers. [List providers]. We may disclose data when the law requires it or to protect people and the Service.
+We share data only with service providers that help us run the Service, under contract: hosting, email delivery, payments (our reseller and Merchant of Record Paddle.com receives your name, email, billing country and payment details to process card orders and handle tax and invoices, under its own privacy notice at https://www.paddle.com/legal/privacy), maps (OpenStreetMap for address search and map tiles) and, where a company switches them on, telephony, video, AI and calendar providers. We may disclose data when the law requires it or to protect people and the Service.
 
 ## International transfers
-Data may be processed in countries other than yours. [Describe hosting region and transfer safeguards.]
+Data may be processed in countries other than yours. Our company is based in Pakistan and our servers are operated by a hosting provider under contract. Where data moves between countries we use contractual safeguards and limit access to what is needed.
 
 ## Security
 Data is encrypted in transit (HTTPS). Access is limited by role and logged. No system is completely secure; tell us at once if you suspect a problem.
 
 ## Retention
-Workspace data is kept while the account exists and for [retention period] after cancellation unless deleted sooner on request. Location readings are kept only for the retention period the company sets (default 30 days). Billing records are kept as long as the law requires.
+Workspace data is kept while the account exists and for 90 days after cancellation unless deleted sooner on request. Location readings are kept only for the retention period the company sets (default 30 days). Billing records are kept as long as the law requires.
 
 ## Your rights and deleting your data
 You can ask to access, export, correct or delete your data, and to object to or restrict some uses. Employees and other workspace users should first ask their company's administrator, who controls the workspace data. A workspace owner can request closure of the account and deletion of its data inside the app (Plan & Billing), and anyone can send a deletion request without signing in at /delete-account. We confirm the request with the account owner before deleting, and complete it within [number] days, except records we must keep by law.
@@ -98,7 +106,7 @@ The Service is for businesses and is not directed at children under 16. We do no
 We will post changes here and, for material changes, tell account owners in advance.
 
 ## Contact
-[Company legal name], [address], [privacy contact email].
+Hifi Marketing and Technologies Pvt Ltd, Office 01, Mezzanine Floor, Farooq Plaza, Main Ghous-e-Azam Road, Rawalpindi, Pakistan. Email: hello@agentifyerp.co. Phone: +92 316 8080801.
 ` },
   refunds: { title: 'Cancellation & Refund Policy', body: `${PLACEHOLDER_NOTE}
 
@@ -106,10 +114,10 @@ We will post changes here and, for material changes, tell account owners in adva
 You can cancel at any time from Plan & Billing (card subscriptions) or by contacting us (bank and wallet payments). Access continues until the end of the period you paid for.
 
 ## After cancellation
-Your workspace becomes read-only. Your data is not deleted automatically; you can export it. [Describe how long data is retained and how to request deletion.]
+Your workspace becomes read-only. Your data is not deleted automatically; you can export it. Workspace data is kept for 90 days after cancellation unless you ask us to delete it sooner; email hello@agentifyerp.co or use Delete your account.
 
 ## Refunds
-[State your refund rules, e.g. whether annual plans are refunded pro rata, and any statutory rights that apply.] Setup fees are [refundable / non-refundable].
+If you are not satisfied, ask for a full refund within 14 days of your first payment or renewal payment; no reason is needed. Card orders are processed by our reseller Paddle.com (the Merchant of Record), so request the refund at https://paddle.net or by contacting us and we will pass it on. Refunds go back to the original payment method. Setup fees are included in this refund. Your statutory consumer rights are not affected.
 
 ## Failed payments
 If a renewal payment fails you keep access for the grace period shown in Plan & Billing. After that the workspace becomes read-only until payment is made.
@@ -129,7 +137,7 @@ Upgrades take effect when paid. Downgrades take effect at the next renewal. If y
 New prices apply to new purchases and renewals after we notify you. Your current period is never re-priced.
 
 ## Taxes
-Prices are shown [inclusive / exclusive] of applicable taxes. [Add tax registration details.]
+Card orders are sold by our reseller Paddle.com, the Merchant of Record, which calculates, collects and pays sales tax and VAT where required; the total including tax is shown at checkout. Bank and wallet payments follow the tax shown on your invoice.
 ` },
 };
 
@@ -175,6 +183,7 @@ export const CONTENT_DEFAULTS = {
   partners: [],
   copy: {},
   sections_off: [],
+  legal_name: 'Hifi Marketing and Technologies Pvt Ltd',
   contact_email: '',
   contact_phone: '',
   contact_phone_pk: '+92 316 8080801',
@@ -199,7 +208,7 @@ function ensure() {
   pdb().exec(MARKETING_SCHEMA);
   for (const [slug, d] of Object.entries(LEGAL_DEFAULTS)) pdb().prepare('INSERT OR IGNORE INTO legal_documents(slug,title,body,updated_by) VALUES(?,?,?,?)').run(slug, d.title, d.body, 'system');
   // an unedited, unpublished seeded privacy draft is replaced by the current template (edited or published ones are never touched)
-  pdb().prepare("UPDATE legal_documents SET body=? WHERE slug='privacy' AND updated_by='system' AND status!='published' AND body!=?").run(LEGAL_DEFAULTS.privacy.body, LEGAL_DEFAULTS.privacy.body);
+  for (const [slug, d] of Object.entries(LEGAL_DEFAULTS)) pdb().prepare("UPDATE legal_documents SET body=? WHERE slug=? AND updated_by='system' AND status!='published' AND body!=?").run(d.body, slug, d.body);
   ready = true;
 }
 export const resetMarketingCache = () => { ready = false; };
@@ -227,7 +236,7 @@ export function saveMarketing(b, by) {
   ensure();
   const cur = marketingContent();
   const next = { ...cur };
-  for (const k of ['brand', 'hero_title', 'hero_subtitle', 'contact_email', 'contact_phone', 'contact_phone_pk', 'address', 'announcement_bar']) if (b[k] !== undefined) next[k] = str(b[k], k === 'hero_subtitle' ? 600 : 200, k);
+  for (const k of ['brand', 'legal_name', 'hero_title', 'hero_subtitle', 'contact_email', 'contact_phone', 'contact_phone_pk', 'address', 'announcement_bar']) if (b[k] !== undefined) next[k] = str(b[k], k === 'hero_subtitle' ? 600 : 200, k);
   if (b.android_store_url !== undefined) {
     const u = String(b.android_store_url || '').trim();
     if (u) { let ok = false; try { const x = new URL(u); ok = x.protocol === 'https:' && x.hostname === 'play.google.com'; } catch { /* invalid */ } if (!ok) throw bad('The Google Play link must start with https://play.google.com/'); }

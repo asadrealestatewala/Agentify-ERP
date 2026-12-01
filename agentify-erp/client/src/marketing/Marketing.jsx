@@ -262,7 +262,7 @@ function Footer({ info, onCookies }) {
       <div><h4>Company</h4><Link to="/contact">Book a demo</Link><Link to="/signup">Start free trial</Link><Link to="/login">Sign in</Link><Link to="/download-app">Download the app</Link></div>
       <div><h4>Country</h4><CountrySwitch /></div>
       <div><h4>Legal</h4>{info.content.legal.map((d) => <Link key={d.slug} to={`/legal/${d.slug}`}>{d.title}</Link>)}<Link to="/delete-account">Delete your account</Link><button className="llink" onClick={onCookies}>Cookie settings</button></div>
-    </div><div style={{ width: '100%', marginTop: 18 }}>© {new Date().getFullYear()} {c.brand}</div></div></footer>
+    </div><div style={{ width: '100%', marginTop: 18 }}>© {new Date().getFullYear()} {c.legal_name || c.brand}. Card orders are processed by our online reseller <a href="https://www.paddle.com" target="_blank" rel="noreferrer noopener">Paddle.com</a>, the Merchant of Record.</div></div></footer>
   );
 }
 const PRODUCT_LABELS = { real_estate: 'Real Estate Brokerage Management', construction: 'Construction Management', bundle: 'Real Estate + Construction', website: 'Free website' };
@@ -673,9 +673,9 @@ function Pricing({ info }) {
         <div className="lgrid" style={{ marginTop: 34 }}>
           <div className="lcard"><h3>Trial terms</h3><p>{info.trial_days} days, no card needed. When it ends without a plan, the workspace becomes read-only: you can still sign in and export everything. Nothing is deleted.</p></div>
           <div className="lcard"><h3>Billing</h3><p>Monthly or yearly. Plans renew automatically by card, or by bank/wallet transfer with reminders before each renewal. Cancel any time; access continues to the end of the paid period.</p></div>
-          <div className="lcard"><h3>Payment methods</h3><p>{pay.length ? `${pay.join(', ')}.` : 'Contact us to arrange payment.'} Card details are handled by the payment provider and never stored by us.</p></div>
+          <div className="lcard"><h3>Payment methods</h3><p>{pay.length ? `${pay.join(', ')}.` : 'Contact us to arrange payment.'} Card orders are processed by our online reseller Paddle.com, the Merchant of Record, which handles payment, invoicing and sales tax. Card details are never stored by us.</p></div>
         </div>
-        <p className="lfine" style={{ textAlign: 'center' }}>Prices include applicable taxes unless stated otherwise. See the <Link to="/legal/subscription">Subscription Terms</Link> and <Link to="/legal/refunds">Cancellation &amp; Refund Policy</Link>.</p>
+        <p className="lfine" style={{ textAlign: 'center' }}>Prices include applicable taxes unless stated otherwise. 14-day money-back guarantee on card orders. See the <Link to="/legal/subscription">Subscription Terms</Link> and <Link to="/legal/refunds">Cancellation &amp; Refund Policy</Link>.</p>
       </div></section>
       <Band info={info} product={prod === 'bundle' ? null : prod} />
     </>
