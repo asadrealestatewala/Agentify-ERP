@@ -675,7 +675,7 @@ function Pricing({ info }) {
           <div className="lcard"><h3>Billing</h3><p>Monthly or yearly. Plans renew automatically by card, or by bank/wallet transfer with reminders before each renewal. Cancel any time; access continues to the end of the paid period.</p></div>
           <div className="lcard"><h3>Payment methods</h3><p>{pay.length ? `${pay.join(', ')}.` : 'Contact us to arrange payment.'} Card orders are processed by our online reseller Paddle.com, the Merchant of Record, which handles payment, invoicing and sales tax. Card details are never stored by us.</p></div>
         </div>
-        <p className="lfine" style={{ textAlign: 'center' }}>Prices include applicable taxes unless stated otherwise. 30-day money-back guarantee on card orders. See the <Link to="/legal/subscription">Subscription Terms</Link> and <Link to="/legal/refunds">Cancellation &amp; Refund Policy</Link>.</p>
+        <p className="lfine" style={{ textAlign: 'center' }}>Prices include applicable taxes unless stated otherwise. 14-day money-back guarantee on card orders. See the <Link to="/legal/subscription">Subscription Terms</Link> and <Link to="/legal/refunds">Cancellation &amp; Refund Policy</Link>.</p>
       </div></section>
       <Band info={info} product={prod === 'bundle' ? null : prod} />
     </>
