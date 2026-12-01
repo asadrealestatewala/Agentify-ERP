@@ -1,7 +1,7 @@
 // Platform admin console API (mounted at /api/platform/admin). Sign-in, payment settings (Stripe keys, local payment accounts).
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { asyncH, bad, HttpError } from '../util.js';
+import { asyncH, bad, HttpError, notFound } from '../util.js';
 import { platformDb, BASE_DOMAIN, isMultiTenant, getTenant } from '../platform.js';
 import { listAddons, saveAddon, setTenantAddon, listCoupons, saveCoupon, recordRefund, quote } from '../services/commerce.js';
 import { runLifecycle } from '../services/lifecycle.js';
@@ -70,6 +70,8 @@ import * as aiFx from '../services/fxRate.js';
 import * as aiGate from '../services/aiGate.js';
 import * as aiReports from '../services/aiReports.js';
 import * as brands from '../services/brands.js';
+import * as partner from '../services/partnerCert.js';
+import { siteOrigin } from '../services/marketing.js';
 import * as lib from '../services/sharedLibrary.js';
 import { profit, saveCostConfig } from '../services/profitReport.js';
 import multer from 'multer';
@@ -942,6 +944,25 @@ r.put('/ai/workspaces/:id(\\d+)', requireOperator, need('integrations.manage'), 
   audit(req.operator.email, 'workspace-ai-changed', { slug: w.slug, ai_enabled: w.ai_enabled, daily_call_limit: w.daily_call_limit }); res.json(w);
 }));
 // ---- Brand groups: workspaces of one owner sharing a logo and colours (nothing else is shared)
+// ---- partner certificates (printable certificate + shareable badges for paid workspaces)
+r.get('/partner-certificates', requireOperator, need('workspaces.view'), (_req, res) => res.json(partner.overview()));
+r.put('/partner-certificates/settings', requireOperator, need('workspaces.edit'), (req, res) => { const on = partner.setSelfServe(!!req.body?.self_serve, req.operator.email); audit(req.operator.email, 'partner-certificates-self-serve', { on }); res.json({ self_serve: on }); });
+r.post('/partner-certificates', requireOperator, need('workspaces.edit'), asyncH((req, res) => {
+  const c = partner.issueFor(req.body?.tenant_id, { by: req.operator.email, source: 'console', display_name: req.body?.display_name, location: req.body?.location });
+  audit(req.operator.email, 'partner-certificate-issued', { cert: c.cert_no, workspace: c.workspace }); res.status(201).json(c);
+}));
+r.put('/partner-certificates/:id(\\d+)', requireOperator, need('workspaces.edit'), asyncH((req, res) => { const c = partner.updateDetails(req.params.id, req.body || {}); audit(req.operator.email, 'partner-certificate-edited', { cert: c.cert_no }); res.json(c); }));
+r.post('/partner-certificates/:id(\\d+)/revoke', requireOperator, need('workspaces.edit'), asyncH((req, res) => { const c = partner.revoke(req.params.id, req.operator.email, req.body?.reason); audit(req.operator.email, 'partner-certificate-withdrawn', { cert: c.cert_no, reason: c.revoke_reason }); res.json(c); }));
+r.post('/partner-certificates/:id(\\d+)/reinstate', requireOperator, need('workspaces.edit'), asyncH((req, res) => { const c = partner.reinstate(req.params.id); audit(req.operator.email, 'partner-certificate-reinstated', { cert: c.cert_no }); res.json(c); }));
+r.get('/partner-certificates/:id(\\d+)/certificate.pdf', requireOperator, need('workspaces.view'), asyncH(async (req, res) => {
+  const c = partner.getCertificate(req.params.id); if (!c) throw notFound('Certificate not found');
+  res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', `attachment; filename="${c.cert_no}.pdf"`); res.send(await partner.certificatePdf(c, siteOrigin(req)));
+}));
+r.get('/partner-certificates/:id(\\d+)/badge/:kind.svg', requireOperator, need('workspaces.view'), asyncH((req, res) => {
+  const c = partner.getCertificate(req.params.id); if (!c) throw notFound('Certificate not found');
+  res.type('image/svg+xml').send(partner.badgeSvg(c, siteOrigin(req), req.params.kind, req.query.theme === 'teal' ? 'teal' : 'light'));
+}));
+
 r.get('/brands', requireOperator, need('workspaces.view'), (_req, res) => res.json(brands.listBrands()));
 r.get('/brands/:id(\\d+)', requireOperator, need('workspaces.view'), asyncH((req, res) => {
   const b = brands.getBrand(req.params.id);

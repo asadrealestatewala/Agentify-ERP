@@ -17,6 +17,7 @@ import CostProfitPage from './platform/CostProfit.jsx';
 import AiUsagePage from './platform/AiUsage.jsx';
 import SocialPostingPage from './platform/SocialPosting.jsx';
 import BrandsPage from './platform/Brands.jsx';
+import PartnerCertificatesPage from './platform/PartnerCertificates.jsx';
 import LibraryPage from './platform/Library.jsx';
 import StoragePage from './platform/Storage.jsx';
 import ContentCalendarPage from './platform/ContentCalendar.jsx';
@@ -514,6 +515,7 @@ function ConsoleRoutes() {
         <Route path="report" element={<Allowed perm="dashboard.view"><Dashboard /></Allowed>} />
         <Route path="profit" element={<Allowed perm="finance.view"><CostProfitPage /></Allowed>} />
         <Route path="storage" element={<Allowed perm="billing.view"><StoragePage /></Allowed>} />
+        <Route path="certificates" element={<Allowed perm="workspaces.view"><PartnerCertificatesPage /></Allowed>} />
         <Route path="brands" element={<Allowed perm="workspaces.view"><BrandsPage /></Allowed>} />
         <Route path="library" element={<Allowed perm="library.manage"><LibraryPage /></Allowed>} />
         <Route path="ai-usage" element={<Allowed perm="finance.view"><AiUsagePage /></Allowed>} />

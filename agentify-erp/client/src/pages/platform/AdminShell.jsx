@@ -31,7 +31,7 @@ export const NAV = [
     { key: 'overview', label: 'Overview', icon: 'dashboard', tabs: [['Overview', '/platform', 'dashboard.view'], ['Alerts', '/platform/notifications', 'dashboard.view'], ["What's new", '/platform/whats-new', 'self']] },
   ] },
   { section: 'Customers', pages: [
-    { key: 'ws', label: 'Workspaces', icon: 'building', tabs: [['Workspaces', '/platform/workspaces', 'workspaces.view'], ['Renewals & expiry', '/platform/expiry', 'workspaces.view'], ['Brands', '/platform/brands', 'workspaces.view']] },
+    { key: 'ws', label: 'Workspaces', icon: 'building', tabs: [['Workspaces', '/platform/workspaces', 'workspaces.view'], ['Renewals & expiry', '/platform/expiry', 'workspaces.view'], ['Brands', '/platform/brands', 'workspaces.view'], ['Partner certificates', '/platform/certificates', 'workspaces.view']] },
     { key: 'leads', label: 'Leads & reviews', icon: 'user', tabs: [['Demo requests', '/platform/demo-requests', 'workspaces.view'], ['Customer reviews', '/platform/reviews', 'content.manage']] },
   ] },
   { section: 'Money', pages: [

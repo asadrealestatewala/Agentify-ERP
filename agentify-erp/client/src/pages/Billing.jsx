@@ -6,6 +6,7 @@ import { api } from '../api.js';
 import { useAuth, useFetch, useToast } from '../context.jsx';
 import { dateTime } from '../format.js';
 import { inNativeApp } from '../installApp.js';
+import PartnerDownloads from '../components/PartnerDownloads.jsx';
 
 const fmtMoney = (amount, currency) => new Intl.NumberFormat('en', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount);
 const price = (p, currency, interval) => {
@@ -214,6 +215,48 @@ function PlanCard({ canEdit }) {
   );
 }
 
+
+/** Registered Agentify Partner certificate and badges for paying workspaces. */
+function PartnerCard({ canEdit }) {
+  const toast = useToast();
+  const { data, reload } = useFetch('/api/billing/partner');
+  const [busy, setBusy] = useState(false);
+  if (!data) return null;
+  const c = data.certificate;
+  const claim = async () => { setBusy(true); try { await api.post('/api/billing/partner', {}); toast('Your partner certificate is ready'); reload(); } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); } };
+  const copy = async (text) => { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Copy failed. Select the text and copy it.', 'err'); } };
+  const snippet = c ? `<a href="${c.verify_url}"><img src="${new URL(c.verify_url).origin}/api/verify/partner/${c.code}/badge.svg" alt="Registered Agentify Partner" width="160" height="160"></a>` : '';
+  return (
+    <Card title="Partner certificate and badges">
+      <div className="stack" data-tour="partner-card">
+        {!c && !data.eligible && <div className="muted">{data.message || 'Available to paying workspaces.'}</div>}
+        {!c && data.eligible && (
+          <>
+            <div>You are a paying Agentify ERP customer. Get your <b>Registered Agentify Partner</b> certificate to frame in your office, and badges to share on social media and your website.</div>
+            {canEdit && data.self_serve ? <div><button className="btn primary" disabled={busy} onClick={claim}>{busy ? 'Preparing…' : 'Get my certificate'}</button></div>
+              : <div className="muted">Your certificate is issued by the Agentify team. Contact support to request it.</div>}
+          </>
+        )}
+        {c && (
+          <>
+            <div className="row between" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <div><b>{c.display_name}</b><div className="muted">Certificate {c.cert_no} · issued {c.issued_at}</div></div>
+              <StatusBadge status={c.in_force ? 'active' : 'inactive'} label={c.in_force ? 'In force' : 'Not in force'} />
+            </div>
+            {!c.in_force && <div className="alert warn">{data.message} Downloads are paused until then.</div>}
+            <PartnerDownloads base="/api/billing/partner" certNo={c.cert_no} kinds={data.kinds} themes={data.themes} disabled={!c.in_force} />
+            <div className="muted">Anyone can scan the QR code or open <a href={c.verify_url} target="_blank" rel="noreferrer">{c.verify_url.replace(/^https?:\/\//, '')}</a> to check it is genuine. {c.scans ? `Checked ${c.scans} time${c.scans === 1 ? '' : 's'}.` : ''}</div>
+            {c.in_force && <details><summary>Add the live seal to your website</summary>
+              <p className="muted" style={{ margin: '8px 0' }}>Paste this where you want the seal. It turns grey on its own if your subscription ends.</p>
+              <textarea className="input" readOnly rows={3} value={snippet} onFocus={(e) => e.target.select()} />
+              <button className="btn sm" style={{ marginTop: 6 }} onClick={() => copy(snippet)}>Copy code</button></details>}
+          </>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 function BillingPage() {
   const { can } = useAuth();
   const toast = useToast();
@@ -284,6 +327,7 @@ function BillingPage() {
           </div>
         </Card>
       </div>
+      {data.plan !== 'legacy' && <div style={{ marginBottom: 16 }}><PartnerCard canEdit={can('settings', 'edit')} /></div>}
       {data.plan !== 'legacy' && (
         <div id="choose-plan"><Card title={`Choose a plan · ${PRODUCT_LABEL[data.product] || ''}`} actions={<div className="row" style={{ gap: 6 }}>{offered.map((i) => <button key={i} className={`btn sm ${interval === i ? 'primary' : ''}`} onClick={() => setInterval(i)}>{PERIOD_NAME[i]}{i !== 'month' && saves(i) ? ` (save ${saves(i)}%)` : ''}</button>)}</div>}>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
