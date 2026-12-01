@@ -52,7 +52,8 @@ const publicView = (t) => ({ id: t.id, slug: t.slug, name: t.name, product: t.pr
 /** Workspace address. On localhost (development) keep the scheme and port the request came in on, e.g. http://acme.localhost:4000. */
 const urlFor = (slug, req) => (!isMultiTenant() ? null : BASE_DOMAIN === 'localhost' && req ? `${req.protocol}://${slug}.${req.get('host')}` : `https://${slug}.${BASE_DOMAIN}`);
 
-const signupLimiter = rateLimit({ windowMs: 60 * 60_000, limit: Number(process.env.SIGNUP_LIMIT) || 10, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many signups from this address. Try again later.' } });
+// Only signups that went through count, so a typo, a taken address or a missing tick does not lock the person out for an hour.
+const signupLimiter = rateLimit({ windowMs: 60 * 60_000, limit: Number(process.env.SIGNUP_LIMIT) || 10, skipFailedRequests: true, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many signups from this address. Try again later.' } });
 
 /** Public: what the marketing page on the main domain shows. `landing` is false on workspace addresses and in single-company installs. */
 // remote configuration of the Android app shell (colours, title, update notice). Public and cached briefly; answers on the
