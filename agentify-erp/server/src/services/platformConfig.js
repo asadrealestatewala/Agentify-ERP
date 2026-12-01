@@ -150,9 +150,10 @@ export function saveStripe(body, by) {
 // Same price slots as Stripe (<plan>_<interval>, ladder currencies, <plan>_setup); a Paddle price id looks like pri_...
 export const PADDLE_MODES = ['sandbox', 'live'];
 const PADDLE_RULES = {
-  api_key: { re: /^[A-Za-z0-9_]{20,200}$/, label: 'API key' },
+  api_key: { re: /^[A-Za-z0-9_+/=-]{20,300}$/, label: 'API key' },
   client_token: { re: /^(test|live)_[A-Za-z0-9]{10,120}$/, label: 'Client-side token (starts with test_ or live_)' },
-  webhook_secret: { re: /^[A-Za-z0-9_]{16,200}$/, label: 'Webhook secret key (starts with pdl_ntfset_)' },
+  // Paddle's endpoint secret is pdl_ntfset_<id>_<base64>, so it can contain + / = and -
+  webhook_secret: { re: /^[A-Za-z0-9_+/=-]{16,300}$/, label: 'Webhook secret key (starts with pdl_ntfset_)' },
 };
 const paddleSecret = (field) => field !== 'client_token';
 
