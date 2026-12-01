@@ -239,6 +239,19 @@ function drawSeal(doc, cx, cy, R) {
   doc.save().translate(cx - t / 2, cy - t / 2 - R * 0.04).scale(t / 32).path('M7 24V13l9-6 9 6v11h-6v-7h-6v7z').fill('#ffffff').restore();
 }
 
+/** Certificate header: white tile with the teal house spanning the "Agentify ERP" wordmark, a gold rule and the slogan tracked to the wordmark width. */
+function drawHeader(doc, cx, GOLD, GOLD_D) {
+  const SLOGAN = 'PROPERTY BUSINESS, AUTOMATED', tile = 48, gap = 14;
+  doc.font('Helvetica-Bold').fontSize(26); const ww = doc.widthOfString('Agentify ERP');
+  doc.font('Helvetica').fontSize(7.2); const spacing = (ww - 2 - doc.widthOfString(SLOGAN)) / (SLOGAN.length - 1);
+  const lx = cx - (tile + gap + ww) / 2, tx = lx + tile + gap;
+  doc.roundedRect(lx, 52, tile, tile, 7 * tile / 32).fill('#ffffff');
+  doc.save().translate(lx, 52).scale(tile / 32).path('M7 24V13l9-6 9 6v11h-6v-7h-6v7z').fill(TEAL).restore();
+  doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(26).text('Agentify ERP', tx, 55, { lineBreak: false });
+  doc.moveTo(tx, 85).lineTo(tx + ww, 85).lineWidth(0.5).strokeColor(GOLD_D).stroke();
+  doc.fillColor(GOLD).font('Helvetica').fontSize(7.2).text(SLOGAN, tx, 90, { characterSpacing: spacing, lineBreak: false });
+}
+
 /**
  * The certificate: "Midnight" design (deep teal with gold lines, white and gold type), A4 landscape, all vector so it prints sharp
  * at any size. Wording: Certificate of Membership in the Agentify Partner Network.
@@ -257,13 +270,8 @@ export async function certificatePdf(cert, origin) {
   doc.lineWidth(1.6).strokeColor(GOLD).rect(24, 24, W - 48, H - 48).stroke();
   doc.lineWidth(0.5).strokeColor(GOLD_D).rect(31, 31, W - 62, H - 62).stroke();
   doc.save().opacity(0.035).translate(cx - 150, 150).scale(300 / 32).path('M7 24V13l9-6 9 6v11h-6v-7h-6v7z').fill('#ffffff').restore();
-  // logo: white tile with teal house + full "Agentify ERP" wordmark, centred as one unit, slogan centred beneath
-  doc.font('Helvetica-Bold').fontSize(26);
-  const tile = 42, gap = 13, lw = tile + gap + doc.widthOfString('Agentify ERP'), lx = cx - lw / 2;
-  doc.roundedRect(lx, 50, tile, tile, 7 * tile / 32).fill('#ffffff');
-  doc.save().translate(lx, 50).scale(tile / 32).path('M7 24V13l9-6 9 6v11h-6v-7h-6v7z').fill(TEAL).restore();
-  doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(26).text('Agentify ERP', lx + tile + gap, 59, { lineBreak: false });
-  centre('PROPERTY BUSINESS, AUTOMATED', 102, 'Helvetica', 8.5, GOLD, { spacing: 2.6 });
+  // logo lockup with slogan (option C, chosen 2026-12-01)
+  drawHeader(doc, cx, GOLD, GOLD_D);
   // title
   centre('CERTIFICATE OF MEMBERSHIP', 128, 'Helvetica-Bold', 27, GOLD, { spacing: 3 });
   doc.moveTo(cx - 110, 170).lineTo(cx - 8, 170).lineWidth(0.8).strokeColor(GOLD).stroke();
