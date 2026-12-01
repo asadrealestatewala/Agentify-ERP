@@ -6,6 +6,7 @@ import { Card, ErrorBox, Field, Loading, Modal, TextInput } from '../../componen
 import { api } from '../../api.js';
 import { useToast } from '../../context.jsx';
 import { A, PageTitle, useCan } from './AdminShell.jsx';
+import ChoiceCards from './ChoiceCards.jsx';
 
 const GB = 1024 ** 3, MB = 1024 ** 2;
 export const bytesText = (b) => (b == null ? '—' : b >= GB ? `${(b / GB).toFixed(b >= 10 * GB ? 0 : 2)} GB` : b >= MB ? `${(b / MB).toFixed(b >= 10 * MB ? 0 : 1)} MB` : `${Math.round(b / 1024)} KB`);
@@ -64,10 +65,11 @@ function QuotaModal({ t, onClose, reload }) {
     <Modal title={`Storage limit · ${t.name}`} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || (mode === 'custom' && !(Number(gb) > 0)) || reason.trim().length < 5} onClick={save}>Save limit</button></>}>
       <ErrorBox error={err} />
       <p className="muted" style={{ marginTop: 0 }}>{t.plan_name} plan includes {mbText(t.plan_mb)}. Using {bytesText(t.used_bytes)} now.</p>
-      <div role="radiogroup" aria-label="Storage limit" style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
-        {[['plan', `Use the plan's limit (${mbText(t.plan_mb)})`], ['custom', 'Set a limit for this workspace'], ['unlimited', 'No limit']].map(([k, l]) => (
-          <label key={k} className="row" style={{ gap: 8 }}><input type="radio" name="mode" checked={mode === k} onChange={() => setMode(k)} /> {l}</label>))}
-      </div>
+      <ChoiceCards label="Storage limit" value={mode} onChange={setMode} options={[
+        ['plan', `Plan's limit (${mbText(t.plan_mb)})`, 'Follows the plan. If the plan changes, this workspace changes with it.'],
+        ['custom', 'Own limit', 'A fixed size for this workspace only. Plan changes do not move it.'],
+        ['unlimited', 'No limit', 'Uploads never pause. Its files still count toward your bucket.'],
+      ]} />
       {mode === 'custom' && <Field label="Limit in GB" hint="For example 3 or 12.5"><input className="input" type="number" min="0.001" step="any" value={gb} onChange={(e) => setGb(e.target.value)} /></Field>}
       <Field label="Reason" required hint="Kept in the workspace history"><TextInput value={reason} onChange={setReason} maxLength={300} /></Field>
     </Modal>
@@ -102,6 +104,14 @@ export default function StoragePage() {
           <div className="cell-sub" style={{ color: soldPct > 1 ? '#dc2626' : undefined }}>{Math.round(soldPct * 100)}% of the bucket{t.unlimited ? ` · ${t.unlimited} workspace(s) with no limit` : ''}</div></Card>
         <Card><div className="cc-k">Workspaces near or at their limit</div><div className="cc-v">{d.tenants.filter((x) => x.pct != null && x.pct >= 0.8).length}</div><div className="cell-sub">80% or more of their quota</div></Card>
       </div>
+
+      <Card title="When a workspace reaches its limit">
+        <ul className="pa-steps">
+          <li><span className="pa-sev warning" style={{ marginTop: 6 }} /><span><b>At 80%</b><small>The owner is e-mailed once with how much is used and a link to upgrade.</small></span></li>
+          <li><span className="pa-sev critical" style={{ marginTop: 6 }} /><span><b>At 100%</b><small>New uploads pause and the owner is e-mailed. Everything already saved stays, and the rest of the workspace keeps working.</small></span></li>
+          <li><span className="pa-sev info" style={{ marginTop: 6 }} /><span><b>To let them upload again</b><small>They delete files or move to a bigger plan, or you raise their limit with "Edit limit" below.</small></span></li>
+        </ul>
+      </Card>
 
       <FoldCard id="Storage-Object storage bucket" title="Object storage bucket" summary="Where files are stored"  actions={canManage && b.configured ? <button className="btn" disabled={syncing} onClick={sync}>{syncing ? 'Counting…' : 'Sync from bucket'}</button> : null}>
         {!b.configured ? <p style={{ margin: 0 }}><span className="pill grey">Not connected</span> Private files are still stored on the server. Set <code>S3_ENDPOINT</code>, <code>S3_REGION</code>, <code>S3_BUCKET</code>, <code>S3_ACCESS_KEY</code> and <code>S3_SECRET_KEY</code> on the server to switch to object storage.</p> : (

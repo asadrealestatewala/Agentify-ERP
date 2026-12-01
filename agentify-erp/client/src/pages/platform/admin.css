@@ -227,3 +227,14 @@ th.pa-sortable { cursor: pointer; user-select: none; } th.pa-sortable:hover { co
 .pa-seg-n { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--border); color: var(--text); font-size: 11.5px; font-weight: 600; text-align: center; }
 .pa-seg-btn.on .pa-seg-n { background: var(--pa-accent); color: #fff; }
 .pa-seg.bare { padding: 0 0 12px; }
+
+/* choice cards: one option per card, with a line saying what happens if you pick it */
+.pa-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.pa-choice { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; background: var(--surface); }
+.pa-choice:hover { border-color: var(--pa-accent, #14b8a6); }
+.pa-choice.on { border-color: var(--pa-accent, #14b8a6); background: var(--pa-accent-l, #e6f7f4); }
+.pa-choice input { margin-top: 3px; accent-color: var(--pa-accent-d, #0f9488); }
+.pa-choice b { display: block; font-size: 13.5px; } .pa-choice small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 3px; line-height: 1.4; }
+.pa-choice:focus-within { outline: 2px solid var(--pa-accent, #14b8a6); outline-offset: 1px; }
+.pa-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.pa-steps li { display: flex; gap: 10px; align-items: flex-start; } .pa-steps li small { display: block; color: var(--muted); font-size: 12.5px; }

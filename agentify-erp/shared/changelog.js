@@ -6,6 +6,13 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.132', date: '2026-12-01', title: 'Plainer health and storage pages in the console',
+    items: [
+      { text: 'System health now opens with four numbers (healthy, need a look, not checked, last check), each with a one-line explanation.', where: 'Console > Health & backups > System health', audience: 'platform' },
+      { text: 'Storage & quotas explains in plain words what happens when a workspace reaches 80% and 100% of its storage, and "Edit limit" now shows the three choices as cards that say what each one does.', where: 'Console > Plans > Storage & quotas', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.131', date: '2026-12-01', title: 'Filter tabs with counts on console lists',
     items: [
       { text: 'Workspaces, Payment approvals, Transactions and the Support desk now have one row of filter tabs above the list, with the number in each tab (for example All 12, Free trials 3, Need attention 2). Payment approvals opens on the payments waiting for you.', where: 'Console > Workspaces, Billing and Support', audience: 'platform' },
