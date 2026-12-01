@@ -388,6 +388,72 @@ function StripeSettings() {
   );
 }
 
+function PaddleSettings() {
+  const toast = useToast();
+  const [v, setV] = useState(null);
+  const [form, setForm] = useState({});
+  const [result, setResult] = useState({});
+  const load = useCallback(() => api.get(`${A}/settings/paddle`).then((d) => { setV(d); setForm({}); }).catch((e) => toast(e.message, 'err')), [toast]);
+  useEffect(() => { load(); }, [load]);
+  if (!v) return <Loading />;
+  const set = (k, val) => setForm((f) => ({ ...f, [k]: val }));
+  const save = async () => {
+    if ((form.mode ?? v.mode) === 'live' && v.mode !== 'live' && !window.confirm('Switch Paddle to LIVE? Real card payments will activate plans.')) return;
+    const body = { mode: form.mode ?? v.mode, sandbox: {}, live: {}, prices: { sandbox: {}, live: {} } };
+    for (const [k, val] of Object.entries(form)) {
+      const [m, kind, slot] = k.split('.');
+      if (kind === 'price') body.prices[m][slot] = val === '' ? null : val;
+      else if (m === 'sandbox' || m === 'live') body[m][kind] = val;
+    }
+    try { setV(await api.put(`${A}/settings/paddle`, body)); setForm({}); toast('Paddle settings saved'); } catch (e) { toast(e.message, 'err'); }
+  };
+  const test = async (m) => {
+    setResult((r) => ({ ...r, [m]: { busy: true } }));
+    let out;
+    try { out = await api.post(`${A}/settings/paddle/test`, { mode: m }); } catch (e) { out = { ok: false, error: e.message }; }
+    setResult((r) => ({ ...r, [m]: out }));
+  };
+  const mode = form.mode ?? v.mode;
+  const dirty = Object.keys(form).length > 0;
+  const keyIn = (m, k, label, ph) => (
+    <Field label={label} hint={k === 'client_token' ? (v.modes[m][k] ? 'Saved (type to replace)' : 'Not set') : (v.modes[m][k].set ? `Saved, ends ${v.modes[m][k].hint} (leave blank to keep)` : 'Not set')}>
+      <TextInput type={k === 'client_token' ? 'text' : 'password'} autoComplete="off" value={form[keyField(m, k)] ?? ''} placeholder={k === 'client_token' ? (v.modes[m][k] || ph) : ph} onChange={(val) => set(keyField(m, k), val)} />
+    </Field>
+  );
+  return (
+    <>
+      <Card title="Active mode">
+        <p className="muted">Paddle is the merchant of record for card orders. When Paddle is ready (API key, client-side token and at least one price), new card checkouts go to Paddle instead of Stripe; existing Stripe subscriptions keep renewing on Stripe. Sandbox uses Paddle test cards and no real money.</p>
+        <Tabs tabs={[{ key: 'sandbox', label: 'Sandbox' }, { key: 'live', label: 'Live' }]} value={mode} onChange={(m) => set('mode', m)} />
+        <p>Paddle runs in <b>{v.mode}</b> mode right now{form.mode && form.mode !== v.mode ? ` (will switch to ${form.mode} on save)` : ''}. {v.ready ? 'New card checkouts use Paddle.' : 'Paddle is not ready: an API key, a client-side token and at least one price are needed.'}</p>
+      </Card>
+      {['sandbox', 'live'].map((m) => (
+        <Card key={m} title={`${m === 'sandbox' ? 'Sandbox' : 'Live'} keys`}>
+          {keyIn(m, 'api_key', 'API key', m === 'sandbox' ? 'pdl_sdbx_apikey_…' : 'pdl_live_apikey_…')}
+          {keyIn(m, 'client_token', 'Client-side token', m === 'sandbox' ? 'test_…' : 'live_…')}
+          {keyIn(m, 'webhook_secret', 'Webhook secret key', 'pdl_ntfset_…')}
+          <h4>Price IDs</h4>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 12 }}>
+            {Object.keys(v.modes[m].prices).map((slot) => (
+              <Field key={slot} label={SLOT_LABEL(slot)}><TextInput value={form[`${m}.price.${slot}`] ?? v.modes[m].prices[slot] ?? ''} placeholder="pri_…" onChange={(val) => set(`${m}.price.${slot}`, val)} /></Field>
+            ))}
+          </div>
+          <button className="btn" style={{ marginTop: 12 }} onClick={() => test(m)} disabled={result[m]?.busy || dirty} title={dirty ? 'Save first' : ''}>Test connection</button>
+          {result[m] && !result[m].busy && <span style={{ marginLeft: 12 }} className={result[m].ok ? 'ok' : 'err'}>{result[m].ok ? 'Connected' : result[m].error}</span>}
+        </Card>
+      ))}
+      <Card title="Checkout page and webhook">
+        <p>1. In Paddle → Checkout → Checkout settings, set the <b>default payment link</b> to:</p>
+        <p><code>{v.pay_url}</code></p>
+        <p>2. In Paddle → Developer tools → Notifications, add a destination with this URL and these events, then paste its secret key above.</p>
+        <p><code>{v.webhook_url}</code></p>
+        <p className="muted">{v.events.join(', ')}</p>
+      </Card>
+      <div style={{ padding: '16px 0' }}><button className="btn primary" disabled={!dirty} onClick={save}>Save Paddle settings</button></div>
+    </>
+  );
+}
+
 const GW_STATUS = { live: ['green', 'LIVE'], test: ['blue', 'Test mode'], off: ['grey', 'Keys saved, switched off'], untested: ['amber', 'Keys saved, not tested'], no_keys: ['grey', 'Not live: no keys yet'], not_built: ['grey', 'Not built yet'] };
 function GatewayCard({ g, onChange }) {
   const toast = useToast();
@@ -550,6 +616,7 @@ function ConsoleRoutes() {
         <Route path="billing/mail" element={<Allowed perm="billing.view">{page('Billing mail', 'Receipts and the billing@ inbox.', <BillingMailPage />)}</Allowed>} />
         <Route path="payments" element={<Allowed perm="billing.view">{page('Payment approvals', 'Bank and wallet payments waiting for you to confirm the money arrived.', <Payments />)}</Allowed>} />
         <Route path="billing/stripe" element={<Allowed perm="billing.configure">{page('Stripe configuration', 'Card payment keys, prices and webhook.', <StripeSettings />)}</Allowed>} />
+        <Route path="billing/paddle" element={<Allowed perm="billing.configure">{page('Paddle configuration', 'Merchant of record for card orders: keys, prices, checkout page and webhook.', <PaddleSettings />)}</Allowed>} />
         <Route path="billing/gateways" element={<Allowed perm="billing.configure">{page('Payment gateways', 'How Agentify is paid for plans: PayPal, Tap and more. Keys are write-only and encrypted.', <PlatformGateways />)}</Allowed>} />
         <Route path="billing/accounts" element={<Allowed perm="billing.view">{page('Local payment accounts', 'Where customers send Raast, Easypaisa, JazzCash, SadaPay, NayaPay and bank payments.', <LocalAccounts />)}</Allowed>} />
         <Route path="admins" element={<Allowed perm="admins.manage"><AdminsPage /></Allowed>} />

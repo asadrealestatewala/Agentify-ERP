@@ -28,8 +28,9 @@ import { handleInbound } from '../services/emailInbound.js';
 import { recordWebhook, applyEvent } from '../services/emailLog.js';
 import { verifySignature, applyBillingEvent, setSubscription, listSubmissions, approveSubmission, rejectSubmission, tenantByProviderIds } from '../services/billing.js';
 import * as stripe from '../services/stripe.js';
+import * as paddle from '../services/paddle.js';
 import { handlePlatformWebhook, settlePlatformCheckout } from '../services/platformGateways.js';
-import { stripeConfig, getSetting } from '../services/platformConfig.js';
+import { stripeConfig, paddleConfig, getSetting } from '../services/platformConfig.js';
 import { publicAppConfig } from '../services/appConfig.js';
 import { publicMapsConfig } from '../services/maps.js';
 import { selectableRegions, listCountries } from '../regions/index.js';
@@ -75,7 +76,7 @@ export function siteInfo(req) {
   const landing = isMultiTenant() && onPlatformHost(req);
   if (!landing) return { landing: false, multi_tenant: isMultiTenant() };
   const methods = [...new Set(platformDb().prepare('SELECT method FROM payment_accounts WHERE active=1 ORDER BY sort_order, id').all().map((a) => a.method))];
-  return { landing: true, regions: [...selectableRegions(platformDb()).values()].map((p) => ({ code: p.code, name: p.name, currency: p.currency, sub_region_label: p.sub_region_label, sub_regions: p.sub_regions, languages: p.languages })), countries: listCountries(platformDb()), crm_global: GLOBAL_CRM_COPY, base_domain: BASE_DOMAIN, free_sites: { open: freeSitesOpen(), domain: freeSitesOpen() ? sitesDomain() : null }, trial_days: PLAN_SETTINGS.default_trial_days, plans: planCatalog(), products: PRODUCTS, addons: listAddons({ activeOnly: true }).map(({ id, name, description, product, price, entitlements }) => ({ id, name, description, product, price, entitlements })), local_methods: methods, cards: stripe.stripeConfigured(), signup_email_code: signupCodeNeeded() };
+  return { landing: true, regions: [...selectableRegions(platformDb()).values()].map((p) => ({ code: p.code, name: p.name, currency: p.currency, sub_region_label: p.sub_region_label, sub_regions: p.sub_regions, languages: p.languages })), countries: listCountries(platformDb()), crm_global: GLOBAL_CRM_COPY, base_domain: BASE_DOMAIN, free_sites: { open: freeSitesOpen(), domain: freeSitesOpen() ? sitesDomain() : null }, trial_days: PLAN_SETTINGS.default_trial_days, plans: planCatalog(), products: PRODUCTS, addons: listAddons({ activeOnly: true }).map(({ id, name, description, product, price, entitlements }) => ({ id, name, description, product, price, entitlements })), local_methods: methods, cards: stripe.stripeConfigured() || paddle.paddleConfigured(), signup_email_code: signupCodeNeeded() };
 }
 r.get('/site', (req, res) => res.json(siteInfo(req)));
 
@@ -259,6 +260,16 @@ r.post('/billing/webhook/stripe', asyncH((req, res) => {
   try { res.json({ ok: true, applied: applyBillingEvent('stripe', ev).applied }); }
   catch (e) { if (e instanceof HttpError && e.status === 404) return res.json({ ok: true, ignored: true }); throw e; }
 }));
+/** Paddle: its own signature scheme; only events signed with the ACTIVE mode's secret change subscriptions (a sandbox event never touches live billing). */
+r.post('/billing/webhook/paddle', asyncH((req, res) => {
+  const mode = paddle.verifyWebhook(req.rawBody, req.headers['paddle-signature']);
+  if (!mode) throw new HttpError(401, 'Invalid signature');
+  if (mode !== paddleConfig().mode) return res.json({ ok: true, ignored: true });
+  const ev = paddle.mapEvent(req.body, tenantByProviderIds);
+  if (!ev || !ev.tenant_id) return res.json({ ok: true, ignored: true });
+  try { res.json({ ok: true, applied: applyBillingEvent('paddle', ev).applied }); }
+  catch (e) { if (e instanceof HttpError && e.status === 404) return res.json({ ok: true, ignored: true }); throw e; }
+}));
 r.post('/billing/webhook/:provider', asyncH((req, res) => {
   if (!verifySignature(req.rawBody, req.headers['x-signature'])) throw new HttpError(401, 'Invalid signature');
   const out = applyBillingEvent(req.params.provider, req.body);
@@ -293,7 +304,7 @@ export function marketingInfo() {
   return { content: { ...publicContent(), reviews: publicReviews() }, base_domain: BASE_DOMAIN, free_sites: { open: freeSitesOpen(), domain: freeSitesOpen() ? sitesDomain() : null }, regions, countries: listCountries(platformDb()), crm_global: GLOBAL_CRM_COPY, trial_days: PLAN_SETTINGS.default_trial_days, one_trial_per_email: PLAN_SETTINGS.one_trial_per_email, products: PRODUCTS,
     offer: publicOffer(),
     plans: planCatalog().filter((p) => PLANS[p.id]?.visible), addons: listAddons({ activeOnly: true }).map(({ id, name, description, product, price, entitlements }) => ({ id, name, description, product, price, entitlements })),
-    google_signup: !!appCreds('google'), local_methods: methods, cards: stripe.stripeConfigured(), signup_email_code: signupCodeNeeded(), terms_version: termsVersion(), ga4_id: getSetting('ga4_measurement_id') || null };
+    google_signup: !!appCreds('google'), local_methods: methods, cards: stripe.stripeConfigured() || paddle.paddleConfigured(), signup_email_code: signupCodeNeeded(), terms_version: termsVersion(), ga4_id: getSetting('ga4_measurement_id') || null };
 }
 r.get('/marketing', asyncH((req, res) => { mainOnly(req); res.json(marketingInfo()); }));
 r.get('/blog', asyncH((req, res) => { mainOnly(req); res.json({ posts: listPosts() }); }));

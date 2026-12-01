@@ -333,7 +333,7 @@ export function TransactionsPage() {
       </PageTitle>
       <Card flush title={d ? `${d.total} record${d.total === 1 ? '' : 's'}${Object.keys(d.paid_totals).length ? ` · paid ${Object.entries(d.paid_totals).map(([c, v]) => `${c} ${n0(v)}`).join(' · ')}` : ''}${Object.keys(d.refund_totals || {}).length ? ` · refunded ${Object.entries(d.refund_totals).map(([c, v]) => `${c} ${n0(v)}`).join(' · ')}` : ''}` : 'Loading'} actions={<>
         <input className="input" style={{ width: 220 }} placeholder="Reference or workspace" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value, page: 0 })} aria-label="Search transactions" />
-        <select className="input" style={{ width: 160 }} value={f.method} onChange={(e) => setF({ ...f, method: e.target.value, page: 0 })} aria-label="Method"><option value="">Any method</option>{['stripe', 'bank', 'raast', 'easypaisa', 'jazzcash', 'sadapay', 'nayapay', 'manual'].map((m) => <option key={m}>{m}</option>)}</select>
+        <select className="input" style={{ width: 160 }} value={f.method} onChange={(e) => setF({ ...f, method: e.target.value, page: 0 })} aria-label="Method"><option value="">Any method</option>{['stripe', 'paddle', 'bank', 'raast', 'easypaisa', 'jazzcash', 'sadapay', 'nayapay', 'manual'].map((m) => <option key={m}>{m}</option>)}</select>
       </>}>
         <FilterTabs label="Status" value={f.status} onChange={(v) => setF({ ...f, status: v, page: 0 })} tabs={TX_STATUS.map(([v, l]) => [v, v ? l : 'All'])} />
         <ErrorBox error={err} />

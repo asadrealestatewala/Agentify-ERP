@@ -20,7 +20,8 @@ import { getSwitches, setSwitches, listRules as listEmailRules, addRule as addEm
 import { getMaintenance, setMaintenance, recentErrors } from '../services/maintenance.js';
 import { getAppConfig, saveAppConfig } from '../services/appConfig.js';
 import { reportList, runReport, exportReport, savedViews, saveView, deleteView, reconcile } from '../services/platformReports.js';
-import { stripeView, saveStripe, stripeConfig, STRIPE_MODES, audit, getSetting, setSetting } from '../services/platformConfig.js';
+import { stripeView, saveStripe, stripeConfig, STRIPE_MODES, paddleView, savePaddle, paddleConfig, PADDLE_MODES, audit, getSetting, setSetting } from '../services/platformConfig.js';
+import { testConnection as testPaddle } from '../services/paddle.js';
 import { testConnection } from '../services/stripe.js';
 import { platformGatewayList, savePlatformGateway, setPlatformGatewayEnabled, removePlatformGateway, platformCheckouts } from '../services/platformGateways.js';
 import { LOCAL_METHODS } from '../services/billing.js';
@@ -189,6 +190,21 @@ r.post('/settings/stripe/test', requireOperator, need('billing.configure'), asyn
   const out = await testConnection(stripeConfig().modes[mode].secret_key);
   if (out.ok && out.livemode !== (mode === 'live')) return res.json({ ok: false, error: `This key is a ${out.livemode ? 'live' : 'test'} key but is saved as ${mode}` });
   res.json({ mode, ...out });
+}));
+
+// ---- Paddle (merchant of record for card orders; takes over new card checkouts from Stripe once it is set up)
+const paddleWebhookUrl = (req) => `${req.protocol}://${req.get('host')}/api/platform/billing/webhook/paddle`;
+const paddleOut = (req) => ({ ...paddleView(), webhook_url: paddleWebhookUrl(req), pay_url: `${mainOrigin(req)}/pay` });
+r.get('/settings/paddle', requireOperator, need('billing.configure'), (req, res) => res.json(paddleOut(req)));
+r.put('/settings/paddle', requireOperator, need('billing.configure'), asyncH((req, res) => {
+  const out = savePaddle(req.body || {}, req.operator.email);
+  if (out.errors.length) throw bad(out.errors.join('. '), { errors: out.errors });
+  res.json(paddleOut(req));
+}));
+/** Read-only call to Paddle with the saved API key for that mode. */
+r.post('/settings/paddle/test', requireOperator, need('billing.configure'), asyncH(async (req, res) => {
+  const mode = PADDLE_MODES.includes(req.body?.mode) ? req.body.mode : paddleConfig().mode;
+  res.json({ mode, ...(await testPaddle(paddleConfig().modes[mode].api_key, mode)) });
 }));
 
 // ---- Other online gateways for plan payments (PayPal, Tap, ...). Keys are write-only; Stripe subscriptions have their own tab above.

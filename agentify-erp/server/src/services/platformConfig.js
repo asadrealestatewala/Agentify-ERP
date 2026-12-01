@@ -145,3 +145,73 @@ export function saveStripe(body, by) {
   audit(by, 'stripe-settings', { fields: changes.map(([k, v]) => `${k}${v == null ? ':cleared' : ''}`) }); // names only, never values
   return { errors: [] };
 }
+
+// ---- Paddle settings (Paddle Billing, merchant of record) -----------------------------------------------------
+// Same price slots as Stripe (<plan>_<interval>, ladder currencies, <plan>_setup); a Paddle price id looks like pri_...
+export const PADDLE_MODES = ['sandbox', 'live'];
+const PADDLE_RULES = {
+  api_key: { re: /^[A-Za-z0-9_]{20,200}$/, label: 'API key' },
+  client_token: { re: /^(test|live)_[A-Za-z0-9]{10,120}$/, label: 'Client-side token (starts with test_ or live_)' },
+  webhook_secret: { re: /^[A-Za-z0-9_]{16,200}$/, label: 'Webhook secret key (starts with pdl_ntfset_)' },
+};
+const paddleSecret = (field) => field !== 'client_token';
+
+/** Effective Paddle configuration for the active mode (console settings only; nothing in the environment). */
+export function paddleConfig() {
+  const mode = PADDLE_MODES.includes(getSetting('paddle_mode')) ? getSetting('paddle_mode') : 'sandbox';
+  const out = { mode, modes: {} };
+  for (const m of PADDLE_MODES) {
+    out.modes[m] = { api_key: getSetting(`paddle_${m}_api_key`) || null, client_token: getSetting(`paddle_${m}_client_token`) || null, webhook_secret: getSetting(`paddle_${m}_webhook_secret`) || null,
+      prices: Object.fromEntries(priceSlots().map((sl) => [sl, getSetting(`paddle_${m}_price_${sl}`) || null])) };
+  }
+  Object.assign(out, out.modes[mode]);
+  return out;
+}
+
+export const PADDLE_EVENTS = ['transaction.completed', 'transaction.payment_failed', 'subscription.created', 'subscription.activated', 'subscription.updated', 'subscription.canceled', 'subscription.past_due', 'adjustment.created', 'adjustment.updated'];
+
+/** Shape the console receives: secrets masked, client token and price ids in clear. */
+export function paddleView() {
+  const c = paddleConfig();
+  return {
+    mode: c.mode,
+    modes: Object.fromEntries(PADDLE_MODES.map((m) => [m, { api_key: mask(c.modes[m].api_key), client_token: c.modes[m].client_token, webhook_secret: mask(c.modes[m].webhook_secret), prices: c.modes[m].prices }])),
+    events: PADDLE_EVENTS,
+    ready: !!c.api_key && !!c.client_token && Object.values(c.prices).some(Boolean),
+  };
+}
+
+/** Console edit, same rules as saveStripe: omitted or "" keeps, a string replaces, null clears. A live key cannot go in the sandbox slot and the other way round. */
+export function savePaddle(body, by) {
+  const errs = [];
+  const changes = [];
+  if (body.mode !== undefined) {
+    if (!PADDLE_MODES.includes(body.mode)) errs.push('Mode must be sandbox or live');
+    else changes.push(['paddle_mode', body.mode, false]);
+  }
+  for (const m of PADDLE_MODES) {
+    const sec = body[m] || {};
+    for (const field of Object.keys(PADDLE_RULES)) {
+      const v = sec[field];
+      if (v === undefined || v === '') continue;
+      if (v === null) { changes.push([`paddle_${m}_${field}`, null, paddleSecret(field)]); continue; }
+      const s = String(v).trim();
+      if (!PADDLE_RULES[field].re.test(s)) { errs.push(`${m}: ${PADDLE_RULES[field].label} looks wrong`); continue; }
+      if (field === 'client_token' && !s.startsWith(m === 'sandbox' ? 'test_' : 'live_')) { errs.push(`${m}: this client-side token is for ${s.startsWith('live_') ? 'live' : 'sandbox'}, not ${m}`); continue; }
+      if (field === 'api_key' && /^pdl_(sdbx|live)_/.test(s) && !s.startsWith(m === 'sandbox' ? 'pdl_sdbx_' : 'pdl_live_')) { errs.push(`${m}: this API key is for ${s.startsWith('pdl_live_') ? 'live' : 'sandbox'}, not ${m}`); continue; }
+      changes.push([`paddle_${m}_${field}`, s, paddleSecret(field)]);
+    }
+    for (const [slot, v] of Object.entries(body.prices?.[m] || {})) {
+      if (!priceSlots().includes(slot)) { errs.push(`Unknown price slot ${slot}`); continue; }
+      if (v === undefined) continue;
+      if (v === null || v === '') { changes.push([`paddle_${m}_price_${slot}`, null, false]); continue; }
+      if (!/^pri_[a-z0-9]+$/.test(String(v).trim())) { errs.push(`${m}: ${slot.replace('_', ' / ')} price id must look like pri_...`); continue; }
+      changes.push([`paddle_${m}_price_${slot}`, String(v).trim(), false]);
+    }
+  }
+  if (errs.length) return { errors: errs };
+  platformDb().exec('BEGIN');
+  try { for (const [k, v, secret] of changes) setSetting(k, v, { secret, by }); platformDb().exec('COMMIT'); } catch (e) { platformDb().exec('ROLLBACK'); throw e; }
+  audit(by, 'paddle-settings', { fields: changes.map(([k, v]) => `${k}${v == null ? ':cleared' : ''}`) }); // names only, never values
+  return { errors: [] };
+}

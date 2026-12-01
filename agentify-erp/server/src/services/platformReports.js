@@ -109,7 +109,7 @@ export const REPORTS = {
     title: 'Revenue by plan and payment method', group: 'Revenue', perm: 'billing.view', description: 'Money received in the period split by plan and by how it was paid.',
     run(r) {
       const a = utcStart(r.from), b = utcStart(addDays(r.to, 1));
-      const rows = pdb().prepare(`SELECT COALESCE(s.plan, t.plan) plan, COALESCE(s.method, CASE WHEN t.billing_provider='stripe' THEN 'card (Stripe)' ELSE t.billing_provider END, 'other') method, i.currency, SUM(i.amount) total, COUNT(*) n
+      const rows = pdb().prepare(`SELECT COALESCE(s.plan, t.plan) plan, COALESCE(s.method, CASE WHEN t.billing_provider='stripe' THEN 'card (Stripe)' WHEN t.billing_provider='paddle' THEN 'card (Paddle)' ELSE t.billing_provider END, 'other') method, i.currency, SUM(i.amount) total, COUNT(*) n
         FROM invoices i JOIN tenants t ON t.id=i.tenant_id LEFT JOIN payment_submissions s ON 'local-' || s.id = i.provider_invoice_id
         WHERE i.status='paid' AND i.created_at>=? AND i.created_at<? GROUP BY 1, 2, 3 ORDER BY total DESC`).all(a, b)
         .map((x) => ({ plan: PLANS[x.plan]?.name || x.plan, method: x.method, currency: x.currency, payments: x.n, total: x.total }));
