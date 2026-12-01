@@ -8,6 +8,7 @@ import { useToast } from '../context.jsx';
 import { historyLine } from './platform/Billing.jsx';
 import { useCan } from './platform/AdminShell.jsx';
 import { fmtDay, fmtWhen } from './platform/dates.js';
+import FilterTabs from './platform/FilterTabs.jsx';
 
 const A = '/api/platform/admin';
 const d10 = (d) => (d ? fmtDay(d) : '—');
@@ -39,7 +40,7 @@ export function ExpiryBadge({ e }) {
 }
 
 // ---------------------------------------------------------------- workspace list
-export const FILTERS = [['all', 'All workspaces'], ['active', 'Active'], ['trial', 'Free trials'], ['paying', 'Paying'], ['attention', 'Need attention'], ['suspended', 'Suspended'], ['cancelled', 'Cancelled'], ['deleted', 'Data deleted (records only)']];
+export const FILTERS = [['all', 'All'], ['active', 'Active'], ['trial', 'Free trials'], ['paying', 'Paying'], ['attention', 'Need attention'], ['suspended', 'Suspended'], ['cancelled', 'Cancelled'], ['deleted', 'Data deleted (records only)']];
 const matches = (t, f) => {
   const e = t.expiry;
   // workspaces whose data was deleted stay only as a billing record: hidden everywhere except their own filter
@@ -84,6 +85,8 @@ export function Workspaces({ onOpen }) {
   // cancelled workspaces nobody ever used: no sign-in, one user at most, no properties or sales
   const isTest = (t) => deletable(t) && !t.stats?.last_activity && (t.stats?.seats ?? 0) <= 1 && !t.stats?.properties && !t.stats?.sales;
   const hiddenDeleted = (rows || []).filter((t) => t.data_deleted_at).length;
+  // how many workspaces each status tab holds (with the product filter and search applied)
+  const counts = useMemo(() => { const base = (rows || []).filter((t) => (!prod || t.product === prod) && (!q || `${t.name} ${t.slug} ${t.owner_email}`.toLowerCase().includes(q.toLowerCase()))); return Object.fromEntries(FILTERS.map(([k]) => [k, base.filter((t) => matches(t, k)).length])); }, [rows, prod, q]);
   const tests = (rows || []).filter(isTest);
   const removable = (t) => !!t.data_deleted_at && !t.remove_blocker;
   const pickable = pageRows.filter((t) => deletable(t) || removable(t));
@@ -117,13 +120,13 @@ export function Workspaces({ onOpen }) {
     <Card flush title={`${shown.length} workspace${shown.length === 1 ? '' : 's'}`} actions={<>
       <input className="input pa-ws-search" placeholder="Search name, address, owner" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} aria-label="Search workspaces" />
       <select className="input pa-ws-sel" value={prod} onChange={(e) => { setProd(e.target.value); setPage(0); }} aria-label="Product"><option value="">Both products</option><option value="real_estate">Real estate</option><option value="construction">Construction</option><option value="bundle">Bundle</option></select>
-      <select className="input pa-ws-sel" value={f} onChange={(e) => setF(e.target.value)} aria-label="Filter">{FILTERS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       <button className="btn sm" onClick={exportCsv} disabled={!shown.length}>Export CSV</button>
       {tests.length > 0 && <button className="btn sm danger" onClick={() => setDel({ ids: tests.map((t) => t.id), names: tests.map((t) => t.name), reason: 'Test workspace cleanup', owner_request: true, keep_archive: false, confirm: '' })}>Delete {tests.length} unused test workspace{tests.length === 1 ? '' : 's'}…</button>}
       {sel.size > 0 && <button className="btn sm danger" onClick={() => setDel({ ids: [...sel], names: (rows || []).filter((t) => sel.has(t.id)).map((t) => t.name), reason: '', owner_request: false, keep_archive: false, confirm: '' })}>Delete {sel.size} selected…</button>}
       {f === 'deleted' && sel.size > 0 && <button className="btn sm danger" onClick={() => setRem({ ids: [...sel], names: (rows || []).filter((t) => sel.has(t.id)).map((t) => t.name), reason: '', confirm: '' })}>Remove {sel.size} record{sel.size === 1 ? '' : 's'}…</button>}
       <button className="btn primary sm" onClick={() => setCreate(blank)}>New workspace</button>
     </>}>
+      <FilterTabs label="Workspace status" value={f} onChange={setF} tabs={FILTERS.map(([k, l]) => [k, k === 'deleted' ? 'Data deleted' : l, counts[k], k === 'deleted'])} />
       {!shown.length ? <Empty title="No workspaces match" hint={hiddenDeleted ? `${hiddenDeleted} with deleted data are hidden. Pick "Data deleted" in the filter to see them.` : undefined} /> : (
         <div className="table-wrap"><table className="t pa-ws"><thead><tr><th style={{ width: 28 }}>{pickable.length > 0 && <input type="checkbox" aria-label="Select all removable on this page" checked={pickable.every((t) => sel.has(t.id))} onChange={(e) => setSel((x) => { const n = new Set(x); pickable.forEach((t) => (e.target.checked ? n.add(t.id) : n.delete(t.id))); return n; })} />}</th>{th('name', 'Workspace')}{th('progress', 'Setup progress')}{th('users', 'Usage')}{th('active', 'Last active')}{th('expiry', 'Plan / expiry')}<th>Status</th></tr></thead><tbody>
           {pageRows.map((t) => (
