@@ -50,7 +50,7 @@ test('marketing API: products, plans per family, honest defaults, main domain on
 
 test('legal documents: drafts until a named reviewer publishes them; placeholders block publishing; versions kept', async () => {
   const d = await call(P, 'GET', '/api/platform/legal/terms');
-  assert.equal(d.data.status, 'draft'); assert.match(d.data.body, /\[Company legal name\]/);
+  assert.equal(d.data.status, 'draft'); assert.match(d.data.body, /\[bracketed\]/); assert.match(d.data.body, /Paddle\.com is the Merchant of Record/);
   assert.equal((await adm('POST', '/legal/terms/publish', { reviewed_by: 'Counsel' })).status, 400, 'placeholders must be replaced first');
   const body = '## Terms\nThese are the reviewed terms of Agentify ERP Ltd.';
   assert.equal((await adm('PUT', '/legal/terms', { body })).status, 200);
