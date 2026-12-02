@@ -11,12 +11,12 @@ const fmt = (iso) => (iso ? new Date(`${iso.replace(' ', 'T')}Z`).toLocaleString
 
 function Settings({ data, reload }) {
   const toast = useToast(); const s = data.settings;
-  const [f, setF] = useState({ cap: s.cap, focus: s.focus, engine: s.engine, tavily_key: '', unsplash_key: '' });
+  const [f, setF] = useState({ cap: s.cap, focus: s.focus, engine: s.engine, drip: s.drip_per_day ?? 0, tavily_key: '', unsplash_key: '' });
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const save = async (extra = {}) => {
     setBusy(true); setErr('');
     try {
-      const body = { cap: Number(f.cap), focus: f.focus, engine: f.engine, ...extra };
+      const body = { cap: Number(f.cap), focus: f.focus, engine: f.engine, drip_per_day: Number(f.drip) || 0, ...extra };
       if (f.tavily_key) body.tavily_key = f.tavily_key;
       if (f.unsplash_key) body.unsplash_key = f.unsplash_key;
       await api.put(`${A}/blog-agent/settings`, body); toast('Saved'); setF({ ...f, tavily_key: '', unsplash_key: '' }); reload();
@@ -29,9 +29,10 @@ function Settings({ data, reload }) {
       <div className="grid-2" style={{ marginTop: 10 }}>
         <Field label={`Articles per day (1 to ${data.hard_max})`}><TextInput type="number" min="1" max={data.hard_max} value={f.cap} onChange={(v) => setF({ ...f, cap: v })} /></Field>
         <Field label="Writing engine" hint={`Gemini ${s.engines.gemini ? 'is connected' : 'is not connected'}; Groq ${s.engines.groq ? 'is connected' : 'is not connected'}. If the chosen engine fails, the other one is used when connected. Connect them under Console > AI.`}>
-          <select className="input" value={f.engine} onChange={(e) => setF({ ...f, engine: e.target.value })}><option value="gemini">Gemini (Google)</option><option value="groq">Groq (fast, free tier is rate limited)</option></select>
+          <select className="input" value={f.engine} onChange={(e) => setF({ ...f, engine: e.target.value })}><option value="gemini">Gemini (Google)</option><option value="groq">Groq (fast, free tier is rate limited)</option><option value="claude">Claude (uses the Claude key in Console &gt; AI)</option></select>
         </Field>
         <Field label="Topic focus" hint="What the blog should be about. Be specific."><TextInput value={f.focus} onChange={(v) => setF({ ...f, focus: v })} /></Field>
+        <Field label="Publish clean drafts per day (0 = off)" hint="Each day the oldest drafts that passed every check and have a photo go live, a few at a time, so a big batch does not land on the blog at once."><TextInput type="number" min="0" max="20" value={f.drip} onChange={(v) => setF({ ...f, drip: v })} /></Field>
       </div>
       {data.can_edit_keys && (
         <div className="grid-2">
@@ -141,10 +142,21 @@ function Review({ id, onClose, reload }) {
 
 export default function BlogAgentPage() {
   const toast = useToast(); const [data, setData] = useState(null); const [err, setErr] = useState(''); const [tab, setTab] = useState('draft'); const [open, setOpen] = useState(null); const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState('all'); const [limit, setLimit] = useState(50); const [sel, setSel] = useState([]);
   const load = useCallback(() => api.get(`${A}/blog-agent`).then(setData).catch((e) => setErr(e.message)), []);
   useEffect(() => { load(); }, [load]);
   if (!data) return <>{<ErrorBox error={err} />}{!err && <Loading />}</>;
-  const rows = data.posts.filter((p) => p.status === tab);
+  const all = data.posts.filter((p) => p.status === tab);
+  const rows = all.filter((p) => tab !== 'draft' || show === 'all' || (show === 'clean' ? !p.checks.length : p.checks.length > 0));
+  const visible = rows.slice(0, limit);
+  const toggle = (id) => setSel((x) => (x.includes(id) ? x.filter((v) => v !== id) : [...x, id]));
+  const bulk = async (action) => {
+    if (!sel.length) return;
+    const verb = action === 'publish' ? 'Publish' : 'Reject';
+    if (!window.confirm(`${verb} ${sel.length} article${sel.length === 1 ? '' : 's'}?`)) return;
+    setBusy(true); setErr('');
+    try { const r = await api.post(`${A}/blog-agent/bulk`, { ids: sel, action }); setData(r); setSel([]); toast(`${verb}ed ${r.changed}`); } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
   const count = (s) => data.posts.filter((p) => p.status === s).length;
   const runNow = async () => {
     setBusy(true); setErr('');
@@ -157,16 +169,32 @@ export default function BlogAgentPage() {
         <button className="btn primary" disabled={busy || !data.settings.tavily.set} onClick={runNow}>{busy ? 'Writing… this takes a few minutes' : 'Write drafts now'}</button>
       </PageTitle>
       <ErrorBox error={err} />
-      <Card><b>{data.made_today} of {data.settings.cap}</b> drafts made today. {data.settings.enabled ? 'The agent tops this up automatically every hour until the limit is reached.' : 'Automatic writing is off; use Write drafts now.'}{!data.settings.tavily.set && ' Add a Tavily API key below to start.'}</Card>
+      <Card>{data.settings.drip_per_day > 0 && <>Up to <b>{data.settings.drip_per_day}</b> clean drafts are published each day. </>}<b>{data.made_today} of {data.settings.cap}</b> drafts made today. {data.settings.enabled ? 'The agent tops this up automatically every hour until the limit is reached.' : 'Automatic writing is off; use Write drafts now.'}{!data.settings.tavily.set && ' Add a Tavily API key below to start.'}</Card>
       <FoldCard id="BlogAgent-Articles" title="Articles" summary="Drafts and published articles" defaultOpen >
-        <Tabs value={tab} onChange={setTab} tabs={[{ key: 'draft', label: 'To review', count: count('draft') }, { key: 'published', label: 'Published', count: count('published') }, { key: 'rejected', label: 'Rejected', count: count('rejected') }]} />
+        <Tabs value={tab} onChange={(t) => { setTab(t); setSel([]); setLimit(50); }} tabs={[{ key: 'draft', label: 'To review', count: count('draft') }, { key: 'published', label: 'Published', count: count('published') }, { key: 'rejected', label: 'Rejected', count: count('rejected') }]} />
+        {tab === 'draft' && all.length > 0 && (
+          <div className="row-between" style={{ marginTop: 10, gap: 8, flexWrap: 'wrap' }}>
+            <select className="input" style={{ width: 'auto' }} value={show} onChange={(e) => { setShow(e.target.value); setSel([]); setLimit(50); }}>
+              <option value="all">All drafts ({all.length})</option>
+              <option value="clean">Checks passed ({all.filter((p) => !p.checks.length).length})</option>
+              <option value="flagged">Checks failed ({all.filter((p) => p.checks.length).length})</option>
+            </select>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn" onClick={() => setSel(sel.length === visible.length && sel.length ? [] : visible.map((p) => p.id))}>{sel.length === visible.length && sel.length ? 'Clear selection' : `Select shown (${visible.length})`}</button>
+              <button className="btn primary" disabled={busy || !sel.length} onClick={() => bulk('publish')}>Publish selected ({sel.length})</button>
+              <button className="btn" disabled={busy || !sel.length} onClick={() => bulk('reject')}>Reject selected</button>
+            </div>
+          </div>
+        )}
         <div style={{ marginTop: 10 }}>
-          {rows.length === 0 ? <p className="muted">Nothing here yet.</p> : rows.map((p) => (
+          {rows.length === 0 ? <p className="muted">Nothing here yet.</p> : visible.map((p) => (
             <div key={p.id} className="row-between" style={{ padding: '8px 0', borderBottom: '1px solid var(--border)', gap: 12 }}>
-              <div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{p.title}</div><div className="cell-sub">{p.tag} · {p.read_min} min read · {fmt(p.created_at)}{p.checks.length ? ` · ${p.checks.length} check${p.checks.length === 1 ? '' : 's'} failed` : ' · checks passed'}</div></div>
+              {tab === 'draft' && <input type="checkbox" aria-label={`Select ${p.title}`} checked={sel.includes(p.id)} onChange={() => toggle(p.id)} />}
+              <div style={{ minWidth: 0, flex: 1 }}><div style={{ fontWeight: 600 }}>{p.title}</div><div className="cell-sub">{p.tag} · {p.read_min} min read · {fmt(p.created_at)}{p.checks.length ? ` · ${p.checks.length} check${p.checks.length === 1 ? '' : 's'} failed` : ' · checks passed'}</div></div>
               <button className="btn" onClick={() => setOpen(p.id)}>{tab === 'draft' ? 'Review' : 'Open'}</button>
             </div>
           ))}
+          {rows.length > visible.length && <div style={{ marginTop: 10 }}><button className="btn" onClick={() => setLimit(limit + 50)}>Show 50 more ({rows.length - visible.length} left)</button></div>}
         </div>
       </FoldCard>
       <Settings data={data} reload={load} />
