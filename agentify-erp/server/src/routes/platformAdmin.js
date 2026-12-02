@@ -830,6 +830,7 @@ r.post('/claude-bulk/blog', requireOperator, need('content.manage'), asyncH((req
 r.post('/claude-bulk/cards', requireOperator, need('content.manage'), asyncH((req, res) => { const out = claudeBulk.startCards(req.body || {}); audit(req.operator.email, 'claude-bulk-cards', { features: req.body?.features?.length, budget: req.body?.budget_usd }); res.json(out); }));
 r.post('/claude-bulk/:kind(blog|cards)/stop', requireOperator, need('content.manage'), (req, res) => res.json(claudeBulk.stop(req.params.kind)));
 r.get('/claude-bulk/cards/all', requireOperator, need('content.manage'), (_req, res) => res.json(claudeBulk.listCards()));
+r.post('/blog-agent/bulk', requireOperator, need('content.manage'), asyncH((req, res) => { const b = req.body || {}; const out = blogAgent.bulkDecide(b.ids, b.action, req.operator.email); audit(req.operator.email, `blog-agent-bulk-${b.action}`, { changed: out.changed }); res.json({ ...out, ...blogAgent.overview() }); }));
 r.get('/blog-agent/posts/:id', requireOperator, need('content.manage'), asyncH((req, res) => res.json(blogAgent.getDraft(req.params.id))));
 r.put('/blog-agent/posts/:id', requireOperator, need('content.manage'), asyncH((req, res) => { const p = blogAgent.editDraft(req.params.id, req.body || {}); audit(req.operator.email, 'blog-agent-edited', { id: p.id }); res.json(p); }));
 r.post('/blog-agent/posts/:id/:action(publish|unpublish|reject)', requireOperator, need('content.manage'), asyncH((req, res) => {

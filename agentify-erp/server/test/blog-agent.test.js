@@ -260,3 +260,23 @@ test('PageSpeed: key is validated, only own pages are checked, scores are return
     assert.deepEqual(r.fixes, ['Colours need more contrast']); assert.equal(r.metrics.lcp, '1.9 s');
   } finally { globalThis.fetch = prev; ps.saveKey(''); }
 });
+
+test('bulk approve/reject and the daily drip publish only clean drafts with a photo', async () => {
+  const { store } = await import('../src/services/blogStore.js');
+  store().prepare("UPDATE blog_agent_posts SET status='rejected' WHERE status='draft'").run(); // only this test's drafts are in play
+  const ins = (slug, checks, photo) => Number(store().prepare("INSERT INTO blog_agent_posts(slug,title,description,tag,keyword,body,faq,tags,related,sources,photo,read_min,status,checks,kind) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'draft',?,'guide')")
+    .run(slug, `Title ${slug} long enough`, 'A description that is long enough for the blog list.', 'Real estate', 'kw', '[]', '[]', '[]', '[]', '[]', photo ? '{"raw":"x"}' : null, 3, checks).lastInsertRowid);
+  const a = ins('drip-a', '[]', true), b = ins('drip-b', '["Too short"]', true), c = ins('drip-c', '[]', false), d = ins('drip-d', '[]', true), e = ins('drip-e', '[]', true);
+  agent.saveSettings({ drip_per_day: 2 }, 'test');
+  assert.equal(agent.settings().drip_per_day, 2);
+  assert.throws(() => agent.saveSettings({ drip_per_day: 99 }), /0 to 20/);
+  const st = (id) => store().prepare('SELECT status FROM blog_agent_posts WHERE id=?').get(id).status;
+  assert.equal(agent.dripPublish().published, 2);
+  assert.deepEqual([st(a), st(b), st(c), st(d), st(e)], ['published', 'draft', 'draft', 'published', 'draft']);
+  assert.equal(agent.dripPublish().published, 0, 'the daily allowance is used up');
+  assert.equal(agent.bulkDecide([b, c, a], 'reject', 'test').changed, 2, 'a published article is not touched');
+  assert.equal(agent.bulkDecide([e], 'publish', 'test').changed, 1);
+  assert.deepEqual([st(a), st(b), st(c), st(e)], ['published', 'rejected', 'rejected', 'published']);
+  assert.throws(() => agent.bulkDecide([], 'publish'), /Select at least one/);
+  agent.saveSettings({ drip_per_day: 0 }, 'test');
+});

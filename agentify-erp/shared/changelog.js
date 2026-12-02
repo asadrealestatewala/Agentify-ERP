@@ -6,6 +6,12 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.145', date: '2026-12-03', title: 'Blog agent: bulk review and a daily publishing drip',
+    items: [
+      { text: 'The Blog agent now lists every draft (not just the latest 300), filters them by checks passed or failed, and can publish or reject many at once. A new setting publishes a few of the oldest clean drafts (all checks passed, with a photo) each day, so a big batch reaches the blog gradually. Claude can also be chosen as the writing engine.', where: 'Console > Blog agent > Articles and Settings', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.144', date: '2026-12-02', title: 'Claude for the blog agent and bulk training cards',
     items: [
       { text: 'The blog agent can now write with Claude as well as Gemini or Groq. A one-off bulk run writes many blog drafts (never published automatically) or one training card per feature, a few at a time, and stops at a dollar limit, a stop time or by hand.', where: 'Console > Blog agent (API: /api/platform/claude-bulk)', audience: 'platform' },

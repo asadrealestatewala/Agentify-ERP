@@ -15,6 +15,8 @@ import { platformDb } from '../platform.js';
 import { BRAND, DOMAIN, BRAND_RULES, FORBIDDEN_CLAIMS, BRAND_FAQ, closingFor } from './brandFacts.js';
 
 export const HARD_MAX_PER_DAY = 10;
+/** Most clean drafts the daily drip may publish in one day. */
+export const DRIP_MAX = 20;
 export const DEFAULTS = { cap: 5, focus: 'Real estate agencies, property dealers, developers and construction contractors in Pakistan (and general real-estate software buyers); practical how-to and buying-guide topics', min_words: 600 };
 const TAGS = ['Real estate', 'Construction', 'Sales', 'Business', 'Pakistan', 'Software'];
 
@@ -24,13 +26,15 @@ export const ENGINES = ['gemini', 'groq', 'claude'];
 const engineChoice = () => { const v = getSetting('blog_agent_engine'); return ENGINES.includes(v) ? v : 'gemini'; };
 export function settings() {
   const cap = Number(getSetting('blog_agent_cap')); const tav = getSetting('tavily_api_key'); const uns = getSetting('unsplash_access_key');
-  return { enabled: flag('blog_agent_enabled'), auto_publish: flag('blog_agent_auto_publish'), cap: Number.isInteger(cap) && cap >= 1 ? Math.min(cap, HARD_MAX_PER_DAY) : DEFAULTS.cap,
+  const drip = Number(getSetting('blog_drip_per_day'));
+  return { drip_per_day: Number.isInteger(drip) && drip > 0 ? Math.min(drip, DRIP_MAX) : 0, enabled: flag('blog_agent_enabled'), auto_publish: flag('blog_agent_auto_publish'), cap: Number.isInteger(cap) && cap >= 1 ? Math.min(cap, HARD_MAX_PER_DAY) : DEFAULTS.cap,
     focus: getSetting('blog_agent_focus') || DEFAULTS.focus, engine: engineChoice(), engines: { gemini: !!geminiConfig().key, groq: groqReady(), claude: anthropicReady() }, tavily: { set: !!tav, hint: tav ? `…${tav.slice(-4)}` : null }, unsplash: { set: !!uns, hint: uns ? `…${uns.slice(-4)}` : null } };
 }
 export function saveSettings(b = {}, by = null) {
   if (b.enabled != null) setSetting('blog_agent_enabled', b.enabled ? '1' : '0', { by });
   if (b.auto_publish != null) setSetting('blog_agent_auto_publish', b.auto_publish ? '1' : '0', { by });
   if (b.cap != null) { const n = Number(b.cap); if (!Number.isInteger(n) || n < 1 || n > HARD_MAX_PER_DAY) throw bad(`Articles per day must be a whole number from 1 to ${HARD_MAX_PER_DAY}`); setSetting('blog_agent_cap', String(n), { by }); }
+  if (b.drip_per_day != null) { const n = Number(b.drip_per_day); if (!Number.isInteger(n) || n < 0 || n > DRIP_MAX) throw bad(`Clean drafts published per day must be a whole number from 0 to ${DRIP_MAX}`); setSetting('blog_drip_per_day', String(n), { by }); }
   if (b.engine != null) { if (!ENGINES.includes(b.engine)) throw bad('Choose Gemini or Groq (or Claude) as the writing engine'); setSetting('blog_agent_engine', b.engine, { by }); }
   if (b.focus != null) { const f = String(b.focus).trim(); if (f.length > 600) throw bad('The topic focus is too long (600 characters at most)'); setSetting('blog_agent_focus', f, { by }); }
   for (const [field, key] of [['tavily_key', 'tavily_api_key'], ['unsplash_key', 'unsplash_access_key']]) {
@@ -240,7 +244,7 @@ function runAlert(res) {
 
 // ---- review queue
 const COLS = 'id,slug,title,description,tag,keyword,kind,status,checks,read_min,created_at,published_at,reviewed_by,sources';
-export const listDrafts = () => store().prepare(`SELECT ${COLS} FROM blog_agent_posts ORDER BY CASE status WHEN 'draft' THEN 0 WHEN 'published' THEN 1 ELSE 2 END, id DESC LIMIT 300`).all()
+export const listDrafts = () => store().prepare(`SELECT ${COLS} FROM blog_agent_posts ORDER BY CASE status WHEN 'draft' THEN 0 WHEN 'published' THEN 1 ELSE 2 END, id DESC LIMIT 3000`).all()
   .map((r) => ({ ...r, checks: JSON.parse(r.checks || '[]'), sources: JSON.parse(r.sources || '[]') }));
 export function getDraft(id) {
   const r = store().prepare('SELECT * FROM blog_agent_posts WHERE id=?').get(Number(id)); if (!r) throw notFound('Article not found');
@@ -266,6 +270,36 @@ export function decide(id, action, by) {
   invalidate(); syncReviewAlert();
   return getDraft(id);
 }
+/** Approve or reject many drafts at once (console bulk action). Returns how many changed. */
+export function bulkDecide(ids, action, by) {
+  if (!['publish', 'reject'].includes(action)) throw bad('Unknown action');
+  const list = [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 1000);
+  if (!list.length) throw bad('Select at least one article');
+  let changed = 0;
+  for (const id of list) {
+    const r = store().prepare('SELECT status FROM blog_agent_posts WHERE id=?').get(id);
+    if (!r || r.status !== 'draft') continue;
+    if (action === 'publish') store().prepare("UPDATE blog_agent_posts SET status='published', published_at=datetime('now'), reviewed_by=?, updated_at=datetime('now') WHERE id=?").run(by, id);
+    else store().prepare("UPDATE blog_agent_posts SET status='rejected', reviewed_by=?, updated_at=datetime('now') WHERE id=?").run(by, id);
+    changed++;
+  }
+  if (changed) { invalidate(); syncReviewAlert(); }
+  return { changed };
+}
+
+/** The daily drip: publishes up to drip_per_day of the OLDEST drafts that passed every check and have a photo, so a big batch of drafts
+ *  reaches the blog a few a day instead of all at once. Off (0) by default. Safe to call every hour. */
+export function dripPublish(now = new Date()) {
+  const n = settings().drip_per_day; if (!n) return { published: 0 };
+  const day = now.toISOString().slice(0, 10);
+  const done = store().prepare("SELECT COUNT(*) n FROM blog_agent_posts WHERE reviewed_by='daily drip' AND substr(published_at,1,10)=?").get(day).n;
+  const left = n - done; if (left <= 0) return { published: 0 };
+  const rows = store().prepare("SELECT id FROM blog_agent_posts WHERE status='draft' AND (checks IS NULL OR checks='[]') AND photo IS NOT NULL ORDER BY id LIMIT ?").all(left);
+  for (const r of rows) store().prepare("UPDATE blog_agent_posts SET status='published', published_at=datetime('now'), reviewed_by='daily drip', updated_at=datetime('now') WHERE id=?").run(r.id);
+  if (rows.length) { invalidate(); syncReviewAlert(); }
+  return { published: rows.length };
+}
+
 export function removeDraft(id) { const r = getDraft(id); if (r.status === 'published') throw bad('Unpublish the article first.'); store().prepare('DELETE FROM blog_agent_posts WHERE id=?').run(r.id); invalidate(); syncReviewAlert(); }
 export const overview = () => ({ settings: settings(), made_today: madeToday(), hard_max: HARD_MAX_PER_DAY, posts: listDrafts() });
 export { toPost };
