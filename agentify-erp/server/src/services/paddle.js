@@ -9,6 +9,7 @@ import { PLANS, INTERVAL_KEYS } from './plans.js';
 import { LADDER_IDS, LADDER_HOME_CURRENCY } from './planLadder.js';
 import { HttpError, bad } from '../util.js';
 import { paddleConfig } from './platformConfig.js';
+import { recordError } from './maintenance.js';
 
 /** Swappable HTTP client so tests never touch the network. */
 export const http = { fetch: (...a) => fetch(...a) };
@@ -43,28 +44,41 @@ async function api(method, path, body, key = paddleConfig().api_key, mode = padd
     ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(15_000),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) { console.error('[paddle]', res.status, data?.error?.code, data?.error?.detail); throw new HttpError(502, 'The card payment service rejected the request. Please try again or use another payment method.'); }
+  if (!res.ok) {
+    const code = String(data?.error?.code || res.status).replace(/[^a-z0-9_]/gi, '').slice(0, 80);
+    console.error('[paddle]', res.status, code, data?.error?.detail, JSON.stringify(data?.error?.errors || []));
+    // shows in Console > System > Recent errors, so the exact reason can be read without the server log
+    recordError({ message: `Paddle ${res.status} ${code}: ${data?.error?.detail || ''} ${JSON.stringify(data?.error?.errors || [])}` }, { method, path: `paddle ${path}`, hostname: 'paddle' });
+    throw new HttpError(502, `The card payment service rejected the request (${code}). Please try again or use another payment method.`);
+  }
   return data.data;
 }
 
 /**
- * Create a Paddle transaction for the plan and return where to pay it. `payOrigin` is the main-domain origin that serves /pay;
- * Paddle appends ?_ptxn=<transaction id> to the checkout url.
+ * Create a Paddle transaction for the plan and return where to pay it. Paddle's checkout url is the default payment link set in Paddle
+ * (https://<main domain>/pay) plus ?_ptxn=<transaction id>; the /pay page reads the workspace back from the transaction's custom_data.
  */
-export async function createCheckout(tenant, { plan, interval, email, payOrigin, firstPayment = false }) {
+export async function createCheckout(tenant, { plan, interval, firstPayment = false }) {
   const price = priceId(plan, interval, tenant.currency);
   if (!price) throw new HttpError(503, 'Card payment is not configured for this plan yet');
   const setup = firstPayment ? priceId(plan, 'setup') : null;
   const custom = { tenant_id: String(tenant.id), plan, interval };
-  const q = new URLSearchParams({ w: tenant.slug, ...(email ? { e: email } : {}) });
   const txn = await api('POST', '/transactions', {
     items: [{ price_id: price, quantity: 1 }, ...(setup ? [{ price_id: setup, quantity: 1 }] : [])],
     custom_data: custom, collection_mode: 'automatic',
     ...(tenant.billing_provider === 'paddle' && tenant.provider_customer_id ? { customer_id: tenant.provider_customer_id } : {}),
-    checkout: { url: `${payOrigin}/pay?${q}` },
   });
   if (!txn?.checkout?.url) throw new HttpError(502, 'The card payment service did not return a checkout link');
   return { mode: 'redirect', url: txn.checkout.url };
+}
+
+/** The workspace a transaction belongs to (from its custom_data) and the customer's email, for the /pay page; null when unknown. */
+export async function transactionInfo(txnId) {
+  if (!/^txn_[a-z0-9]{10,60}$/.test(String(txnId || ''))) return null;
+  try {
+    const t = await api('GET', `/transactions/${txnId}?include=customer`);
+    return { tenant_id: t?.custom_data?.tenant_id || null, email: t?.customer?.email || null };
+  } catch { return null; }
 }
 
 /** Paddle's customer portal (update card, cancel, invoices). */

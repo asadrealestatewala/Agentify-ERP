@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { PLANS, graceDays, assertSellable, isInterval, intervalMonths } from './plans.js';
 import { recordSubscriptionChange } from './subscriptions.js';
 import { bad, HttpError } from '../util.js';
-import { platformDb, getTenant, getTenantBySlug, logTenantEvent, BASE_DOMAIN, isMultiTenant } from '../platform.js';
+import { platformDb, getTenant, getTenantBySlug, logTenantEvent } from '../platform.js';
 import * as stripe from './stripe.js';
 import * as paddle from './paddle.js';
 import { PROVIDERS } from '../gateways/providers.js';
@@ -184,8 +184,6 @@ const origin = (req) => `${req.protocol}://${req.get('host')}`;
  * otherwise Stripe when set up. Null means no card option (a currency Paddle cannot charge while only Paddle is set up); local methods remain.
  */
 export const cardProvider = (tenant) => (paddle.paddleConfigured() && paddle.offersCurrency(tenant?.currency) ? 'paddle' : stripe.stripeConfigured() ? 'stripe' : null);
-/** The main-domain origin that serves the Paddle /pay page. */
-const payOrigin = (req) => (isMultiTenant() && BASE_DOMAIN ? `https://${BASE_DOMAIN}` : origin(req));
 
 /** Start paying for a plan by card. Paddle or Stripe when configured, otherwise the generic hosted-link flow. */
 export async function startCardCheckout(req, { plan, interval = 'month' }) {
@@ -195,7 +193,7 @@ export async function startCardCheckout(req, { plan, interval = 'month' }) {
   // card checkout charges fixed provider prices, so it cannot give the launch price. Refuse rather than charge more than the page promised.
   if (card && launchLine(req.tenant, PLANS[plan], String(req.tenant.currency || '').toUpperCase(), interval, PLANS[plan]?.price?.[String(req.tenant.currency || '').toUpperCase()]?.month)) throw bad('The launch price cannot be paid by card yet. Please pay by bank transfer, wallet or an online payment option, or choose yearly billing.');
   const firstPayment = !platformDb().prepare("SELECT 1 FROM invoices WHERE tenant_id=? AND status='paid'").get(req.tenant.id);
-  if (card === 'paddle') return paddle.createCheckout(req.tenant, { plan, interval, email: req.user.email, payOrigin: payOrigin(req), firstPayment });
+  if (card === 'paddle') return paddle.createCheckout(req.tenant, { plan, interval, firstPayment });
   if (card === 'stripe') return stripe.createCheckout(req.tenant, { plan, interval, email: req.user.email, origin: origin(req), firstPayment });
   return startCheckout(req.tenant, { plan, interval, email: req.user.email });
 }

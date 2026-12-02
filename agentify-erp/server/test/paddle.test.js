@@ -63,9 +63,11 @@ test('Paddle settings: validated per mode, secrets masked, ready only with key +
 test('card checkout goes to Paddle: a transaction with the workspace id, paid on the main-domain /pay page', async () => {
   const w = await workspace('paddleco');
   let sent;
+  const TXN = 'txn_01h0abcdefghij';
   paddle.http.fetch = async (url, opts) => {
+    if (opts.method === 'GET') return { ok: true, json: async () => ({ data: { id: TXN, custom_data: { tenant_id: String(w.id) }, customer: { email: 'owner@paddleco.test' } } }) };
     sent = { url, opts, body: JSON.parse(opts.body) };
-    return { ok: true, json: async () => ({ data: { id: 'txn_01', checkout: { url: `${sent.body.checkout.url}&_ptxn=txn_01` } } }) };
+    return { ok: true, json: async () => ({ data: { id: TXN, checkout: { url: `https://erp.test/pay?_ptxn=${TXN}` } } }) };
   };
   const r = await w.post('/api/billing/checkout', { plan: 'growth', interval: 'month' });
   assert.equal(r.status, 200, JSON.stringify(r.data));
@@ -73,13 +75,21 @@ test('card checkout goes to Paddle: a transaction with the workspace id, paid on
   assert.equal(sent.opts.headers.Authorization, 'Bearer pdl_sdbx_apikey_0123456789abcdef');
   assert.deepEqual(sent.body.items, [{ price_id: 'pri_growthm', quantity: 1 }]);
   assert.deepEqual(sent.body.custom_data, { tenant_id: String(w.id), plan: 'growth', interval: 'month' });
-  assert.match(r.data.url, /^https:\/\/erp\.test\/pay\?w=paddleco&e=owner%40paddleco\.test&_ptxn=txn_01$/);
+  assert.equal(sent.body.checkout, undefined, 'Paddle uses its default payment link; nothing about the workspace goes in the url');
+  assert.equal(r.data.url, `https://erp.test/pay?_ptxn=${TXN}`);
   // a plan without a Paddle price cannot be paid by card
   assert.equal((await w.post('/api/billing/checkout', { plan: 'starter', interval: 'month' })).status, 503);
   // the /pay page: only on the main domain, loads Paddle.js with a nonce'd script and the sandbox switch
-  const p = await call('erp.test', 'GET', '/pay?w=paddleco&_ptxn=txn_01');
+  const p = await call('erp.test', 'GET', `/pay?_ptxn=${TXN}`);
   assert.equal(p.status, 200);
-  assert.match(p.data, /cdn\.paddle\.com\/paddle\/v2\/paddle\.js/); assert.match(p.data, /"sandbox":true/); assert.match(p.data, /paddleco\.erp\.test\/settings\/billing/);
+  assert.match(p.data, /cdn\.paddle\.com\/paddle\/v2\/paddle\.js/); assert.match(p.data, /"sandbox":true/); assert.match(p.data, /paddleco\.erp\.test\/settings\/billing/, 'back link comes from the transaction');
+  assert.match(p.data, /owner@paddleco\.test/);
+  // when Paddle refuses, the customer sees Paddle's error code and the console's recent errors keep the detail
+  paddle.http.fetch = async () => ({ ok: false, status: 400, json: async () => ({ error: { code: 'bad_request', detail: 'Invalid request.', errors: [{ field: 'items[0].price_id', message: 'not found' }] } }) });
+  const bad = await w.post('/api/billing/checkout', { plan: 'growth', interval: 'month' });
+  assert.equal(bad.status, 502); assert.match(bad.data.error, /\(bad_request\)/);
+  const { recentErrors } = await import('../src/services/maintenance.js');
+  assert.match(recentErrors()[0].message, /Paddle 400 bad_request: Invalid request\. .*items\[0\]\.price_id/);
   const nonce = p.headers['content-security-policy'].match(/'nonce-([^']+)'/)[1];
   assert.ok(p.data.includes(`nonce="${nonce}"`));
   assert.notEqual((await call('paddleco.erp.test', 'GET', '/pay')).headers['content-security-policy']?.includes('cdn.paddle.com'), true, 'not served on workspace hosts');
