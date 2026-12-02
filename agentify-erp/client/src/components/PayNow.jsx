@@ -47,7 +47,7 @@ export function OnlinePayBanner({ onPaid }) {
 }
 
 /** Where to send the money, filtered to the chosen method. */
-function PayTo({ method }) {
+export function PayTo({ method }) {
   const { data } = useFetch('/api/portal/pay-to');
   const shown = useMemo(() => { const m = (data || []).filter((x) => x.name === method); return m.length ? m : (data || []); }, [data, method]);
   if (!data?.length) return <div className="muted">Ask our accounts office for the payment details.</div>;

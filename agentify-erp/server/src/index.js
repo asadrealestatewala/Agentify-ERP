@@ -83,6 +83,9 @@ import reports from './routes/reports.js';
 import dashboard from './routes/dashboard.js';
 import misc from './routes/misc.js';
 import portal from './routes/portal.js';
+import portalRent from './routes/portalRent.js';
+import rentals from './routes/rentals.js';
+import { runRentTick } from './services/rentals.js';
 import gateways from './routes/gateways.js';
 import emailRoutes from './routes/email.js';
 import leadflowRoutes from './routes/leadflow.js';
@@ -238,6 +241,8 @@ export function createApp() {
   app.use('/api/leadflow', leadflowRoutes);
   app.use('/api/whatsapp', whatsappRoutes);
   app.use('/api/support', supportRoutes);
+  app.use('/api/rentals', rentals);
+  app.use('/api/portal/rent', portalRent);
   app.use('/api/portal', portal);
   app.use('/api/settings', settings);
   app.use('/api/agents', agents);
@@ -344,6 +349,8 @@ if (isMain) {
   const meetingTick = () => forEachTenantAsync(() => runMeetingReminders()).then(() => markJob('meeting-reminders')).catch((e) => markJob('meeting-reminders', e));
   setInterval(meetingTick, 60 * 1000).unref();
   // visit reminders (an hour before, and a nudge when nobody checked in) and location retention; de-duplicated
+  const rentTick = () => forEachTenantAsync(() => runRentTick()).then(() => markJob('rent-reminders')).catch((e) => markJob('rent-reminders', e));
+  setInterval(rentTick, 30 * 60 * 1000).unref(); setTimeout(rentTick, 90 * 1000).unref();
   const visitTick = () => { try { forEachTenant(() => runVisitReminders()); markJob('visit-reminders'); } catch (e) { markJob('visit-reminders', e); } };
   setInterval(visitTick, 5 * 60 * 1000).unref();
   // tenant e-mail: the durable queue is drained every 20 seconds; provider usage is read hourly

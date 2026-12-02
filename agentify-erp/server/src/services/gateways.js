@@ -7,6 +7,7 @@ import { integrationConfig, integrationRow, logIntegration, mask, removeIntegrat
 import { currentRegion } from '../regions/runtime.js';
 import { receivePayment } from './payments.js';
 import { depositAccount, systemActor, claimStateByInstallment } from './claims.js';
+import { chargesForCheckout, postOnlineRent } from './rentals.js';
 
 /**
  * Online payment gateways for a workspace: the owner connects their own merchant account(s); customers then pay installments
@@ -101,6 +102,35 @@ export async function createCheckout(req, { provider: pid, installment_ids }) {
   }
 }
 
+/** Rent from the tenant portal: the amount comes from the selected rent charges, never from the browser. */
+export async function createRentCheckout(req, { provider: pid, lease_id, charge_ids }) {
+  const p = provider(pid);
+  if (!portalGateways().some((g) => g.id === pid)) throw bad('This payment option is not available');
+  const contactId = req.user.contact_id;
+  const x = chargesForCheckout(contactId, lease_id, charge_ids);
+  const cfg = integrationConfig(KEY(pid)); if (!cfg) throw bad('This payment option is not available');
+  const { currency, money_scale } = currentRegion().config;
+  const minor = toMinor(x.amount, currency, money_scale);
+  const token = crypto.randomBytes(18).toString('hex');
+  const id = Number(run(`INSERT INTO pay_checkouts(token,provider,contact_id,sale_id,installment_ids,lease_id,rent_charge_ids,amount,currency,minor_amount,sandbox,status,created_by,created_at) VALUES(?,?,?,0,'[]',?,?,?,?,?,?,?,?,?)`,
+    token, pid, contactId, x.lease.id, JSON.stringify(x.ids), x.amount, currency, minor, cfg.mode === 'live' ? 0 : 1, 'created', req.user.id, now()).lastInsertRowid);
+  const contact = get('SELECT full_name, email FROM contacts WHERE id=?', contactId);
+  const origin = `${req.protocol}://${req.get('host')}`;
+  try {
+    const r = await p.createCheckout(cfg, { token, minor, major: toMajor(minor, currency), currency, description: x.description,
+      successUrl: `${origin}/api/hooks/pay/return/${pid}/${token}`, cancelUrl: `${origin}/portal/rent?gw=${token}&cancelled=1`, webhookUrl: `${origin}/api/hooks/pay/${pid}`, email: contact?.email || undefined, name: contact?.full_name });
+    run("UPDATE pay_checkouts SET status='pending', external_id=?, checkout_url=?, updated_at=? WHERE id=?", r.externalId, r.url, now(), id);
+    audit(req, 'Started online rent payment', 'pay_checkout', id, `${p.label} ${currency} ${x.amount}${cfg.mode === 'live' ? '' : ' (test)'}`);
+    return { token, url: r.url, test_mode: cfg.mode !== 'live' };
+  } catch (e) {
+    run("UPDATE pay_checkouts SET status='failed', error=?, updated_at=? WHERE id=?", String(e.message).slice(0, 300), now(), id);
+    logIntegration(KEY(pid), 'checkout', 'error', e.message);
+    throw bad('We could not start this payment. Please try another way or contact us.');
+  }
+}
+/** Where the provider's return link sends the browser: the rent page for rent, the payments page otherwise. */
+export const returnPath = (token) => (get('SELECT lease_id FROM pay_checkouts WHERE token=?', token)?.lease_id ? '/portal/rent' : '/portal/payments');
+
 function postReceipt(k) {
   const actor = systemActor(), acc = depositAccount('Online Transfer');
   const label = PROVIDERS[k.provider].label;
@@ -108,6 +138,12 @@ function postReceipt(k) {
     run("UPDATE pay_checkouts SET status='needs_review', error='No deposit account or finance user to post to', updated_at=? WHERE id=?", now(), k.id);
     notifyPerm('payments', 'create', 'payment', 'Online payment received — needs posting', `${label} ${moneyText(k.amount)} (checkout ${k.id}): add an online/bank account, then retry in Settings > Payment gateways.`, '/settings/payment-gateways');
     return null;
+  }
+  if (k.lease_id) {
+    const pid = postOnlineRent(k, label);
+    run("UPDATE pay_checkouts SET status='paid', error=NULL, updated_at=? WHERE id=?", now(), k.id);
+    audit(actor, 'Online rent payment posted', 'pay_checkout', k.id, `${label} ${k.currency} ${k.amount} rent payment ${pid}`);
+    return pid;
   }
   return tx(() => {
     const rid = receivePayment({ contact_id: k.contact_id, sale_id: k.sale_id, amount: k.amount, method: 'Online Transfer', txn_id: `${k.provider}:${k.payment_ref}`, bank: label, date: today(), account_id: acc, payment_type: 'Installment', overpayment: true,

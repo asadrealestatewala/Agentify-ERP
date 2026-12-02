@@ -9,7 +9,7 @@ import { bridgeTwiml, verifyTwilioSignature } from './twilio.js';
 import { PORTALS, feedToken, publishedListings, feedXml, feedCsv } from './portals.js';
 import crypto from 'node:crypto';
 import { callSettings, addRecording, fetchRecording } from './calls.js';
-import { handleWebhook, settle } from '../services/gateways.js';
+import { handleWebhook, returnPath, settle } from '../services/gateways.js';
 import { receiveWebhook } from '../services/whatsapp.js';
 
 function asyncSafe(fn) { return (req, res) => fn(req, res).catch(() => res.sendStatus(500)); }
@@ -20,7 +20,8 @@ r.post('/pay/:provider', asyncSafe(async (req, res) => { const out = await handl
 r.get('/pay/return/:provider/:token', asyncSafe(async (req, res) => {
   const token = String(req.params.token).replace(/[^a-f0-9]/g, '');
   try { await settle(token); } catch { /* the portal keeps showing "confirming" and the webhook will retry */ }
-  res.redirect(`/portal/payments?gw=${token}`);
+  let back = '/portal/payments'; try { back = returnPath(token); } catch { /* unknown token: the payments page explains */ }
+  res.redirect(`${back}?gw=${token}`);
 }));
 /** Botlinkd delivers customers' WhatsApp messages here. The secret in the address picks the workspace's connection; an optional signature is checked on top. */
 r.post('/whatsapp/:token', (req, res) => {
