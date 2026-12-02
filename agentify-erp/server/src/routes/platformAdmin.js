@@ -50,6 +50,7 @@ import { listReviews, decideReview, deleteReview, reviewPhoto } from '../service
 import { createWithTempPassword, resetToTempPassword, setupNeeded, completeSetup, inviteAdmin, inviteInfo, acceptInvite, requestPasswordReset, resetInfo, completePasswordReset } from '../services/platformStaff.js';
 import * as cal from '../services/contentCalendar.js';
 import * as blogAgent from '../services/blogAgent.js';
+import * as claudeBulk from '../services/claudeBulk.js';
 import * as pageSpeed from '../services/pageSpeed.js';
 import * as searchConsole from '../services/searchConsole.js';
 import { addPromoDrafts, promoAdded, promoFileOf, downloadName } from '../services/promoDrafts.js';
@@ -823,6 +824,12 @@ r.post('/blog-agent/run', requireOperator, need('content.manage'), asyncH(async 
   audit(req.operator.email, 'blog-agent-run', { made: out.made?.length || 0, errors: out.errors?.length || 0 });
   res.json({ ...out, ...blogAgent.overview() });
 }));
+// one-off bulk jobs on the platform Claude key (services/claudeBulk.js)
+r.get('/claude-bulk', requireOperator, need('content.manage'), (_req, res) => res.json(claudeBulk.status()));
+r.post('/claude-bulk/blog', requireOperator, need('content.manage'), asyncH((req, res) => { const out = claudeBulk.startBlog(req.body || {}, req.operator.email); audit(req.operator.email, 'claude-bulk-blog', { target: req.body?.target, budget: req.body?.budget_usd }); res.json(out); }));
+r.post('/claude-bulk/cards', requireOperator, need('content.manage'), asyncH((req, res) => { const out = claudeBulk.startCards(req.body || {}); audit(req.operator.email, 'claude-bulk-cards', { features: req.body?.features?.length, budget: req.body?.budget_usd }); res.json(out); }));
+r.post('/claude-bulk/:kind(blog|cards)/stop', requireOperator, need('content.manage'), (req, res) => res.json(claudeBulk.stop(req.params.kind)));
+r.get('/claude-bulk/cards/all', requireOperator, need('content.manage'), (_req, res) => res.json(claudeBulk.listCards()));
 r.get('/blog-agent/posts/:id', requireOperator, need('content.manage'), asyncH((req, res) => res.json(blogAgent.getDraft(req.params.id))));
 r.put('/blog-agent/posts/:id', requireOperator, need('content.manage'), asyncH((req, res) => { const p = blogAgent.editDraft(req.params.id, req.body || {}); audit(req.operator.email, 'blog-agent-edited', { id: p.id }); res.json(p); }));
 r.post('/blog-agent/posts/:id/:action(publish|unpublish|reject)', requireOperator, need('content.manage'), asyncH((req, res) => {
