@@ -149,7 +149,7 @@ test('Raast / Easypaisa payment: submit, operator confirms, plan activates; refe
   const rcpt = outbox.filter((m) => m.to === 'owner@local1.test' && /^Payment received/.test(m.subject));
   assert.equal(rcpt.length, 1, 'one receipt');
   assert.equal(rcpt[0].from, 'Agentify ERP Billing <billing@agentifyerp.co>');
-  assert.match(rcpt[0].text, /PKR 22,000/); assert.match(rcpt[0].text, /RST-100001/); assert.match(rcpt[0].text, /Have a question\? Mail us at billing@agentifyerp\.co/);
+  assert.match(rcpt[0].text, /PKR 22,000/); assert.match(rcpt[0].text, /RST-100001/); assert.match(rcpt[0].text, /send-only address and does not accept replies\. For billing questions, open Help & Support/);
   assert.equal((await call('erp.test', 'POST', `/api/platform/payments/${mine.id}/approve`, {}, OP)).status, 400, 'cannot approve twice');
   // renewing early extends from the current period end instead of losing days
   const again = await pay(w, { plan: 'growth', interval: 'year', method: 'easypaisa', reference: 'EP-9000001' });
@@ -212,7 +212,7 @@ test('a failed card payment emails the owner once from billing@; renewal reminde
   await signed(ev('customer.subscription.updated', { id: 'sub_F', customer: 'cus_F', status: 'past_due', metadata: { tenant_id: String(row('fail1').id), plan: 'growth' } }));
   const m = outbox.slice(before).filter((x) => x.to === 'owner@fail1.test' && /not successful/.test(x.subject));
   assert.equal(m.length, 1, 'one failure notice for one failed payment');
-  assert.equal(m[0].from, 'Agentify ERP Billing <billing@agentifyerp.co>'); assert.match(m[0].text, /Mail us at billing@agentifyerp\.co/);
+  assert.equal(m[0].from, 'Agentify ERP Billing <billing@agentifyerp.co>'); assert.match(m[0].text, /does not accept replies\. For billing questions, open Help & Support/);
   patch('fail1', { subscription_status: 'active', billing_provider: 'raast', current_period_end: inDays(2), grace_until: null });
   const { runLifecycle } = await import('../src/services/lifecycle.js');
   await runLifecycle();
