@@ -4,6 +4,7 @@
 // It never copies other sites: sources are read for facts only and the prompt forbids invented figures, names and quotes.
 import { geminiGenerate } from './aiGateway.js';
 import { groqChat, groqReady } from './groqGateway.js';
+import { claudeMessage, anthropicReady } from './anthropicGateway.js';
 import { config as geminiConfig } from './aiUsage.js';
 import { getSetting, setSetting } from './platformConfig.js';
 import { topQueries } from './searchConsole.js';
@@ -19,18 +20,18 @@ const TAGS = ['Real estate', 'Construction', 'Sales', 'Business', 'Pakistan', 'S
 
 // ---- settings
 const flag = (k, d = false) => { const v = getSetting(k); return v == null || v === '' ? d : v === '1'; };
-export const ENGINES = ['gemini', 'groq'];
+export const ENGINES = ['gemini', 'groq', 'claude'];
 const engineChoice = () => { const v = getSetting('blog_agent_engine'); return ENGINES.includes(v) ? v : 'gemini'; };
 export function settings() {
   const cap = Number(getSetting('blog_agent_cap')); const tav = getSetting('tavily_api_key'); const uns = getSetting('unsplash_access_key');
   return { enabled: flag('blog_agent_enabled'), auto_publish: flag('blog_agent_auto_publish'), cap: Number.isInteger(cap) && cap >= 1 ? Math.min(cap, HARD_MAX_PER_DAY) : DEFAULTS.cap,
-    focus: getSetting('blog_agent_focus') || DEFAULTS.focus, engine: engineChoice(), engines: { gemini: !!geminiConfig().key, groq: groqReady() }, tavily: { set: !!tav, hint: tav ? `…${tav.slice(-4)}` : null }, unsplash: { set: !!uns, hint: uns ? `…${uns.slice(-4)}` : null } };
+    focus: getSetting('blog_agent_focus') || DEFAULTS.focus, engine: engineChoice(), engines: { gemini: !!geminiConfig().key, groq: groqReady(), claude: anthropicReady() }, tavily: { set: !!tav, hint: tav ? `…${tav.slice(-4)}` : null }, unsplash: { set: !!uns, hint: uns ? `…${uns.slice(-4)}` : null } };
 }
 export function saveSettings(b = {}, by = null) {
   if (b.enabled != null) setSetting('blog_agent_enabled', b.enabled ? '1' : '0', { by });
   if (b.auto_publish != null) setSetting('blog_agent_auto_publish', b.auto_publish ? '1' : '0', { by });
   if (b.cap != null) { const n = Number(b.cap); if (!Number.isInteger(n) || n < 1 || n > HARD_MAX_PER_DAY) throw bad(`Articles per day must be a whole number from 1 to ${HARD_MAX_PER_DAY}`); setSetting('blog_agent_cap', String(n), { by }); }
-  if (b.engine != null) { if (!ENGINES.includes(b.engine)) throw bad('Choose Gemini or Groq as the writing engine'); setSetting('blog_agent_engine', b.engine, { by }); }
+  if (b.engine != null) { if (!ENGINES.includes(b.engine)) throw bad('Choose Gemini or Groq (or Claude) as the writing engine'); setSetting('blog_agent_engine', b.engine, { by }); }
   if (b.focus != null) { const f = String(b.focus).trim(); if (f.length > 600) throw bad('The topic focus is too long (600 characters at most)'); setSetting('blog_agent_focus', f, { by }); }
   for (const [field, key] of [['tavily_key', 'tavily_api_key'], ['unsplash_key', 'unsplash_access_key']]) {
     if (b[field] === undefined) continue;
@@ -58,16 +59,24 @@ const viaGroq = async (system, prompt, max) => {
   catch (e) { if (!/Failed to generate JSON|json_validate|failed_generation/i.test(String(e.message))) throw e; }
   return asGemini(await groqCall(`${system}\nReturn ONLY the JSON object, no other text, and escape any double quote inside a string.`, prompt, max, false));
 };
-/** One JSON-answering model call on the chosen engine; if it fails, the other engine is tried when it is connected. */
-async function gem(system, prompt, max) {
-  const first = engineChoice(); const order = first === 'groq' ? [['groq', viaGroq], ['gemini', viaGemini]] : [['gemini', viaGemini], ['groq', viaGroq]];
-  const ready = { gemini: !!geminiConfig().key, groq: groqReady() };
+/** Claude (platform Anthropic key, the stronger "redesign" model, Opus 5.5 by default). Metered in ai_usage like every platform call. */
+const viaClaude = async (system, prompt, max) => {
+  const { text } = await claudeMessage({ feature: 'blog_agent', purpose: 'blog_agent', kind: 'redesign', effort: 'high', maxTokens: Math.max(16000, max * 3), timeout: 300_000,
+    system: `${system}\nReturn ONLY the JSON, with no text before or after it.`, messages: [{ role: 'user', content: prompt }] });
+  return asGemini(text);
+};
+/** One JSON-answering model call on the chosen engine (or `engine` when given); if it fails, the other engines are tried when they are connected. */
+async function gem(system, prompt, max, engine = null) {
+  const first = ENGINES.includes(engine) ? engine : engineChoice();
+  const all = { gemini: viaGemini, groq: viaGroq, claude: viaClaude };
+  const order = [first, ...ENGINES.filter((e) => e !== first)].map((n) => [n, all[n]]);
+  const ready = { gemini: !!geminiConfig().key, groq: groqReady(), claude: anthropicReady() };
   let lastErr;
   for (const [name, fn] of order) {
     if (!ready[name]) continue;
     try { return await fn(system, prompt, max); } catch (e) { lastErr = e; if (e.extra?.code && e.extra.code !== 'provider_error') throw e; }
   }
-  throw lastErr || bad('Connect Gemini or Groq in the console AI settings first.');
+  throw lastErr || bad('Connect Gemini, Groq or Claude in the console AI settings first.');
 }
 
 // ---- web research (Tavily). Sources are used for facts only.
@@ -93,10 +102,10 @@ async function findPhoto(query) {
 // ---- steps
 const TOPIC_SYSTEM = `You are the SEO editor of the ${BRAND} blog (CRM and ERP for real estate and construction companies, mainly for Pakistan). Propose blog topics people actually search for. Each topic has a "kind": "guide" (a useful how-to or checklist for the audience; ${BRAND} may appear naturally) or "brand" (an article about ${BRAND} itself: what it is, a use case for one role such as sales manager, accountant or site engineer, a feature explained, how to move from Excel to ${BRAND}, or an honest comparison of ${BRAND} with an approach such as spreadsheets, a generic CRM or portal-bundled tools; never name competitor products). Brand topic titles must contain "${BRAND}". Reply with JSON only: {"topics": [{"topic": "working title", "kind": "guide" | "brand", "keyword": "main search phrase", "query": "web search query to research it"}]}.`;
 /** n topics, of which `brandN` are about the product itself (brand and comparison articles). */
-export async function proposeTopics(n, focus, brandN = 0) {
+export async function proposeTopics(n, focus, brandN = 0, engine = null) {
   const have = existingTitles().slice(-150).join('\n');
   const real = await topQueries();
-  const d = await gem(TOPIC_SYSTEM, `Focus: ${focus}\nPropose ${n + 4} NEW topics, at least ${Math.min(n, brandN) + 1} of kind "brand" and the rest "guide". Do not repeat or closely overlap these existing articles:\n${have}${real.length ? `\nReal searches that already bring visitors to the site (use them as inspiration for related topics, do not copy blindly): ${real.join('; ')}` : ''}`, 2000);
+  const d = await gem(TOPIC_SYSTEM, `Focus: ${focus}\nPropose ${n + 4} NEW topics, at least ${Math.min(n, brandN) + 1} of kind "brand" and the rest "guide". Do not repeat or closely overlap these existing articles:\n${have}${real.length ? `\nReal searches that already bring visitors to the site (use them as inspiration for related topics, do not copy blindly): ${real.join('; ')}` : ''}`, Math.max(2000, (n + 4) * 120), engine);
   const raw = jsonOf(d); const arr = Array.isArray(raw) ? raw : raw?.topics; if (!Array.isArray(arr)) return [];
   const titles = existingTitles();
   const ok = arr.filter((t) => t?.topic && t?.query && !titles.some((x) => similarity(x, t.topic) > 0.5)).map((t) => ({ ...t, kind: t.kind === 'brand' ? 'brand' : 'guide' }));
@@ -128,11 +137,11 @@ export function checkArticle(a, others = existingTitles(), kind = 'guide') {
   return { problems: out, words: w };
 }
 
-export async function writeArticle(t, sources) {
+export async function writeArticle(t, sources, engine = null) {
   const src = sources.map((s, i) => `[${i + 1}] ${s.title} (${s.url})\n${s.snippet}`).join('\n\n');
   const prompt = `Topic: ${t.topic}\nMain keyword: ${t.keyword || t.topic}\n\nSource snippets (facts only, do not copy):\n${src || '(no sources found, write only well-known general guidance)'}`;
   for (let attempt = 0; attempt < 2; attempt += 1) { // a model sometimes returns broken JSON; one more try is cheap
-    const a = jsonOf(await gem(WRITE_SYSTEM, prompt, 6000));
+    const a = jsonOf(await gem(WRITE_SYSTEM, prompt, 6000, engine));
     if (a && Array.isArray(a.body) && a.title) return a;
   }
   throw bad('The AI did not return a usable article twice in a row');
@@ -147,9 +156,9 @@ export function ensureBrand(a) {
 }
 
 /** Make one article for a topic and save it as a draft (or publish it when auto-publish is on and every check passed). */
-export async function makeOne(t, { auto = false } = {}) {
-  const sources = await searchWeb(t.query);
-  const a = ensureBrand(await writeArticle(t, sources));
+export async function makeOne(t, { auto = false, engine = null, softSearch = false } = {}) {
+  const sources = softSearch ? await searchWeb(t.query).catch(() => []) : await searchWeb(t.query);
+  const a = ensureBrand(await writeArticle(t, sources, engine));
   const kind = t.kind === 'brand' ? 'brand' : 'guide';
   const chk = checkArticle(a, existingTitles(), kind);
   let slug = slugify(a.title || t.topic); if (!slug) throw bad('No usable title');
