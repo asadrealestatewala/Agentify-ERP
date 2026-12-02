@@ -8,6 +8,8 @@ import { useToast } from '../../context.jsx';
 import { A, PageTitle } from './AdminShell.jsx';
 import { fmtWhen } from './dates.js';
 import FilterTabs from './FilterTabs.jsx';
+import PartnerTierChip from '../../components/PartnerTierChip.jsx';
+import { PARTNER_TIERS, TIER_IDS } from '../../../../shared/partnerTiers.js';
 
 const n0 = (v) => Number(v || 0).toLocaleString();
 const limitText = (v) => (v == null ? 'Unlimited' : n0(v));
@@ -70,7 +72,7 @@ export function PlansPage() {
   const save = async () => {
     const body = { name: edit.name, product: edit.product, description: edit.description, seats: nul(edit.seats), projects: nul(edit.projects), properties: nul(edit.properties), storage_mb: nul(edit.storage_mb), api_access: edit.api_access,
       grace_days: edit.grace_days, modules: edit.allModules ? null : edit.modules, features: String(edit.features || '').split('\n').map((x) => x.trim()).filter(Boolean), highlight: edit.highlight, trial_eligible: edit.trial_eligible,
-      setup_fee: edit.setup_fee, email_limits: emailBody(edit.email), allowances: allowBody(edit.allow), launch_offer: !!edit.launch_offer, visible: edit.visible, active: edit.active, price: edit.price };
+      setup_fee: edit.setup_fee, email_limits: emailBody(edit.email), allowances: allowBody(edit.allow), launch_offer: !!edit.launch_offer, partner_tier: edit.partner_tier || null, visible: edit.visible, active: edit.active, price: edit.price };
     try { await api.put(`${A}/plans/${encodeURIComponent(edit.id.trim().toLowerCase())}`, body); toast('Plan saved'); setEdit(null); load(); } catch (e) { toast(e.message, 'err'); }
   };
   const saveSettings = async () => {
@@ -100,7 +102,7 @@ export function PlansPage() {
             <div className="table-wrap"><table className="t"><thead><tr><th>Plan</th><th>Price (PKR)</th><th>Price (USD)</th><th>Setup fee</th><th>Users</th><th>Projects</th><th>Properties</th><th>Storage</th><th>API</th><th>Email per month</th><th>Subscribers</th><th>Status</th><th /></tr></thead><tbody>
               {shown.map((p) => (
                 <tr key={p.id}>
-                  <td><b>{p.name}</b>{p.highlight && <StatusBadge status="active" label="Recommended" />}<div className="muted mono">{p.id}</div>{p.description && <div className="muted">{p.description}</div>}</td>
+                  <td><b>{p.name}</b>{p.highlight && <StatusBadge status="active" label="Recommended" />} <PartnerTierChip tier={p.partner_tier === 'none' ? null : p.partner_tier || p.partner_tier_auto} size="sm" /><div className="muted mono">{p.id}</div>{p.description && <div className="muted">{p.description}</div>}</td>
                   <td className="nowrap">{priceText(p.price, 'PKR')}</td><td className="nowrap">{priceText(p.price, 'USD')}</td><td className="nowrap">{moneyMap(p.setup_fee)}</td>
                   <td>{limitText(p.seats)}</td><td>{limitText(p.projects)}</td><td>{limitText(p.properties)}</td><td>{p.storage_mb == null ? 'Unlimited' : `${n0(p.storage_mb)} MB`}</td><td>{p.api_access ? 'Yes' : 'No'}</td><td className="nowrap">{emailText(p.email_limits)}</td>
                   <td>{p.subscribers}</td>
@@ -204,6 +206,14 @@ export function PlansPage() {
           <Toggle value={edit.visible} onChange={(v) => setEdit({ ...edit, visible: v })} label="Shown on the public price list" />
           <Toggle value={edit.highlight} onChange={(v) => setEdit({ ...edit, highlight: v })} label="Mark as recommended on the pricing page" />
           <Toggle value={edit.trial_eligible} onChange={(v) => setEdit({ ...edit, trial_eligible: v })} label="Free trial available" />
+          <h4 style={{ margin: '12px 0 6px' }}>Partner tier</h4>
+          <Field label="Badge tier for workspaces paying for this plan" hint={`Automatic uses the standard mapping, or the monthly price for a new plan${edit.partner_tier_auto ? ` (now: ${PARTNER_TIERS[edit.partner_tier_auto].label})` : ''}. Shown on the certificate, badges and website seal.`}>
+            <select className="input" value={edit.partner_tier || ''} onChange={(e) => setEdit({ ...edit, partner_tier: e.target.value || null })}>
+              <option value="">Automatic</option>
+              {TIER_IDS.map((t) => <option key={t} value={t}>{PARTNER_TIERS[t].label}</option>)}
+              <option value="none">No tier</option>
+            </select>
+          </Field>
           {!edit.isNew && !!edit.price_history?.length && <>
             <h4 style={{ margin: '12px 0 6px' }}>Price history</h4>
             <div className="table-wrap"><table className="t"><tbody>{edit.price_history.map((h, i) => <tr key={i}><td className="muted nowrap">{h.effective_from.startsWith('2000') ? 'Original' : h.effective_from.slice(0, 16)}</td><td>{h.currency} per {h.interval}</td><td className="mono">{n0(h.amount)}</td><td className="muted">{h.created_by}</td></tr>)}</tbody></table></div>

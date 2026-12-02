@@ -36,7 +36,7 @@ r.get('/partner/:code', asyncH((req, res) => {
 r.get('/partner/:code/badge.svg', asyncH((req, res) => {
   const v = partner.publicView(req.params.code);
   if (!v) throw notFound();
-  const cert = { code: v.code, cert_no: v.cert_no, display_name: v.name, location: v.location, issued_at: partner.sinceIso(req.params.code) };
+  const cert = { code: v.code, cert_no: v.cert_no, display_name: v.name, location: v.location, issued_at: partner.sinceIso(req.params.code), tier: v.tier };
   res.set('Cache-Control', 'public, max-age=300').type('image/svg+xml').send(partner.badgeSvg(cert, siteOrigin(req), 'seal', 'midnight', { inactive: !v.valid }));
 }));
 

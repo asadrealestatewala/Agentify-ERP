@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Card, ConfirmDialog, Empty, ErrorBox, Field, Loading, Modal, TextInput, Toggle } from '../../components/ui.jsx';
 import PartnerDownloads from '../../components/PartnerDownloads.jsx';
+import PartnerTierChip from '../../components/PartnerTierChip.jsx';
 import FilterTabs from './FilterTabs.jsx';
 import { api } from '../../api.js';
 import { useToast } from '../../context.jsx';
@@ -86,14 +87,14 @@ export default function PartnerCertificatesPage() {
           {data.waiting.length > 0 && (
             <Card title={`Paying workspaces without a certificate (${data.waiting.length})`} flush>
               <div className="table-wrap"><table className="t"><tbody>
-                {data.waiting.map((w) => <tr key={w.id}><td><b>{w.name}</b> <span className="muted">{w.slug}</span></td><td>{w.plan}</td><td className="right">{canEdit && <button className="btn sm primary" onClick={() => setIssue(w)}>Issue certificate</button>}</td></tr>)}
+                {data.waiting.map((w) => <tr key={w.id}><td><b>{w.name}</b> <span className="muted">{w.slug}</span></td><td>{w.plan} {w.tier && <PartnerTierChip tier={w.tier} size="sm" />}</td><td className="right">{canEdit && <button className="btn sm primary" onClick={() => setIssue(w)}>Issue certificate</button>}</td></tr>)}
               </tbody></table></div>
             </Card>)}
           <div style={{ margin: '16px 0 8px' }}><FilterTabs label="Certificates" value={tab} onChange={setTab} tabs={[['all', 'All', certs.length], ['force', 'In force', count('force')], ['off', 'Not in force', count('off')], ['rev', 'Withdrawn', count('rev')]]} /></div>
           {!rows.length ? <Empty title="No certificates here yet" hint="They appear when a paying workspace gets one or you issue one." /> : (
-            <Card flush><div className="table-wrap"><table className="t"><thead><tr><th>Partner</th><th>Certificate</th><th>Status</th><th className="num">Checks</th><th>Issued</th><th /></tr></thead><tbody>
+            <Card flush><div className="table-wrap"><table className="t"><thead><tr><th>Partner</th><th>Tier</th><th>Certificate</th><th>Status</th><th className="num">Checks</th><th>Issued</th><th /></tr></thead><tbody>
               {rows.map((c) => { const [label, tone] = stateOf(c); return (
-                <tr key={c.id}><td><b>{c.display_name}</b><div className="muted">{c.workspace}</div></td><td>{c.cert_no}</td><td><span className={`pill ${tone}`}>{label}</span></td><td className="num">{c.scans}</td><td>{c.issued_at}</td>
+                <tr key={c.id}><td><b>{c.display_name}</b><div className="muted">{c.workspace}</div></td><td>{c.tier ? <PartnerTierChip tier={c.tier} size="sm" /> : <span className="muted">None</span>}</td><td>{c.cert_no}</td><td><span className={`pill ${tone}`}>{label}</span></td><td className="num">{c.scans}</td><td>{c.issued_at}</td>
                   <td className="right"><button className="btn sm" onClick={() => setOpen(c)}>Open</button></td></tr>); })}
             </tbody></table></div></Card>)}
         </>)}

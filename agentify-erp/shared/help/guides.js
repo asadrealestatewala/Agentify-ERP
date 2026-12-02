@@ -11,7 +11,7 @@ export const GUIDES = {
   'partner-certificate': {
     title: 'Agentify Partner Network certificate and badges', since: 'v1.134', module: 'Plan & billing',
     who: 'Paying workspaces; the owner or a staff member who can edit settings gets the certificate, anyone who can view settings can download it',
-    keywords: ['certificate', 'partner', 'registered partner', 'badge', 'seal', 'frame', 'social media', 'logo', 'verify', 'qr', 'authorization', 'authorisation', 'agentify partner'],
+    keywords: ['certificate', 'partner', 'registered partner', 'badge', 'seal', 'frame', 'social media', 'logo', 'verify', 'qr', 'authorization', 'authorisation', 'agentify partner', 'tier', 'gold partner', 'silver partner', 'platinum partner', 'diamond partner', 'verified partner'],
     steps: [
       'Open Menu > Plan & billing and find the Partner certificate and badges card.',
       'Choose Get my certificate. It is ready straight away once your first payment is confirmed.',
@@ -19,19 +19,22 @@ export const GUIDES = {
       'Pick a style (Midnight, which matches the certificate, or white), then download a badge as PNG for Facebook, Instagram, WhatsApp status or LinkedIn. Use the story size for portrait posts, the wide size for covers and link previews, and the round seal for your website.',
       'To put the live seal on your website, open "Add the live seal to your website", copy the code and paste it where you want the seal. It turns grey on its own if your subscription ends.',
       'Anyone can scan the QR code, or type the verification code at the check page, to see that the certificate is genuine and still active.',
+      'Your partner tier (Verified, Silver, Gold, Platinum or Diamond) is shown on the card. It comes from your plan, and the certificate, badges, website seal and check page change on their own when you change plan.',
     ],
     limits: [
       'Only paying workspaces qualify. Free trials, free websites and ended subscriptions do not, and downloads pause while the subscription is not active.',
       'The certificate recognises a commercial partnership with Agentify ERP. It is not a government licence, regulatory registration or professional accreditation, and should not be described as one.',
-      'The public check page shows only the company name, location, certificate number and the date the membership began. It never shows your plan, price, owner or customers.',
+      'The public check page shows only the company name, location, partner tier, certificate number and the date the membership began. It never shows your plan name, price, owner or customers.',
+      'Tiers by plan: Agent Plus and Agency Starter are Verified Partner, Agency Growth is Silver, Agency Pro is Gold, Developer is Platinum and Enterprise is Diamond. A badge you already downloaded keeps the tier it had; download it again after changing plan.',
       'The company name is printed as it is in your workspace. Ask support to correct the wording. Names in non-Latin scripts may not print correctly.',
     ],
     faq: [
       { q: 'What happens if I stop paying?', a: 'The certificate stops being in force: the check page says so, the seal on your website turns grey and downloads pause. Renew and it is valid again with the same number.' },
       { q: 'Can someone fake my certificate?', a: 'Each certificate has a random verification code that only exists for real partners. A copied or edited paper certificate with a wrong code shows "No matching certificate" on the check page.' },
+      { q: 'How do I become a Gold Partner?', a: 'Gold starts at the Agency Pro plan. Change your plan in Plan & billing; your tier, certificate and seal update as soon as the payment is confirmed. The card shows which plan reaches the next tier.' },
       { q: 'I do not see the Get my certificate button.', a: 'You may still be on a trial, or only the owner or an administrator can claim it. If your plan is paid and you cannot see it, contact support.' },
     ],
-    internal: ['Table partner_certificates in platform.db: cert_no AGP-YYYY-NNNNN, 8-character code (no 0/O/1/I/L), status issued|revoked, scans counter. Valid = status issued AND billingState not locked and paid (active, past_due in grace, or cancelled but paid up). Public API: GET /api/verify/partner/:code and /:code/badge.svg (allowed on the main domain). Console: Customers > Workspaces > Partner certificates; self-serve switch in platform_settings partner_cert_self_serve.'],
+    internal: ['Table partner_certificates in platform.db: cert_no AGP-YYYY-NNNNN, 8-character code (no 0/O/1/I/L), status issued|revoked, scans counter. Valid = status issued AND billingState not locked and paid (active, past_due in grace, or cancelled but paid up). Public API: GET /api/verify/partner/:code and /:code/badge.svg (allowed on the main domain). Console: Customers > Workspaces > Partner certificates; self-serve switch in platform_settings partner_cert_self_serve.', 'Tiers (v1.143): shared/partnerTiers.js. Tier = plans.partner_tier if set (tier id or none), else DEFAULT_PLAN_TIERS by plan id, else home-currency monthly price bands (<10k Verified, <15k Silver, <30k Gold, <80k Platinum, else Diamond). Set per plan in Console > Billing & Payments > Plans > edit > Partner tier. Only while the certificate is in force.'],
   },
   'edit-website-with-ai': {
     title: 'Edit your website with AI', since: 'v1.127', module: 'Website',

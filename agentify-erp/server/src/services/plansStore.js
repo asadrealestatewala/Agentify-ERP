@@ -13,6 +13,7 @@ import { PLANS, DEFAULT_PLANS, DEFAULT_CONSTRUCTION_PLANS, DEFAULT_TIER_PLANS, P
 import { LADDER_PLANS, LADDER_ADDONS, LADDER_REGIONAL, ADDON_USD, ADDON_AED, ladderState, setLadder } from './planLadder.js';
 import { termPrice } from '../../../shared/termDiscounts.js';
 import { bad, HttpError } from '../util.js';
+import { TIER_IDS, tierForPlan } from '../../../shared/partnerTiers.js';
 import { cleanEmailLimits } from './emailLimits.js';
 import { cleanWhatsappLimits } from './whatsappLimits.js';
 
@@ -46,9 +47,15 @@ CREATE INDEX IF NOT EXISTS idx_coupon_redemptions ON coupon_redemptions(code);
 /** Columns added to plans for the SaaS release (product families, more limits, marketing content, setup fee). */
 const PLAN_COLUMNS = [['product', "TEXT NOT NULL DEFAULT 'real_estate'"], ['properties', 'INTEGER'], ['storage_mb', 'INTEGER'], ['api_access', 'INTEGER NOT NULL DEFAULT 1'],
   ['features', 'TEXT'], ['highlight', 'INTEGER NOT NULL DEFAULT 0'], ['trial_eligible', 'INTEGER NOT NULL DEFAULT 1'], ['setup_fee', 'TEXT'], ['email_limits', 'TEXT'], ['whatsapp_limits', 'TEXT'],
-  ['allowances', 'TEXT'], ['launch_offer', 'INTEGER NOT NULL DEFAULT 0'], ['regional', 'TEXT']];
+  ['allowances', 'TEXT'], ['launch_offer', 'INTEGER NOT NULL DEFAULT 0'], ['regional', 'TEXT'], ['partner_tier', 'TEXT']];
 export const CURRENCIES = ['PKR', 'USD', 'GBP', 'CAD', 'AED'];
 const ID_RE = /^[a-z][a-z0-9_]{1,30}$/;
+/** Partner tier pinned on a plan: a tier id, 'none' (no tier), or null (automatic). */
+const cleanTier = (v) => {
+  if (v === null || v === '' || v === 'auto') return null;
+  if (v === 'none' || TIER_IDS.includes(v)) return v;
+  throw bad(`Partner tier must be automatic, none or one of: ${TIER_IDS.join(', ')}`);
+};
 
 let db = null;
 const setting = (k) => db.prepare('SELECT value FROM platform_settings WHERE key=?').get(k)?.value;
@@ -235,7 +242,7 @@ export function reloadPlans() {
     for (const p of prices.filter((x) => x.plan_id === r.id)) (price[p.currency] ||= {})[p.interval] = p.amount;
     PLANS[r.id] = { name: r.name, product: r.product || 'real_estate', description: r.description, seats: r.seats, projects: r.projects, properties: r.properties, storage_mb: r.storage_mb, api_access: !!r.api_access,
       grace_days: r.grace_days, modules: r.modules ? JSON.parse(r.modules) : null, visible: !!r.visible, active: !!r.active, features: parseJson(r.features, []), highlight: !!r.highlight,
-      trial_eligible: r.trial_eligible !== 0, setup_fee: parseJson(r.setup_fee, {}), email_limits: parseJson(r.email_limits, null), whatsapp_limits: parseJson(r.whatsapp_limits, null), allowances: parseJson(r.allowances, null), launch_offer: !!r.launch_offer, regional: parseJson(r.regional, null), price };
+      trial_eligible: r.trial_eligible !== 0, setup_fee: parseJson(r.setup_fee, {}), email_limits: parseJson(r.email_limits, null), whatsapp_limits: parseJson(r.whatsapp_limits, null), allowances: parseJson(r.allowances, null), launch_offer: !!r.launch_offer, regional: parseJson(r.regional, null), partner_tier: r.partner_tier || null, price };
   }
   PLAN_SETTINGS.trial_plan = setting('trial_plan') || (PLANS.growth ? 'growth' : Object.keys(PLANS)[0] || 'growth');
   PLAN_SETTINGS.trial_plans = { real_estate: PLAN_SETTINGS.trial_plan, construction: setting('trial_plan_construction') || (PLANS.con_professional ? 'con_professional' : null) };
@@ -249,7 +256,7 @@ export function listPlans() {
   const subs = Object.fromEntries(db.prepare("SELECT plan, COUNT(*) n FROM tenants WHERE is_legacy=0 AND status='active' AND subscription_status NOT IN ('trialing','pending','expired') GROUP BY plan").all().map((r) => [r.plan, r.n]));
   return db.prepare('SELECT * FROM plans ORDER BY sort_order, id').all().map((r) => ({
     id: r.id, name: r.name, product: r.product, description: r.description, seats: r.seats, projects: r.projects, properties: r.properties, storage_mb: r.storage_mb, api_access: !!r.api_access,
-    grace_days: r.grace_days, modules: r.modules ? JSON.parse(r.modules) : null, features: parseJson(r.features, []), highlight: !!r.highlight, trial_eligible: r.trial_eligible !== 0, setup_fee: parseJson(r.setup_fee, {}), email_limits: parseJson(r.email_limits, null), whatsapp_limits: parseJson(r.whatsapp_limits, null), allowances: parseJson(r.allowances, null), launch_offer: !!r.launch_offer, regional: parseJson(r.regional, null),
+    grace_days: r.grace_days, modules: r.modules ? JSON.parse(r.modules) : null, features: parseJson(r.features, []), highlight: !!r.highlight, trial_eligible: r.trial_eligible !== 0, setup_fee: parseJson(r.setup_fee, {}), email_limits: parseJson(r.email_limits, null), whatsapp_limits: parseJson(r.whatsapp_limits, null), allowances: parseJson(r.allowances, null), launch_offer: !!r.launch_offer, regional: parseJson(r.regional, null), partner_tier: r.partner_tier || null, partner_tier_auto: tierForPlan(r.id, { price: PLANS[r.id]?.price }),
     visible: !!r.visible, active: !!r.active, sort_order: r.sort_order, updated_at: r.updated_at, updated_by: r.updated_by, subscribers: subs[r.id] || 0,
     price: PLANS[r.id]?.price || {},
     price_history: db.prepare('SELECT currency, interval, amount, effective_from, created_by FROM plan_prices WHERE plan_id=? ORDER BY effective_from DESC, id DESC LIMIT 40').all(r.id),
@@ -359,6 +366,7 @@ export function savePlan(id, b, actor) {
     allowances: b.allowances === undefined ? exists?.allowances ?? null : (cleanAllowances(b.allowances) ? JSON.stringify(cleanAllowances(b.allowances)) : null),
     launch_offer: b.launch_offer === undefined ? exists?.launch_offer ?? 0 : (b.launch_offer ? 1 : 0),
     regional: b.regional === undefined ? exists?.regional ?? null : (cleanRegional(b.regional) ? JSON.stringify(cleanRegional(b.regional)) : null),
+    partner_tier: b.partner_tier === undefined ? exists?.partner_tier ?? null : cleanTier(b.partner_tier),
     visible: b.visible === undefined ? exists?.visible ?? 1 : (b.visible ? 1 : 0),
     active: b.active === undefined ? exists?.active ?? 1 : (b.active ? 1 : 0),
     sort_order: b.sort_order === undefined ? exists?.sort_order ?? (db.prepare('SELECT COALESCE(MAX(sort_order),0)+1 n FROM plans').get().n) : Math.trunc(Number(b.sort_order)) || 0,

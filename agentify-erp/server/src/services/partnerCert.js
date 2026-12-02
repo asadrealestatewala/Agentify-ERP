@@ -7,7 +7,8 @@ import crypto from 'node:crypto';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import { platformDb, getTenant } from '../platform.js';
-import { billingState } from './plans.js';
+import { billingState, PLANS } from './plans.js';
+import { tierForPlan, tierInfo, PARTNER_TIERS, HOME_CURRENCY } from '../../../shared/partnerTiers.js';
 import { bad, notFound } from '../util.js';
 
 const pdb = () => platformDb();
@@ -59,12 +60,37 @@ export function standing(tenant) {
   return { ok: false, reason: 'lapsed', message: 'The subscription has ended or is on hold. Renew to bring the certificate back into force.' };
 }
 
+// ---------------------------------------------------------------- tier
+/** The partner tier a workspace holds right now (from the plan it pays for), or null when it has none or does not qualify. */
+export function tierOf(tenant) {
+  if (!tenant || !standing(tenant).ok) return null;
+  return tierForPlan(tenant.plan, PLANS[tenant.plan] || null);
+}
+/** Tier id for a certificate: the `tier` it carries when built from public data, else the holder's current tier. */
+const certTier = (cert) => ('tier' in cert ? cert.tier?.id || null : tierOf(getTenant(cert.tenant_id)));
+/**
+ * The next tier up for a paying workspace and the cheapest plan on sale that reaches it (for an upgrade hint on the Billing page),
+ * or null when it already holds the top tier or nothing on sale is higher.
+ */
+export function nextTierFor(tenant) {
+  const cur = tierOf(tenant);
+  if (!cur && !standing(tenant).ok) return null;
+  const rank = cur ? PARTNER_TIERS[cur].rank : -1;
+  const fits = (p) => !tenant.product || p.product === tenant.product || p.product === 'bundle' || tenant.product === 'bundle';
+  const opts = Object.entries(PLANS).filter(([, p]) => p.visible && p.active && fits(p))
+    .map(([id, p]) => ({ id, name: p.name, tier: tierForPlan(id, p), price: Number(p.price?.[HOME_CURRENCY]?.month) || 0 }))
+    .filter((o) => o.tier && PARTNER_TIERS[o.tier].rank > rank)
+    .sort((a, b) => PARTNER_TIERS[a.tier].rank - PARTNER_TIERS[b.tier].rank || a.price - b.price);
+  return opts[0] ? { tier: tierOut(opts[0].tier), plan_id: opts[0].id, plan_name: opts[0].name } : null;
+}
+const tierOut = (id) => { const t = tierInfo(id); return t ? { id: t.id, label: t.label, short: t.short } : null; };
+
 // ---------------------------------------------------------------- records
 const present = (c, tenant) => c && {
   id: c.id, tenant_id: c.tenant_id, cert_no: c.cert_no, code: c.code, code_pretty: prettyCode(c.code), display_name: c.display_name, location: c.location || '',
   issued_at: c.issued_at, issued_by: c.issued_by || null, source: c.source, status: c.status, revoked_at: c.revoked_at || null, revoked_by: c.revoked_by || null, revoke_reason: c.revoke_reason || null,
   scans: c.scans || 0, last_scanned_at: c.last_scanned_at || null,
-  ...(tenant ? { workspace: tenant.name, slug: tenant.slug, standing: standing(tenant) } : {}),
+  ...(tenant ? { workspace: tenant.name, slug: tenant.slug, plan: tenant.plan, standing: standing(tenant), tier: tierOut(tierOf(tenant)) } : {}),
 };
 const row = (id) => pdb().prepare('SELECT * FROM partner_certificates WHERE id=?').get(Number(id));
 export const getCertificate = (id) => row(id) || null;
@@ -138,7 +164,7 @@ export function overview() {
   return {
     self_serve: selfServeEnabled(),
     certificates: certs.map((c) => present(c, getTenant(c.tenant_id))).filter((c) => c.workspace),
-    waiting: tenants.filter((t) => !held.has(t.id) && standing(t).ok).map((t) => ({ id: t.id, name: t.name, slug: t.slug, plan: t.plan })),
+    waiting: tenants.filter((t) => !held.has(t.id) && standing(t).ok).map((t) => ({ id: t.id, name: t.name, slug: t.slug, plan: t.plan, tier: tierOut(tierOf(t)) })),
   };
 }
 
@@ -150,6 +176,7 @@ export function tenantView(tenant, origin) {
   return {
     eligible: st.ok, reason: st.ok ? null : st.reason, message: st.message, self_serve: selfServeEnabled(),
     certificate: cert && { ...cert, verify_url: verifyUrl(c, origin), in_force: st.ok },
+    tier: tierOut(tierOf(tenant)), next_tier: nextTierFor(tenant),
     kinds: Object.entries(BADGE_KINDS).map(([id, k]) => ({ id, ...k })), themes: Object.entries(BADGE_THEMES).map(([id, label]) => ({ id, label })),
   };
 }
@@ -157,7 +184,8 @@ export function tenantView(tenant, origin) {
 // ---------------------------------------------------------------- public check
 /**
  * What the public verification page may show: the company name as certified, city or country, certificate number and the
- * month the partnership began. Never the plan, price, owner, e-mail or any customer data. null for an unknown code.
+ * month the partnership began, and the partner tier (Silver to Diamond) while it is in force. Never the plan name, price, owner, e-mail
+ * or any customer data. null for an unknown code.
  */
 export function publicView(code, { log = false } = {}) {
   const c = pdb().prepare('SELECT * FROM partner_certificates WHERE code=?').get(normCode(code));
@@ -169,7 +197,8 @@ export function publicView(code, { log = false } = {}) {
   else if (c.status === 'revoked') { state = 'withdrawn'; reason = 'This certificate has been withdrawn by Agentify ERP.'; }
   else if (!st.ok) { state = 'lapsed'; reason = 'This partner does not currently have an active Agentify ERP subscription, so the certificate is not in force.'; }
   if (log) pdb().prepare("UPDATE partner_certificates SET scans=scans+1, last_scanned_at=datetime('now') WHERE id=?").run(c.id);
-  return { valid: state === 'valid', state, reason, cert_no: c.cert_no, name: c.display_name, location: c.location || '', since: longDate(c.issued_at), since_month: monthYear(c.issued_at), code: c.code };
+  const tier = state === 'valid' ? tierOut(tierOf(tenant)) : null;
+  return { valid: state === 'valid', state, reason, tier, cert_no: c.cert_no, name: c.display_name, location: c.location || '', since: longDate(c.issued_at), since_month: monthYear(c.issued_at), code: c.code };
 }
 
 // ---------------------------------------------------------------- QR (drawn as vectors so it stays sharp at any size)
@@ -285,6 +314,19 @@ export async function certificatePdf(cert, origin) {
   let y = doc.y + 2;
   if (cert.location) { centre(latin(cert.location).toUpperCase(), y, 'Helvetica', 9.5, GOLD, { spacing: 2 }); y = doc.y; }
   centre(`a valued member of the Agentify Partner Network, running its property business on Agentify\u00a0ERP since ${longDate(cert.issued_at)}.`, y + 16, 'Helvetica', 13, '#e6efed', { width: 540, gap: 3 });
+  // partner tier ribbon (follows the plan, so a reprinted certificate shows the current tier)
+  const tier = tierInfo(certTier(cert));
+  if (tier) {
+    const label = tier.label.toUpperCase();
+    doc.font('Helvetica-Bold').fontSize(11.5);
+    const pw = doc.widthOfString(label, { characterSpacing: 2.4 }) + 56, ph = 26, px = cx - pw / 2, py = Math.min(doc.y + 14, 362);
+    const tg = doc.linearGradient(px, py, px + pw, py + ph); tg.stop(0, tier.light).stop(0.5, tier.mid).stop(1, tier.dark);
+    doc.roundedRect(px, py, pw, ph, ph / 2).fill(tg);
+    doc.roundedRect(px + 2, py + 2, pw - 4, ph - 4, ph / 2 - 2).lineWidth(0.6).strokeColor(tier.ink).strokeOpacity(0.35).stroke().strokeOpacity(1);
+    doc.save().translate(px + 16, py + ph / 2).rotate(45).rect(-3, -3, 6, 6).fill(tier.ink).restore();
+    doc.save().translate(px + pw - 16, py + ph / 2).rotate(45).rect(-3, -3, 6, 6).fill(tier.ink).restore();
+    doc.fillColor(tier.ink).font('Helvetica-Bold').fontSize(11.5).text(label, px, py + 8, { width: pw, align: 'center', characterSpacing: 2.4, lineBreak: false });
+  }
   // details (left), signature (middle), QR (right)
   const by = 404;
   const kv = (label, value, yy) => { doc.fillColor(GOLD).font('Helvetica').fontSize(7.5).text(label.toUpperCase(), 80, yy, { characterSpacing: 0.9, lineBreak: false }); doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(11).text(value, 80, yy + 11, { lineBreak: false }); };
@@ -331,7 +373,8 @@ function palette(theme, inactive) {
   if (theme === 'midnight') return { bg: 'url(#mid)', fg: '#ffffff', sub: '#cfe3df', accent: '#d9c08f', tile: '#ffffff', tileFg: TEAL, word: '#ffffff', slogan: '#d9c08f', pill: 'rgba(217,192,143,0.14)', pillText: '#d9c08f', ring: '#d9c08f', dark: true };
   return { bg: '#ffffff', fg: INK, sub: GREY, accent: TEAL, tile: TEAL, tileFg: '#fff', word: TEAL, slogan: GREY, pill: TEAL_SOFT, pillText: TEAL_DARK, ring: TEAL, dark: false };
 }
-const DEFS = '<defs><linearGradient id="mid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#052a26"/><stop offset="0.55" stop-color="#0a4a41"/><stop offset="1" stop-color="#063631"/></linearGradient></defs>';
+const DEFS = (t) => `<defs><linearGradient id="mid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#052a26"/><stop offset="0.55" stop-color="#0a4a41"/><stop offset="1" stop-color="#063631"/></linearGradient>${t
+  ? `<linearGradient id="tier" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t.light}"/><stop offset="0.5" stop-color="${t.mid}"/><stop offset="1" stop-color="${t.dark}"/></linearGradient>` : ''}</defs>`;
 
 /**
  * One badge as a self-contained SVG, in the certificate's "Midnight" look (or white). The page turns it into a PNG in the
@@ -342,18 +385,24 @@ export function badgeSvg(cert, origin, kind = 'square', theme = 'midnight', { in
   const { w, h } = k;
   const c = palette(theme === 'light' ? 'light' : 'midnight', inactive);
   const url = verifyUrl(cert, origin);
-  const head = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" ${FONT} role="img" aria-label="Agentify Partner Network member: ${esc(cert.display_name)}">${DEFS}`;
+  const tier = inactive ? null : tierInfo(certTier(cert));
+  const head = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" ${FONT} role="img" aria-label="${tier ? `${tier.label}, Agentify Partner Network` : 'Agentify Partner Network member'}: ${esc(cert.display_name)}">${DEFS(tier)}`;
   const since = `Member since ${monthYear(cert.issued_at)}`;
-  const PILL = 'AGENTIFY PARTNER NETWORK';
+  // with a tier the pill is the metal tier name; without one it names the network as before
+  const PILL = tier ? tier.label.toUpperCase() : 'AGENTIFY PARTNER NETWORK';
+  if (tier) Object.assign(c, { pill: 'url(#tier)', pillText: tier.ink });
 
   if (kind === 'seal') {
     const nm = wrap(cert.display_name, 20, 2);
     return `${head}
-<circle cx="300" cy="300" r="292" fill="${c.bg}" stroke="${c.ring}" stroke-width="10"/>
+<circle cx="300" cy="300" r="292" fill="${c.bg}" stroke="${tier ? 'url(#tier)' : c.ring}" stroke-width="${tier ? 14 : 10}"/>
 <circle cx="300" cy="300" r="266" fill="none" stroke="${c.ring}" stroke-opacity="0.55" stroke-width="2.5"/>
 ${lockupSvg(300, 84, 58, 40, c)}
-<text x="300" y="250" text-anchor="middle" font-size="23" font-weight="700" letter-spacing="3" fill="${c.accent}">${inactive ? 'MEMBERSHIP' : 'PARTNER NETWORK'}</text>
-<text x="300" y="282" text-anchor="middle" font-size="23" font-weight="700" letter-spacing="3" fill="${c.accent}">${inactive ? 'NOT ACTIVE' : 'MEMBER'}</text>
+${tier ? `<rect x="150" y="222" width="300" height="44" rx="22" fill="url(#tier)"/>
+<text x="300" y="252" text-anchor="middle" font-size="22" font-weight="700" letter-spacing="2.6" fill="${tier.ink}">${esc(tier.label.toUpperCase())}</text>
+<text x="300" y="290" text-anchor="middle" font-size="15" font-weight="700" letter-spacing="2.4" fill="${c.accent}">AGENTIFY PARTNER NETWORK</text>`
+    : `<text x="300" y="250" text-anchor="middle" font-size="23" font-weight="700" letter-spacing="3" fill="${c.accent}">${inactive ? 'MEMBERSHIP' : 'PARTNER NETWORK'}</text>
+<text x="300" y="282" text-anchor="middle" font-size="23" font-weight="700" letter-spacing="3" fill="${c.accent}">${inactive ? 'NOT ACTIVE' : 'MEMBER'}</text>`}
 <line x1="230" y1="306" x2="292" y2="306" stroke="${c.accent}" stroke-width="2"/><rect x="295" y="301" width="10" height="10" transform="rotate(45 300 306)" fill="${c.accent}"/><line x1="308" y1="306" x2="370" y2="306" stroke="${c.accent}" stroke-width="2"/>
 ${nm.map((t, i) => `<text x="300" y="${354 + i * 36}" text-anchor="middle" font-size="${t.length > 16 ? 27 : 31}" font-weight="700" fill="${c.fg}">${esc(t)}</text>`).join('\n')}
 <text x="300" y="${nm.length > 1 ? 452 : 418}" text-anchor="middle" font-size="21" fill="${c.sub}">${esc(inactive ? 'Check status online' : since)}</text>
@@ -373,7 +422,7 @@ ${nm.map((t, i) => `<text x="300" y="${354 + i * 36}" text-anchor="middle" font-
     const lx = pad + 10;
     body = `${HOUSE(lx, pad, 60, c.tile, c.tileFg)}<text x="${lx + 78}" y="${pad + 42}" font-size="36" font-weight="700" fill="${c.word}">Agentify ERP</text>
 <text x="${lx}" y="${pad + 92}" font-size="15" letter-spacing="3.5" fill="${c.slogan}">PROPERTY BUSINESS, AUTOMATED</text>
-<rect x="${lx}" y="${pad + 120}" width="430" height="46" rx="23" fill="${c.pill}"${c.dark ? ' stroke="#d9c08f" stroke-width="1.2"' : ''}/>
+<rect x="${lx}" y="${pad + 120}" width="430" height="46" rx="23" fill="${c.pill}"${c.dark && !tier ? ' stroke="#d9c08f" stroke-width="1.2"' : ''}/>
 <text x="${lx + 215}" y="${pad + 151}" text-anchor="middle" font-size="20" font-weight="700" letter-spacing="2.4" fill="${c.pillText}">${PILL}</text>
 ${nm.map((t, i) => `<text x="${lx}" y="${pad + 250 + i * (fs + 8)}" font-size="${fs}" font-weight="700" fill="${c.fg}">${esc(t)}</text>`).join('\n')}
 <text x="${lx}" y="${h - pad - 30}" font-size="25" fill="${c.sub}">${esc(since)}${cert.location ? ' · ' + esc(cert.location) : ''} · ${esc(cert.cert_no)}</text>
@@ -387,7 +436,7 @@ ${nm.map((t, i) => `<text x="${lx}" y="${pad + 250 + i * (fs + 8)}" font-size="$
     const top = portrait ? Math.round((h - block) / 2) + 168 : 250;
     const qy = portrait ? top + 140 + nm.length * (fs + 12) + 14 + 130 : h - pad - qs - 116;
     body = `${lockupSvg(cxm, top - 168, 80, 54, c)}
-<rect x="${cxm - 290}" y="${top - 20}" width="580" height="60" rx="30" fill="${c.pill}"${c.dark ? ' stroke="#d9c08f" stroke-width="1.5"' : ''}/>
+<rect x="${cxm - 290}" y="${top - 20}" width="580" height="60" rx="30" fill="${c.pill}"${c.dark && !tier ? ' stroke="#d9c08f" stroke-width="1.5"' : ''}/>
 <text x="${cxm}" y="${top + 20}" text-anchor="middle" font-size="26" font-weight="700" letter-spacing="3" fill="${c.pillText}">${PILL}</text>
 ${nm.map((t, i) => `<text x="${cxm}" y="${top + 140 + i * (fs + 12)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${c.fg}">${esc(t)}</text>`).join('\n')}
 <text x="${cxm}" y="${top + 140 + nm.length * (fs + 12) + 14}" text-anchor="middle" font-size="31" fill="${c.sub}">${esc(since)}${cert.location ? ' · ' + esc(cert.location) : ''}</text>

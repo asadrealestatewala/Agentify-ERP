@@ -53,7 +53,7 @@ test('trial workspace cannot claim; paid one can, and gets PDF and badges', asyn
   assert.equal(pdf.status, 200); assert.equal(pdf.data.toString('latin1', 0, 5), '%PDF-');
   for (const kind of ['square', 'story', 'wide', 'seal']) {
     const s = await w.get(`/api/billing/partner/badge/${kind}.svg?theme=teal`);
-    assert.equal(s.status, 200); assert.match(s.data.toString(), /PARTNER NETWORK/);
+    assert.equal(s.status, 200); assert.match(s.data.toString(), /PARTNER/);
   }
   assert.equal((await w.get('/api/billing/partner/badge/huge.svg')).status, 400);
 });
@@ -65,10 +65,10 @@ test('public page shows only the certified facts and follows the subscription', 
   const c = (await w.post('/api/billing/partner', {})).data.certificate;
   const pub = await call('erp.test', 'GET', `/api/verify/partner/${c.code.toLowerCase()}`);
   assert.equal(pub.status, 200); assert.equal(pub.data.valid, true); assert.equal(pub.data.name, 'bright Realty');
-  assert.deepEqual(Object.keys(pub.data).sort(), ['cert_no', 'code', 'location', 'name', 'reason', 'since', 'since_month', 'state', 'valid']);
+  assert.deepEqual(Object.keys(pub.data).sort(), ['cert_no', 'code', 'location', 'name', 'reason', 'since', 'since_month', 'state', 'tier', 'valid']);
   assert.equal((await call('erp.test', 'GET', '/api/verify/partner/ZZZZZZZZ')).status, 404);
   const svg = await call('erp.test', 'GET', `/api/verify/partner/${c.code}/badge.svg`);
-  assert.equal(svg.status, 200, JSON.stringify(svg.data.toString())); assert.match(svg.data.toString(), /PARTNER NETWORK/);
+  assert.equal(svg.status, 200, JSON.stringify(svg.data.toString())); assert.match(svg.data.toString(), /PARTNER/);
   // subscription ends -> not in force, badge goes grey, downloads stop
   platformDb().prepare("UPDATE tenants SET subscription_status='expired' WHERE slug='bright'").run();
   const lapsed = (await call('erp.test', 'GET', `/api/verify/partner/${c.code}`)).data;
