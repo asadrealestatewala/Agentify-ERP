@@ -51,5 +51,6 @@
   "server/src/services/website.js": 1,
   "server/src/util.js": 1,
   "shared/constructionTools.js": 2,
-  "shared/installmentPlan.js": 1
+  "shared/installmentPlan.js": 1,
+  "shared/partnerTiers.js": 1
 }

@@ -1,5 +1,6 @@
 // Public page opened by the QR code on a partner certificate or badge (no sign-in). It says whether the certificate is genuine and
 // still in force, and shows only the certified company name, number and start date.
+import PartnerTierChip from '../components/PartnerTierChip.jsx';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
@@ -38,7 +39,7 @@ export default function VerifyPartner() {
     return () => m.remove();
   }, [code]);
   const tone = data ? (data.valid ? TONES.valid : data.state === 'lapsed' ? TONES.lapsed : TONES.bad) : TONES.bad;
-  const rows = data ? [['Member', data.name], ['Location', data.location], ['Certificate no.', data.cert_no], ['Member since', data.since]].filter(([, v]) => v) : [];
+  const rows = data ? [['Member', data.name], ['Partner tier', data.tier?.label], ['Location', data.location], ['Certificate no.', data.cert_no], ['Member since', data.since]].filter(([, v]) => v) : [];
   return (
     <div style={S.page}>
       <main style={S.card}>
@@ -60,6 +61,7 @@ export default function VerifyPartner() {
                 <div style={{ fontWeight: 700, fontSize: 16 }}>{data.valid ? 'Genuine Agentify Partner Network member' : data.state === 'lapsed' ? 'Certificate not currently in force' : 'Certificate no longer valid'}</div>
                 <div style={{ fontSize: 13.5, marginTop: 3 }}>{data.valid ? `${data.name} holds an active Agentify ERP subscription and a valid certificate.` : data.reason}</div>
               </div>
+              {data.tier && <div style={{ marginTop: 14 }}><PartnerTierChip tier={data.tier} /></div>}
               <h1 style={{ fontSize: 15, margin: '20px 0 4px' }}>Certificate details</h1>
               {rows.map(([k, v]) => <div key={k} style={S.row}><span style={{ color: '#6b7280' }}>{k}</span><b style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{v}</b></div>)}
               <p style={{ fontSize: 12.5, color: '#6b7280', margin: '14px 0 0' }}>This certificate recognises membership of the Agentify Partner Network, a commercial programme of Agentify ERP. It is not a government licence, regulatory registration or professional accreditation.</p>

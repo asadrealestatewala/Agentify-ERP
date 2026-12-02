@@ -7,6 +7,7 @@ import { useAuth, useFetch, useToast } from '../context.jsx';
 import { dateTime } from '../format.js';
 import { inNativeApp } from '../installApp.js';
 import PartnerDownloads from '../components/PartnerDownloads.jsx';
+import PartnerTierChip from '../components/PartnerTierChip.jsx';
 
 const fmtMoney = (amount, currency) => new Intl.NumberFormat('en', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount);
 const price = (p, currency, interval) => {
@@ -232,6 +233,7 @@ function PartnerCard({ canEdit }) {
         {!c && !data.eligible && <div className="muted">{data.message || 'Available to paying workspaces.'}</div>}
         {!c && data.eligible && (
           <>
+            {data.tier && <div><PartnerTierChip tier={data.tier} /></div>}
             <div>You are a paying Agentify ERP customer. Get your <b>Agentify Partner Network</b> membership certificate to frame in your office, and badges to share on social media and your website.</div>
             {canEdit && data.self_serve ? <div><button className="btn primary" disabled={busy} onClick={claim}>{busy ? 'Preparing…' : 'Get my certificate'}</button></div>
               : <div className="muted">Your certificate is issued by the Agentify team. Contact support to request it.</div>}
@@ -240,10 +242,12 @@ function PartnerCard({ canEdit }) {
         {c && (
           <>
             <div className="row between" style={{ flexWrap: 'wrap', gap: 8 }}>
-              <div><b>{c.display_name}</b><div className="muted">Certificate {c.cert_no} · issued {c.issued_at}</div></div>
+              <div><b>{c.display_name}</b><div className="muted">Certificate {c.cert_no} · issued {c.issued_at}</div>
+                {data.tier && c.in_force && <div style={{ marginTop: 6 }} data-tour="partner-tier"><PartnerTierChip tier={data.tier} /></div>}</div>
               <StatusBadge status={c.in_force ? 'active' : 'inactive'} label={c.in_force ? 'In force' : 'Not in force'} />
             </div>
             {!c.in_force && <div className="alert warn">{data.message} Downloads are paused until then.</div>}
+            {c.in_force && data.next_tier && <div className="muted">Move to <b>{data.next_tier.plan_name}</b> to become a <b>{data.next_tier.tier.label}</b>. Your certificate, badges and website seal update on their own.</div>}
             <PartnerDownloads base="/api/billing/partner" certNo={c.cert_no} kinds={data.kinds} themes={data.themes} disabled={!c.in_force} />
             <div className="muted">Anyone can scan the QR code or open <a href={c.verify_url} target="_blank" rel="noreferrer">{c.verify_url.replace(/^https?:\/\//, '')}</a> to check it is genuine. {c.scans ? `Checked ${c.scans} time${c.scans === 1 ? '' : 's'}.` : ''}</div>
             {c.in_force && <details><summary>Add the live seal to your website</summary>

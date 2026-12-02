@@ -6,6 +6,13 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.142', date: '2026-12-02', title: 'Partner tiers: Verified, Silver, Gold, Platinum and Diamond',
+    items: [
+      { text: 'Your Agentify Partner certificate, badges and website seal now show your partner tier: Verified Partner (Agent Plus, Agency Starter), Silver (Agency Growth), Gold (Agency Pro), Platinum (Developer) or Diamond (Enterprise). The tier follows your plan, so it updates on its own when you upgrade.', where: 'Menu > Plan & billing > Partner certificate and badges', guide: 'partner-certificate' },
+      { text: 'Each plan has a Partner tier setting (automatic by default). Partner certificates list each workspace\'s tier.', where: 'Console > Billing & Payments > Plans > edit plan; Console > Customers > Workspaces > Partner certificates', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.141', date: '2026-12-02', title: 'Reinstate terminated employees and delete user logins',
     items: [
       { text: 'Terminated someone by mistake, or rehiring them? Open their profile and choose Reinstate. They go back to Active, and you can switch their login back on in the same step.', where: 'HRM > Employees > filter "terminated" > open the employee > Reinstate', guide: 'reinstate-employee' },
