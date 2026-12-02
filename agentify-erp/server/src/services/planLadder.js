@@ -17,8 +17,8 @@ export const periodPrices = (month, currency = null) => periodPricesFor(month, c
 const FIRST_TIER = {
   installments: 2, receipts: 2, whatsapp: 2,
   vouchers: 3, reports: 3, website: 3, hrm: 3,
-  visual_website: 4, custom_domain: 4, property_visits: 4, field_location: 4, tenant_email: 4, ai: 4,
-  social_posting: 5, lead_scoring: 5,
+  visual_website: 4, custom_domain: 4, property_visits: 4, field_location: 4, tenant_email: 4, ai: 4, rentals: 4,
+  social_posting: 5, lead_scoring: 5, rent_portal: 5,
   developer_portal: 6, plot_rebate: 6, project_inventory: 6, assisted_migration: 6,
   mls_feeds: 7, branches: 7, white_label: 7, dedicated_database: 7, enforce_2fa: 7, priority_support: 7,
 };

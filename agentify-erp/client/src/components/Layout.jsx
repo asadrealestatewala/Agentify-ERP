@@ -58,6 +58,8 @@ const NAV = [
     ['Income Statement', '/accounting/income-statement'], ['Balance Sheet', '/accounting/balance-sheet'], ['Account Statement', '/accounting/statement'], ['Cash / Till', '/accounting/treasury'], ['Bank Accounts', '/accounting/banks'], ['Journal / Transactions', '/accounting/journals'] ] },
   { label: 'Payments', icon: 'card', module: 'payments', children: [
     ['Customer Payment Reports', '/payments/claims'], ['Installments', '/payments/installments'], ['Advance Payments', '/payments/advance'], ['Balloon Payments', '/payments/balloon'], ['Receivables', '/payments/receivables'], ['Payment History', '/payments/history'] ] },
+  { label: 'Rentals', icon: 'home', module: 'payments', product: 'real_estate', children: [
+    ['Rent Overview', '/rentals'], ['Leases & Tenants', '/rentals/leases'], ['Rent Payments', '/rentals/payments'], ['Rent Reminders', '/rentals/settings'] ] },
   { label: 'Developers', icon: 'building', module: 'developers', children: [['Developers', '/developers']] },
   { label: 'Vendors', icon: 'truck', module: 'vendors', children: [
     ['Vendors', '/vendors'], ['Tenders & Bids', '/vendors/tenders'], ['Vendor Ledger', '/vendors/ledger'], ['Purchases', '/vendors/purchases'], ['Credit Book', '/vendors/credit-book'] ] },
@@ -75,7 +77,7 @@ const NAV = [
 ];
 
 /** Menu items the plan can switch off (plan.allowances.flags in services/plans.js FEATURE_GATES). Hidden here for tidiness; the server refuses them either way. */
-const GROUP_FEATURE = { Accounting: 'vouchers', Reports: 'reports', Website: 'website', Developers: 'developer_portal', Projects: 'project_inventory', WhatsApp: 'whatsapp', 'Creative Studio': 'ai', 'AI Studio': 'ai' };
+const GROUP_FEATURE = { Rentals: 'rentals', Accounting: 'vouchers', Reports: 'reports', Website: 'website', Developers: 'developer_portal', Projects: 'project_inventory', WhatsApp: 'whatsapp', 'Creative Studio': 'ai', 'AI Studio': 'ai' };
 const PATH_FEATURE = { '/payments/installments': 'installments', '/receipts': 'receipts', '/settings/email': 'tenant_email', '/settings/whatsapp': 'whatsapp', '/leads/scoring': 'lead_scoring', '/my/location': 'field_location', '/field': 'field_location' };
 
 /** Pages that belong to the Real Estate product only (the server refuses them for other workspaces too). */

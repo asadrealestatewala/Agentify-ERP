@@ -50,7 +50,7 @@ test('the ladder adds each feature at its tier and never takes one away', () => 
   const on = (id) => Object.entries(PLANS[id].allowances.flags).filter(([, v]) => v).map(([k]) => k);
   const need = {
     lad_agent_plus: ['installments', 'receipts', 'whatsapp'], lad_agency_starter: ['vouchers', 'reports', 'website', 'hrm'],
-    lad_agency_growth: ['visual_website', 'custom_domain', 'property_visits', 'field_location', 'tenant_email', 'ai'], lad_agency_pro: ['social_posting', 'lead_scoring'],
+    lad_agency_growth: ['visual_website', 'custom_domain', 'property_visits', 'field_location', 'tenant_email', 'ai', 'rentals'], lad_agency_pro: ['social_posting', 'lead_scoring', 'rent_portal'],
     lad_developer: ['developer_portal', 'plot_rebate', 'project_inventory', 'assisted_migration'], lad_enterprise: ['mls_feeds', 'branches', 'white_label', 'dedicated_database', 'enforce_2fa', 'priority_support'],
   };
   let have = new Set();

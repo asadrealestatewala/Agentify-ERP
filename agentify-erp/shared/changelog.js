@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.142', date: '2026-12-02', title: 'Rent collection: leases, tenant ledger, tenant portal and reminders',
+    items: [
+      { text: 'Manage rentals: add a lease with the rent, how often it is due, the security deposit and an optional late fee. Rent is raised automatically each period, and every lease has a full ledger with what was charged, paid and still owed.', where: 'Menu > Rentals > Leases & Tenants', guide: 'rent-collection' },
+      { text: 'Tenants get their own portal: they see what is due, their statement and receipts, and pay rent by uploading their bank or wallet proof, or online where you have connected a payment gateway. You verify the proof and mark it paid; the receipt is issued and their ledger updates.', where: 'Menu > Rentals > Rent Payments; tenants sign in at /portal', guide: 'tenant-rent-portal' },
+      { text: 'Rent reminders go out by email and WhatsApp before the due date, on the due date and while rent is overdue. WhatsApp uses your approved template, and the due list has a one-tap WhatsApp or email reminder for each tenant.', where: 'Menu > Rentals > Rent Reminders', guide: 'rent-reminders' },
+    ],
+  },
+  {
     version: 'v1.141', date: '2026-12-02', title: 'Reinstate terminated employees and delete user logins',
     items: [
       { text: 'Terminated someone by mistake, or rehiring them? Open their profile and choose Reinstate. They go back to Active, and you can switch their login back on in the same step.', where: 'HRM > Employees > filter "terminated" > open the employee > Reinstate', guide: 'reinstate-employee' },

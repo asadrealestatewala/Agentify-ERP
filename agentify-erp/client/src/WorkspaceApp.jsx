@@ -81,6 +81,7 @@ const LookupSettings = lazy(() => import('./pages/Settings.jsx').then((m) => ({ 
 const PortalDashboard = lazy(() => import('./pages/Portal.jsx').then((m) => ({ default: m.PortalDashboard })));
 const PortalDevelopment = lazy(() => import('./pages/Portal.jsx').then((m) => ({ default: m.PortalDevelopment })));
 const PortalDocuments = lazy(() => import('./pages/Portal.jsx').then((m) => ({ default: m.PortalDocuments })));
+const PortalRent = lazy(() => import('./pages/PortalRent.jsx'));
 const PortalLayout = lazy(() => import('./pages/Portal.jsx').then((m) => ({ default: m.PortalLayout })));
 const PortalNotifications = lazy(() => import('./pages/Portal.jsx').then((m) => ({ default: m.PortalNotifications })));
 const PortalOffers = lazy(() => import('./pages/Portal.jsx').then((m) => ({ default: m.PortalOffers })));
@@ -115,6 +116,11 @@ const TenderList = lazy(() => import('./pages/Tenders.jsx').then((m) => ({ defau
 const ListingApprovals = lazy(() => import('./pages/ListingApprovals.jsx'));
 const SeoManager = lazy(() => import('./pages/SeoManager.jsx'));
 const PaymentClaims = lazy(() => import('./pages/PaymentClaims.jsx'));
+const RentalsOverview = lazy(() => import('./pages/Rentals.jsx'));
+const RentLeases = lazy(() => import('./pages/Rentals.jsx').then((m) => ({ default: m.RentLeases })));
+const RentLease = lazy(() => import('./pages/Rentals.jsx').then((m) => ({ default: m.RentLease })));
+const RentPayments = lazy(() => import('./pages/Rentals.jsx').then((m) => ({ default: m.RentPayments })));
+const RentSettings = lazy(() => import('./pages/Rentals.jsx').then((m) => ({ default: m.RentSettings })));
 const BotKnowledge = lazy(() => import('./pages/BotKnowledge.jsx'));
 const DeveloperLayout = lazy(() => import('./pages/DeveloperPortal.jsx').then((m) => ({ default: m.DeveloperLayout })));
 const DeveloperDashboard = lazy(() => import('./pages/DeveloperPortal.jsx').then((m) => ({ default: m.DeveloperDashboard })));
@@ -254,7 +260,7 @@ export default function App() {
       <Routes>
         <Route path="/portal" element={<PortalLayout />}>
           <Route index element={<PortalDashboard />} /><Route path="property/:id" element={<PortalProperty />} /><Route path="development" element={<PortalDevelopment />} />
-          <Route path="payments" element={<PortalPayments />} /><Route path="notifications" element={<PortalNotifications />} /><Route path="documents" element={<PortalDocuments />} /><Route path="offers" element={<PortalOffers />} /><Route path="support" element={<PortalSupport />} /><Route path="construction" element={<PortalConstruction />} />
+          <Route path="payments" element={<PortalPayments />} /><Route path="rent" element={<PortalRent />} /><Route path="notifications" element={<PortalNotifications />} /><Route path="documents" element={<PortalDocuments />} /><Route path="offers" element={<PortalOffers />} /><Route path="support" element={<PortalSupport />} /><Route path="construction" element={<PortalConstruction />} />
         </Route>
         <Route path="*" element={<Navigate to="/portal" replace />} />
       </Routes>
@@ -358,6 +364,11 @@ export default function App() {
         <Route path="expenses/:id" element={G('accounting', <ExpenseDetail />)} />
         {/* Payments */}
         <Route path="payments/claims" element={G('payments', <PaymentClaims />)} />
+        <Route path="rentals" element={G('payments', <RentalsOverview />)} />
+        <Route path="rentals/leases" element={G('payments', <RentLeases />)} />
+        <Route path="rentals/leases/:id" element={G('payments', <RentLease />)} />
+        <Route path="rentals/payments" element={G('payments', <RentPayments />)} />
+        <Route path="rentals/settings" element={G('payments', <RentSettings />)} />
         <Route path="payments/installments" element={G('payments', <InstallmentsPage />)} />
         <Route path="payments/advance" element={G('payments', <ReceiptList preset="advance" title="Advance payments" />)} />
         <Route path="payments/balloon" element={G('payments', <InstallmentsPage preset="balloon" />)} />

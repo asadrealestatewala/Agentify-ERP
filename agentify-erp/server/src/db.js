@@ -19,6 +19,7 @@ import { GATEWAYS_SCHEMA } from './gateways/schema.js';
 import { EMAIL_SCHEMA } from './emailSchema.js';
 import { LEAD_SCHEMA } from './leadSchema.js';
 import { WHATSAPP_SCHEMA } from './whatsappSchema.js';
+import { RENTAL_SCHEMA } from './rentalSchema.js';
 import { now } from './util.js';
 import { als, currentContext, currentTenant } from './context.js';
 
@@ -43,7 +44,7 @@ export function openDb(file, tenant = null) {
   h.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
   handles.set(abs, h);
   try {
-    als.run({ tenant, db: h }, () => { db.exec(SCHEMA); db.exec(CONSTRUCTION_SCHEMA); db.exec(IDENTITY_SCHEMA); db.exec(MORTGAGE_SCHEMA); db.exec(DOCUMENTS_SCHEMA); db.exec(INTEGRATIONS_SCHEMA); db.exec(ONBOARDING_SCHEMA); db.exec(FIELD_SCHEMA); db.exec(GATEWAYS_SCHEMA); db.exec(EMAIL_SCHEMA); db.exec(LEAD_SCHEMA); db.exec(WHATSAPP_SCHEMA); db.exec(CREATIVE_SCHEMA); migrate(); db.exec(DEVELOPER_SCHEMA); db.exec(ALLOTMENT_SCHEMA); backfillIds(); try { syncRegionLookups(); } catch { /* lists are a convenience; never block opening the workspace */ } });
+    als.run({ tenant, db: h }, () => { db.exec(SCHEMA); db.exec(CONSTRUCTION_SCHEMA); db.exec(IDENTITY_SCHEMA); db.exec(MORTGAGE_SCHEMA); db.exec(DOCUMENTS_SCHEMA); db.exec(INTEGRATIONS_SCHEMA); db.exec(ONBOARDING_SCHEMA); db.exec(FIELD_SCHEMA); db.exec(GATEWAYS_SCHEMA); db.exec(EMAIL_SCHEMA); db.exec(LEAD_SCHEMA); db.exec(WHATSAPP_SCHEMA); db.exec(CREATIVE_SCHEMA); migrate(); db.exec(DEVELOPER_SCHEMA); db.exec(ALLOTMENT_SCHEMA); db.exec(RENTAL_SCHEMA); backfillIds(); try { syncRegionLookups(); } catch { /* lists are a convenience; never block opening the workspace */ } });
   } catch (e) { handles.delete(abs); h.close(); throw e; }
   return h;
 }
@@ -81,6 +82,7 @@ export const uploadDir = () => currentTenant()?.upload_dir || UPLOAD_DIR;
 function migrate() {
   const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all();
   const addCol = (t, name, def) => { if (cols(t).length && !cols(t).some((c) => c.name === name)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${name} ${def}`); };
+  addCol('pay_checkouts', 'lease_id', 'INTEGER'); addCol('pay_checkouts', 'rent_charge_ids', 'TEXT'); // online rent payments (v1.143)
   // register of private files kept in object storage (path columns hold "s3:<file_key>"); legacy files on disk have no row
   db.exec(`CREATE TABLE IF NOT EXISTS stored_files(
     file_key TEXT PRIMARY KEY, tenant_id INTEGER NOT NULL, module TEXT NOT NULL, size_bytes INTEGER NOT NULL DEFAULT 0, mime_type TEXT,

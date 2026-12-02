@@ -21,6 +21,7 @@ export function PortalLayout() {
   const { user, logout } = useAuth();
   const brand = useBrand();
   const { data: notices } = useFetch('/api/portal/notices');
+  const { data: rent } = useFetch('/api/portal/rent/summary');
   return (
     <div style={{ minHeight: '100%', background: 'var(--bg)' }}>
       <header className="portal-top">
@@ -30,6 +31,7 @@ export function PortalLayout() {
           <NavLink to="/portal/development" className={({ isActive }) => (isActive ? 'active' : '')}>Development</NavLink>
           <NavLink to="/portal/construction" className={({ isActive }) => (isActive ? 'active' : '')}>Construction</NavLink>
           <NavLink to="/portal/payments" className={({ isActive }) => (isActive ? 'active' : '')}>Payments</NavLink>
+          {rent?.leases > 0 && <NavLink to="/portal/rent" className={({ isActive }) => (isActive ? 'active' : '')}>Rent</NavLink>}
           <NavLink to="/portal/documents" className={({ isActive }) => (isActive ? 'active' : '')}>Documents</NavLink>
           <NavLink to="/portal/offers" className={({ isActive }) => (isActive ? 'active' : '')}>Offers</NavLink>
           <NavLink to="/portal/support" className={({ isActive }) => (isActive ? 'active' : '')}>Support</NavLink>
@@ -43,6 +45,17 @@ export function PortalLayout() {
   );
 }
 
+function RentBanner() {
+  const { data: r } = useFetch('/api/portal/rent/summary');
+  if (!r?.leases) return null;
+  return (
+    <div className={`alert ${r.overdue > 0 ? 'err' : r.due_now > 0 ? 'warn' : 'ok'} row between wrap`} style={{ gap: 8 }}>
+      <span>{r.overdue > 0 ? <>Rent overdue: <b>{money(r.overdue)}</b></> : r.due_now > 0 ? <>Rent due now: <b>{money(r.due_now)}</b></> : 'Your rent is paid up.'}</span>
+      <Link to="/portal/rent" className="btn sm primary">{r.due_now > 0 ? 'Pay rent' : 'Open my rent'}</Link>
+    </div>
+  );
+}
+
 export function PortalDashboard() {
   const { data: d, error } = useFetch('/api/portal/dashboard');
   if (error) return <div className="alert err">{error}</div>;
@@ -51,6 +64,7 @@ export function PortalDashboard() {
   return (
     <div className="stack">
       <div><h2 style={{ fontSize: 20 }}>Welcome, {d.customer.full_name}</h2><div className="muted">{d.customer.customer_code ? <>Customer ID <b className="mono">{d.customer.customer_code}</b> · </> : null}Here is a summary of your purchases and payments.</div></div>
+      <RentBanner />
       {d.totals.overdue > 0 && <div className="alert err">You have <b>{money(t.overdue)}</b> overdue. Please contact us or pay at your earliest convenience.</div>}
       <div className="grid g4">
         <div className="card stat"><span className="label">Total purchase value</span><span className="value">{money(t.purchase_value)}</span></div>
