@@ -42,6 +42,7 @@ export function EmployeeProfile() {
   const [tab, setTab] = useState('info');
   const [editing, setEditing] = useState(false);
   const [terminating, setTerminating] = useState(false);
+  const [reinstating, setReinstating] = useState(false);
   const { users } = useLookups();
   const photoRef = useRef(null);
   if (error) return <div className="alert err">{error}</div>;
@@ -62,6 +63,7 @@ export function EmployeeProfile() {
         {can('hrm', 'approve') && e.status === 'active' && <button className="btn danger" onClick={() => wf('deactivate', 'Deactivated')}>Deactivate</button>}
         {can('hrm', 'approve') && ['active', 'inactive', 'approved', 'draft'].includes(e.status) && <button className="btn danger" onClick={() => setTerminating(true)}>Terminate</button>}
         {can('hrm', 'approve') && e.status === 'inactive' && <button className="btn" onClick={() => wf('reactivate', 'Reactivated')}>Reactivate</button>}
+        {can('hrm', 'approve') && e.status === 'terminated' && <button className="btn primary" data-tour="employee-reinstate" onClick={() => setReinstating(true)}>Reinstate</button>}
       </PageHead>
       <Card flush><Tabs value={tab} onChange={setTab} tabs={[{ key: 'info', label: 'Profile' }, { key: 'docs', label: 'Documents', count: data.documents.length }, { key: 'pay', label: 'Salary history' }, { key: 'leave', label: 'Leave' }, { key: 'att', label: 'Attendance' }, { key: 'assets', label: 'Assets', count: data.assets?.length || 0 }]} />
         <div className="card-b">
@@ -79,6 +81,10 @@ export function EmployeeProfile() {
       {terminating && <FormModal title={`Terminate ${e.name}`} size="sm" initial={{ date: new Date().toISOString().slice(0, 10), reason: '' }}
         fields={[{ name: 'date', label: 'Last working day', type: 'date', required: true }, { name: 'reason', label: 'Reason', type: 'textarea', required: true, full: true, hint: e.user_id ? 'Their login will be switched off and signed out. Payroll, attendance and leave history are kept.' : 'Payroll, attendance and leave history are kept.' }]}
         onClose={() => setTerminating(false)} onSave={async (f) => { await api.post(`/api/hrm/employees/${e.id}/terminate`, f); setTerminating(false); reload(); toast('Employee terminated', 'ok'); }} />}
+      {reinstating && <FormModal title={`Reinstate ${e.name}`} size="sm" submitLabel="Reinstate" initial={{ restore_login: true }}
+        extra={<div className="muted" style={{ marginBottom: 10 }}>{e.name} goes back to Active. The termination date and reason are cleared from the profile (the audit log keeps them). Payroll, attendance and leave history are unchanged.</div>}
+        fields={e.user_id ? [{ name: 'restore_login', label: 'Switch their login back on', type: 'bool', full: true, hint: 'Uses one seat on your plan.' }] : []}
+        onClose={() => setReinstating(false)} onSave={async (f) => { const out = await api.post(`/api/hrm/employees/${e.id}/reinstate`, { restore_login: !!f.restore_login }); setReinstating(false); reload(); toast(out.login_restored ? 'Employee reinstated and login switched back on' : 'Employee reinstated', 'ok'); }} />}
       {editing && <FormModal title="Edit employee" fields={empFields(emps.data?.rows || [], users)} initial={e} onClose={() => setEditing(false)} onSave={async (f) => { await api.put(`/api/hrm/employees/${e.id}`, f); setEditing(false); reload(); toast('Saved', 'ok'); }} />}
     </div>
   );

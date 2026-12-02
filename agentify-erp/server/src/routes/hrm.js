@@ -8,6 +8,7 @@ import { removeRef } from '../services/storage.js';
 import { asyncH, bad, notFound, int, now, today, jparse, addDays, moneyText, curCode } from '../util.js';
 import { postJournal, assertTreasury, assertFunds } from '../services/accounting.js';
 import { payCommission } from '../services/commissions.js';
+import { assertSeatAvailable } from '../services/plans.js';
 import { attendanceSummary, createLeave, decideLeave, leaveBalances, commissionDue, ATTENDANCE_STATUS } from '../services/hr.js';
 
 const r = Router();
@@ -100,6 +101,25 @@ r.post('/employees/:id(\\d+)/terminate', can('hrm', 'approve'), asyncH((req, res
   });
   audit(req, 'Employee terminated', 'employee', e.id, `${e.name} (${e.emp_code}) effective ${date}: ${reason}${u ? ` — login ${u.email} disabled` : ''}`);
   res.json({ status: 'terminated', terminated_date: date, termination_reason: reason, login_disabled: !!u });
+}));
+/**
+ * Reinstate a terminated employee (terminated by mistake, or rehired): back to Active, the termination date and reason are
+ * cleared (the audit log keeps them), and their linked login can be switched back on if a seat is free.
+ */
+r.post('/employees/:id(\\d+)/reinstate', can('hrm', 'approve'), asyncH((req, res) => {
+  const e = get('SELECT * FROM employees WHERE id=?', req.params.id);
+  if (!e) throw notFound();
+  if (e.status !== 'terminated') throw bad('Only a terminated employee can be reinstated');
+  const u = e.user_id ? get('SELECT u.id, u.email, u.active, r.name role FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=?', e.user_id) : null;
+  const restoreLogin = !!u && !u.active && req.body?.restore_login !== false;
+  if (restoreLogin && u.role === 'Super Admin' && !req.user.isSuper) throw bad('Only a Super Admin can switch a Super Admin login back on');
+  if (restoreLogin) assertSeatAvailable(req.tenant);
+  tx(() => {
+    run("UPDATE employees SET status='active', terminated_date=NULL, termination_reason=NULL WHERE id=?", e.id);
+    if (restoreLogin) run('UPDATE users SET active=1 WHERE id=?', u.id);
+  });
+  audit(req, 'Employee reinstated', 'employee', e.id, `${e.name} (${e.emp_code}), was terminated ${e.terminated_date || ''}: ${e.termination_reason || ''}${restoreLogin ? ` — login ${u.email} switched back on` : ''}`);
+  res.json({ status: 'active', login_restored: restoreLogin });
 }));
 r.get('/employees/:id(\\d+)/profile', can('hrm', 'view'), asyncH((req, res) => {
   const e = get('SELECT * FROM employees WHERE id=?', req.params.id);

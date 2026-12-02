@@ -294,6 +294,41 @@ export const GUIDES = {
     ],
     internal: ['If Plot source is missing, check the workspace region is Pakistan and the role has the Developers permission.'],
   },
+  'reinstate-employee': {
+    title: 'Reinstate a terminated employee', since: 'v1.141', module: 'HRM',
+    who: 'HR and admins who can approve employees',
+    keywords: ['reinstate', 'reactivate', 'terminated', 'rehire', 'undo termination', 'terminated by mistake', 'active again'],
+    steps: [
+      'Open HRM > Employees. Terminated staff are hidden by default, so set the status filter to "terminated".',
+      'Open the employee\'s profile and choose Reinstate.',
+      'If they have a login, leave "Switch their login back on" ticked so they can sign in again, or untick it to keep the login off.',
+      'Choose Reinstate. They are Active again and show in the normal staff list.',
+    ],
+    limits: ['Switching the login back on uses one seat on your plan. If your plan is full, deactivate or delete another user first, or untick the login option.', 'The termination date and reason are cleared from the profile; the activity log keeps a record of both.'],
+    faq: [
+      { q: 'The employee is "Inactive", not "Terminated".', a: 'Use the Reactivate button on their profile instead. Reinstate is only for terminated staff.' },
+      { q: 'Will their old payroll and attendance come back?', a: 'Nothing was removed when they were terminated, so all of it is still on their profile.' },
+    ],
+    internal: ['POST /api/hrm/employees/:id/reinstate (hrm:approve). Sets status active, clears terminated_date/termination_reason, sets users.active=1 when restore_login is not false (seat check). Audit "Employee reinstated" keeps the old date and reason.'],
+  },
+  'delete-user': {
+    title: 'Delete a user login', since: 'v1.141', module: 'Settings',
+    who: 'Admins who can delete in Settings',
+    keywords: ['delete user', 'remove user', 'delete login', 'remove staff', 'free seat', 'delete account', 'remove access'],
+    steps: [
+      'Open Menu > Settings > Users.',
+      'Find the person and choose Delete, then confirm.',
+      'They are signed out at once and can never sign in again. Their email and phone can be used for a new account.',
+    ],
+    limits: [
+      'Deleting cannot be undone. To stop someone signing in for a while, use Edit and untick "Account active" instead.',
+      'Their leads, sales, receipts and activity history stay and keep showing their name. Reassign their open leads if someone else should follow them up.',
+      'You cannot delete your own login, and the workspace always keeps at least one active user with full access.',
+      'If the person is also an employee, the employee record and its HR history stay in HRM. Terminate the employee separately if they have left.',
+    ],
+    faq: [{ q: 'Does deleting a user free a seat on my plan?', a: 'Yes. Deleted and deactivated users do not count towards your plan\'s team members.' }],
+    internal: ['DELETE /api/settings/users/:id (settings:delete). Soft delete: users.deleted_at set, active=0, email becomes deleted-<id>@removed.invalid, phone NULL, password and 2FA wiped, token_version bumped, employees.user_id unlinked. Row kept so agent_id/created_by references still resolve to the name. Audit "Deleted user" keeps the old email.'],
+  },
   'one-email-one-account': {
     title: 'One email, one account', since: 'v1.58', module: 'Settings',
     who: 'Admins adding users, employees, vendors and developers',

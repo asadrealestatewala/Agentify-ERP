@@ -130,7 +130,7 @@ r.post('/system/regenerate-webhook-secret', can('settings', 'edit'), asyncH((req
 // ---- Users
 r.get('/users', can('settings', 'view'), (req, res) => {
   res.json(all(`SELECT u.id,u.name,u.email,u.phone,u.active,u.role_id,r.name role,u.last_login,u.is_demo,u.created_at,u.totp_enabled,u.email_verified
-    FROM users u JOIN roles r ON r.id=u.role_id WHERE r.portal=0 ORDER BY u.id`));
+    FROM users u JOIN roles r ON r.id=u.role_id WHERE r.portal=0 AND u.deleted_at IS NULL ORDER BY u.id`));
 });
 /** Employees that do not have a login yet, for the "Add user" picker. Searches name, code, phone and email. */
 r.get('/employees-available', can('settings', 'create'), (req, res) => {
@@ -209,7 +209,7 @@ r.post('/users/:id/2fa/reset', can('settings', 'edit'), asyncH((req, res) => {
   res.json({ ok: true });
 }));
 r.put('/users/:id', can('settings', 'edit'), asyncH((req, res) => {
-  const u = get('SELECT u.*, r.name role FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=?', req.params.id);
+  const u = get('SELECT u.*, r.name role FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.deleted_at IS NULL', req.params.id);
   if (!u) throw notFound();
   const { name, phone, password, role_id, active } = req.body;
   const email = req.body.email === undefined || req.body.email === null ? undefined : String(req.body.email).trim();
@@ -237,6 +237,25 @@ r.put('/users/:id', can('settings', 'edit'), asyncH((req, res) => {
     if (role_id && role_id !== u.role_id) audit(req, 'Changed user role', 'user', u.id, `${u.email}: ${u.role} → ${newRole.name}`);
     else audit(req, 'Edited user', 'user', u.id, u.email);
   });
+  res.json({ ok: true });
+}));
+/**
+ * Delete a staff login. Leads, sales, receipts and audit entries keep pointing at the person, so the row stays as a removed
+ * account: it can never sign in again, its email and phone are freed for reuse, the seat is released, it leaves the Users list
+ * and every picker, and a linked employee record keeps its HR history but is unlinked from the login.
+ */
+r.delete('/users/:id', can('settings', 'delete'), asyncH((req, res) => {
+  const u = get('SELECT u.*, r.name role, r.portal FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.deleted_at IS NULL', req.params.id);
+  if (!u || u.portal) throw notFound('User not found');
+  if (u.id === req.user.id) throw bad('You cannot delete your own account');
+  if (u.role === 'Super Admin' && !req.user.isSuper) throw bad('Only a Super Admin can delete a Super Admin');
+  if (u.role === 'Super Admin' && !get("SELECT 1 FROM users x JOIN roles r ON r.id=x.role_id WHERE r.name='Super Admin' AND x.active=1 AND x.deleted_at IS NULL AND x.id<>?", u.id)) throw bad('Keep at least one active Super Admin');
+  tx(() => {
+    run(`UPDATE users SET active=0, deleted_at=?, email=?, phone=NULL, password_hash=?, totp_enabled=0, totp_secret=NULL, recovery_codes=NULL,
+      must_change_password=0, token_version=token_version+1 WHERE id=?`, now(), `deleted-${u.id}@removed.invalid`, bcrypt.hashSync(tempPassword() + Date.now(), 10), u.id);
+    run('UPDATE employees SET user_id=NULL WHERE user_id=?', u.id);
+  });
+  audit(req, 'Deleted user', 'user', u.id, `${u.name} <${u.email}> (${u.role})`);
   res.json({ ok: true });
 }));
 

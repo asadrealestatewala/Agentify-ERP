@@ -145,7 +145,7 @@ function migrate() {
   addCol('properties', 'dimensions', 'TEXT'); // plot dimensions as written on letters, e.g. 25x45 (v1.125)
   addCol('properties', 'merged_into', 'INTEGER'); addCol('properties', 'combined_from', 'TEXT'); // combined developer plots (v1.113): sources point at the combined plot
   addCol('users', 'developer_id', 'INTEGER'); addCol('sales', 'rebate_terms', 'TEXT'); addCol('sales', 'off_books', 'INTEGER NOT NULL DEFAULT 0'); // 1 = developer file booked after v1.112: customer money is the developer's, no receivable/clearing in the company's books
-  addCol('users', 'vendor_id', 'INTEGER'); addCol('vendors', 'vendor_code', 'TEXT');
+  addCol('users', 'vendor_id', 'INTEGER'); addCol('users', 'deleted_at', 'TEXT'); addCol('vendors', 'vendor_code', 'TEXT');
   addCol('assets', 'vendor_id', 'INTEGER'); addCol('assets', 'project_id', 'INTEGER'); addCol('assets', 'warranty_until', 'TEXT'); addCol('assets', 'source', 'TEXT');
   // property visits on appointments (all nullable, so older apps and rows keep working)
   for (const [c, t] of [['timezone', 'TEXT'], ['starts_utc', 'TEXT'], ['ends_utc', 'TEXT'], ['client_key', 'TEXT'], ['checked_in_at', 'TEXT'], ['checked_out_at', 'TEXT'],
