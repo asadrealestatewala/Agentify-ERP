@@ -6,6 +6,13 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.140', date: '2026-12-02', title: 'Billing emails are send-only; ask billing questions in Help & Support',
+    items: [
+      { text: 'Invoices, receipts and billing notices still come from billing@agentifyerp.co, but that address no longer accepts replies. Each billing email now says so and points you to Help & Support in your workspace, where the team answers billing questions.', where: 'Your inbox; Menu > Help & Support' },
+      { text: 'billing@agentifyerp.co is now a send-only sender with no inbox. Billing questions arrive in the Support desk instead.', where: 'Console > Billing & Payments > Billing mail', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.139', date: '2026-12-01', title: 'Paddle card checkout (sandbox first) and Paddle-ready legal pages',
     items: [
       { text: 'Paddle can now take card payments as merchant of record. Add the sandbox or live API key, client-side token, webhook secret and a Paddle price for each plan; once Paddle is ready, new card checkouts open the Paddle overlay on agentifyerp.co/pay and return to the workspace\'s Plan & Billing. Paddle webhooks activate, renew, cancel and refund plans, and owners manage their card in the Paddle portal. Existing Stripe subscriptions and bank or wallet payments keep working.', where: 'Console > Billing > Paddle', audience: 'platform' },

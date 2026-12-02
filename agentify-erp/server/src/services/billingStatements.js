@@ -11,7 +11,6 @@ import { bad, HttpError } from '../util.js';
 import { PLANS } from './plans.js';
 import { platformBrand } from './mailer.js';
 import { methodLabel } from './billing.js';
-import { billingAddress } from './billingMail.js';
 import { storageEnabled, putFile, getStream, removeRef, isStoredRef } from './storage.js';
 
 const pdb = () => platformDb();
@@ -86,7 +85,7 @@ function footer(doc) {
   for (let i = 0; i < range.count; i += 1) {
     doc.switchToPage(range.start + i);
     doc.page.margins.bottom = 0; // text below the bottom margin would otherwise open an empty extra page
-    doc.font('Helvetica').fontSize(8).fillColor(GREY).text(`Questions about billing? Mail ${billingAddress()}   ·   Page ${i + 1} of ${range.count}`, 40, doc.page.height - 34, { width: doc.page.width - 80, align: 'center', lineBreak: false });
+    doc.font('Helvetica').fontSize(8).fillColor(GREY).text(`Billing questions? Open Help & Support in your workspace   ·   Page ${i + 1} of ${range.count}`, 40, doc.page.height - 34, { width: doc.page.width - 80, align: 'center', lineBreak: false });
   }
 }
 function pdfBuffer(build) {

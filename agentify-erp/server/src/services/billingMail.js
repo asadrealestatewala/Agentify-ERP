@@ -1,5 +1,6 @@
-// Billing mail: every message about money (receipts, payment confirmations, renewal notices) is sent from the billing address,
-// replies land in the billing inbox (a Resend inbox shown in the console Mailbox), and each recorded payment gets exactly one
+// Billing mail: every message about money (receipts, payment confirmations, renewal notices) is sent from the billing address.
+// The billing address is SEND-ONLY: it has no inbox and does not accept replies. Every billing mail ends with BILLING_NO_REPLY,
+// which sends customers to Help & Support in their workspace (the support desk) for billing questions. Each recorded payment gets exactly one
 // receipt. Receipts are remembered in `billing_receipts` (unique key per payment) so a retried webhook, a double click or a
 // restart can never send a second one. A receipt holds amount, plan, date and reference only: no card data, links or secrets.
 import { platformDb } from '../platform.js';
@@ -13,6 +14,8 @@ export const billingAddress = () => {
   const v = String((() => { try { return getSetting('billing_mail_address'); } catch { return ''; } })() || process.env.BILLING_MAIL_ADDRESS || '').trim().toLowerCase();
   return /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[A-Za-z]{2,}$/.test(v) ? v : DEFAULT_BILLING_ADDRESS;
 };
+/** Footer on every billing mail: the billing address takes no mail, questions go through the portal's Help & Support. */
+export const BILLING_NO_REPLY = 'This is a send-only address and does not accept replies. For billing questions, open Help & Support in your Agentify ERP workspace.';
 export const billingFrom = () => `Agentify ERP Billing <${billingAddress()}>`;
 setBillingIdentity(() => ({ from: billingFrom(), replyTo: billingAddress() }));
 
@@ -37,7 +40,7 @@ function compose(r, tenantName) {
     `Reference: ${r.reference}`,
     ...(r.period_end ? [`Your plan is paid up to ${r.period_end}.`] : []),
   ];
-  return layout({ brand: 'platform', heading: 'Payment received successfully', lines, footer: `Have a question? Mail us at ${billingAddress()}` });
+  return layout({ brand: 'platform', heading: 'Payment received successfully', lines, footer: BILLING_NO_REPLY });
 }
 
 async function deliver(row) {

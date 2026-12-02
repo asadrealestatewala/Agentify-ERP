@@ -613,7 +613,7 @@ function ConsoleRoutes() {
         <Route path="finance" element={<Allowed perm="finance.view"><FinancePage /></Allowed>} />
         <Route path="transactions" element={<Allowed perm="billing.view"><TransactionsPage /></Allowed>} />
         <Route path="subscriptions/history" element={<Allowed perm="billing.view"><SubscriptionHistoryPage /></Allowed>} />
-        <Route path="billing/mail" element={<Allowed perm="billing.view">{page('Billing mail', 'Receipts and the billing@ inbox.', <BillingMailPage />)}</Allowed>} />
+        <Route path="billing/mail" element={<Allowed perm="billing.view">{page('Billing mail', 'Receipts and the send-only billing@ sender.', <BillingMailPage />)}</Allowed>} />
         <Route path="payments" element={<Allowed perm="billing.view">{page('Payment approvals', 'Bank and wallet payments waiting for you to confirm the money arrived.', <Payments />)}</Allowed>} />
         <Route path="billing/stripe" element={<Allowed perm="billing.configure">{page('Stripe configuration', 'Card payment keys, prices and webhook.', <StripeSettings />)}</Allowed>} />
         <Route path="billing/paddle" element={<Allowed perm="billing.configure">{page('Paddle configuration', 'Merchant of record for card orders: keys, prices, checkout page and webhook.', <PaddleSettings />)}</Allowed>} />

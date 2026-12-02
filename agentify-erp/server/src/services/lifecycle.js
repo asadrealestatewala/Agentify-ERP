@@ -18,7 +18,7 @@ import { all } from '../db.js';
 import { notify } from '../audit.js';
 import { flagEligible } from './retention.js';
 import { storageSweep } from './storageAlerts.js';
-import { billingAddress } from './billingMail.js';
+import { BILLING_NO_REPLY } from './billingMail.js';
 
 const pdb = () => platformDb();
 const day = (v) => String(v || '').slice(0, 10);
@@ -50,7 +50,7 @@ function transition(t, fields, reason) {
 /** Email the owner and put an in-app notification in front of the workspace's admins. */
 async function tell(t, { subject, heading, lines, dedupe }) {
   const url = billingUrl(t);
-  if (t.owner_email) await withTenant(t, () => sendMail({ type: 'billing_notice', to: t.owner_email, subject, ...layout({ brand: 'platform', heading, lines, button: { label: 'Open Plan & Billing', url }, footer: `Have a question? Mail us at ${billingAddress()}` }) }));
+  if (t.owner_email) await withTenant(t, () => sendMail({ type: 'billing_notice', to: t.owner_email, subject, ...layout({ brand: 'platform', heading, lines, button: { label: 'Open Plan & Billing', url }, footer: BILLING_NO_REPLY }) }));
   try {
     withTenant(t, () => {
       const admins = all("SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id WHERE u.active=1 AND r.portal=0 AND r.name IN ('Super Admin','Admin')").map((r) => r.id);
