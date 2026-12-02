@@ -59,6 +59,8 @@ export const FEATURE_GATES = {
   plot_rebate: { label: 'Plot rebates', re: /^\/developers\/\d+\/(plot-rebates|rebates)(\/|$)/ },
   project_inventory: { label: 'Projects and inventory', paths: ['/projects', '/dev-items', '/dev-updates', '/project-tasks', '/updates'], write: true },
   mls_feeds: { label: 'MLS and portal feeds', paths: ['/integrations/portals'] },
+  rentals: { label: 'Rent collection (leases, tenant ledger, reminders)', paths: ['/rentals'] },
+  rent_portal: { label: 'Tenant rent portal and online rent payments', paths: ['/portal/rent'] },
   assisted_migration: { label: 'Assisted data migration', service: true },
   branches: { label: 'Branches', service: true },
   white_label: { label: 'White-label', service: true },

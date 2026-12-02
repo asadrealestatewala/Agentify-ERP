@@ -26,6 +26,15 @@ export const TOURS = {
       { target: 'take-tour', title: 'See this again', text: 'Press this button to replay the tour for the page you are on.' },
     ],
   },
+  rentals: {
+    title: 'Rentals tour', guide: 'rent-collection', version: 1, autostart: true, path: '/rentals',
+    steps: [
+      { target: 'rent-new-lease', title: 'Add a lease', text: 'Press New lease to add a tenant, the rent, how often it is due, the deposit and a late fee. Rent is raised automatically each period.' },
+      { target: 'rent-stats', title: 'Your rent roll', text: 'Active leases, rent due now, overdue rent and what you collected this month.' },
+      { target: 'rent-due', title: 'Follow up in one tap', text: 'Everything due soon or overdue, with a WhatsApp or email reminder button for each tenant.' },
+      { target: 'take-tour', title: 'See this again', text: 'Press this button to replay the tour for the page you are on.' },
+    ],
+  },
   creative: {
     title: 'Creative Studio tour', guide: 'creative-studio', version: 3, autostart: true, path: '/creative',
     steps: [

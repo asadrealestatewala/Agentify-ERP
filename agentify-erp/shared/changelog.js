@@ -6,10 +6,18 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
-    version: 'v1.142', date: '2026-12-02', title: 'Partner tiers: Verified, Silver, Gold, Platinum and Diamond',
+    version: 'v1.143', date: '2026-12-02', title: 'Partner tiers: Verified, Silver, Gold, Platinum and Diamond',
     items: [
       { text: 'Your Agentify Partner certificate, badges and website seal now show your partner tier: Verified Partner (Agent Plus, Agency Starter), Silver (Agency Growth), Gold (Agency Pro), Platinum (Developer) or Diamond (Enterprise). The tier follows your plan, so it updates on its own when you upgrade.', where: 'Menu > Plan & billing > Partner certificate and badges', guide: 'partner-certificate' },
       { text: 'Each plan has a Partner tier setting (automatic by default). Partner certificates list each workspace\'s tier.', where: 'Console > Billing & Payments > Plans > edit plan; Console > Customers > Workspaces > Partner certificates', audience: 'platform' },
+    ],
+  },
+  {
+    version: 'v1.142', date: '2026-12-02', title: 'Rent collection: leases, tenant ledger, tenant portal and reminders',
+    items: [
+      { text: 'Manage rentals: add a lease with the rent, how often it is due, the security deposit and an optional late fee. Rent is raised automatically each period, and every lease has a full ledger with what was charged, paid and still owed.', where: 'Menu > Rentals > Leases & Tenants', guide: 'rent-collection' },
+      { text: 'Tenants get their own portal: they see what is due, their statement and receipts, and pay rent by uploading their bank or wallet proof, or online where you have connected a payment gateway. You verify the proof and mark it paid; the receipt is issued and their ledger updates.', where: 'Menu > Rentals > Rent Payments; tenants sign in at /portal', guide: 'tenant-rent-portal' },
+      { text: 'Rent reminders go out by email and WhatsApp before the due date, on the due date and while rent is overdue. WhatsApp uses your approved template, and the due list has a one-tap WhatsApp or email reminder for each tenant.', where: 'Menu > Rentals > Rent Reminders', guide: 'rent-reminders' },
     ],
   },
   {
