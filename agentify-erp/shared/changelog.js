@@ -6,6 +6,13 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.141', date: '2026-12-02', title: 'Reinstate terminated employees and delete user logins',
+    items: [
+      { text: 'Terminated someone by mistake, or rehiring them? Open their profile and choose Reinstate. They go back to Active, and you can switch their login back on in the same step.', where: 'HRM > Employees > filter "terminated" > open the employee > Reinstate', guide: 'reinstate-employee' },
+      { text: 'You can now delete a staff login. The person can never sign in again, their email is free to reuse and the seat is released, while their leads, sales and history stay under their name.', where: 'Settings > Users > Delete', guide: 'delete-user' },
+    ],
+  },
+  {
     version: 'v1.140', date: '2026-12-02', title: 'Billing emails are send-only; ask billing questions in Help & Support',
     items: [
       { text: 'Invoices, receipts and billing notices still come from billing@agentifyerp.co, but that address no longer accepts replies. Each billing email now says so and points you to Help & Support in your workspace, where the team answers billing questions.', where: 'Your inbox; Menu > Help & Support' },
