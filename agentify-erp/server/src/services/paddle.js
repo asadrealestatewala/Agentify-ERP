@@ -5,7 +5,7 @@
 // That page must be set as the "default payment link" in Paddle (Checkout > Checkout settings) and its domain approved.
 // Paddle events are translated into the provider-neutral events that services/billing.js applies.
 import crypto from 'node:crypto';
-import { PLANS } from './plans.js';
+import { PLANS, INTERVAL_KEYS } from './plans.js';
 import { LADDER_IDS, LADDER_HOME_CURRENCY } from './planLadder.js';
 import { HttpError, bad } from '../util.js';
 import { paddleConfig } from './platformConfig.js';
@@ -23,6 +23,8 @@ export const priceId = (plan, interval, currency = null) => {
   return paddleConfig().prices[`${plan}_${interval}`] || null;
 };
 export const cardAvailable = (plan, interval, currency) => !!priceId(plan, interval, currency);
+/** True when at least one plan has a Paddle price a workspace billed in `currency` can pay (Paddle supports only some currencies). */
+export const offersCurrency = (currency) => Object.keys(PLANS).some((plan) => INTERVAL_KEYS.some((i) => !!priceId(plan, i, currency)));
 
 /** Reverse lookup, so a plan change made in Paddle maps back to our plan. */
 export function planFromPrice(id) {
