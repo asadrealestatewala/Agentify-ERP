@@ -3,9 +3,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BackLink, Card, ConfirmDialog, Empty, Field, KV, Loading, Modal, PageHead, Stat, StatusBadge, Tabs, Toggle } from '../components/ui.jsx';
 import CustomerPicker from '../components/CustomerPicker.jsx';
 import PropertyPicker from '../components/PropertyPicker.jsx';
+import { DocumentsPanel } from '../components/Uploaders.jsx';
+import { PORTIONS } from '../../../shared/rentPortions.js';
 import { api, download } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast } from '../context.jsx';
-import { date, money, cur } from '../format.js';
+import { date, money, cur, getRegion } from '../format.js';
 
 /** Rent collection for agencies: leases, rent charges, the tenant ledger, payments to verify and reminders. */
 const FREQ = { monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Every 6 months', yearly: 'Yearly' };
@@ -16,11 +18,14 @@ const PAY_LABEL = { pending: 'In process', verifying: 'Under verification', appr
 const STATE = { overdue: ['red', 'Overdue'], due: ['amber', 'Due soon'], upcoming: ['grey', 'Upcoming'], in_process: ['blue', 'In process'], verifying: ['purple', 'Under verification'] };
 const CHANNELS = ['Bank portal', 'Easypaisa account', 'JazzCash account', 'Other wallet', 'Cash received', 'Bank statement', 'Other'];
 const todayIso = () => new Date().toLocaleDateString('en-CA');
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const monthName = (m) => (m ? `${MONTH_NAMES[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}` : '');
+const addYearMonth = (d, n) => { const [y, m] = d.split('-').map(Number); const t = y * 12 + (m - 1) + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`; };
 const errMsg = (toast) => (e) => toast(e.message, 'err');
 
-function RentNav({ active }) {
+export function RentNav({ active }) {
   const nav = useNavigate();
-  return <Tabs value={active} onChange={(k) => nav(k)} tabs={[{ key: '/rentals', label: 'Overview' }, { key: '/rentals/leases', label: 'Leases & tenants' }, { key: '/rentals/payments', label: 'Payments to verify' }, { key: '/rentals/settings', label: 'Reminders' }]} />;
+  return <Tabs value={active} onChange={(k) => nav(k)} tabs={[{ key: '/rentals', label: 'Overview' }, { key: '/rentals/register', label: 'Rent register' }, { key: '/rentals/leases', label: 'Leases & tenants' }, { key: '/rentals/owners', label: 'Owners' }, { key: '/rentals/payments', label: 'Payments to verify' }, { key: '/rentals/settings', label: 'Settings' }]} />;
 }
 
 // ------------------------------------------------------------------ overview + follow-up list
@@ -43,6 +48,14 @@ export default function RentalsOverview() {
         <Stat icon="receipt" label="Collected this month" value={money(d.collected_this_month)} sub={d.to_verify ? `${d.to_verify} payment(s) to verify` : undefined} to={d.to_verify ? '/rentals/payments' : undefined} />
       </div>
       <DueTable rows={d.due || []} onChanged={reload} />
+      {(d.expiring?.length > 0 || d.raises?.length > 0) && <div className="grid g2">
+        {d.expiring?.length > 0 && <Card title="Agreements ending soon" flush actions={<span className="muted" style={{ fontSize: 12 }}>Next 60 days</span>}>
+          <table className="t" data-tour="rent-expiry"><tbody>{d.expiring.map((x) => <tr key={x.id}><td><Link to={`/rentals/leases/${x.id}`}><b>{x.renter}</b></Link><div className="cell-sub">{x.title}</div></td>
+            <td className="right">{date(x.expiry)}<div className={`cell-sub ${x.days < 0 ? 'neg' : ''}`}>{x.days < 0 ? `ended ${-x.days} day(s) ago` : x.days === 0 ? 'today' : `in ${x.days} day(s)`}</div></td></tr>)}</tbody></table></Card>}
+        {d.raises?.length > 0 && <Card title="Yearly rent increases" flush actions={<span className="muted" style={{ fontSize: 12 }}>This month and next</span>}>
+          <table className="t"><tbody>{d.raises.map((x) => <tr key={x.id}><td><Link to={`/rentals/leases/${x.id}`}><b>{x.renter}</b></Link><div className="cell-sub">{x.title}</div></td>
+            <td className="right mono">{money(x.rent)} → <b>{money(x.new_rent)}</b><div className="cell-sub">{x.raise_percent}% from {monthName(x.next_raise)}</div></td></tr>)}</tbody></table></Card>}
+      </div>}
       {creating && <LeaseForm onClose={() => setCreating(false)} onSaved={() => { setCreating(false); reload(); }} />}
     </div>
   );
@@ -135,18 +148,31 @@ export function RentLeases() {
   );
 }
 
-function LeaseForm({ lease, onClose, onSaved }) {
+export function LeaseForm({ lease, onClose, onSaved }) {
   const toast = useToast();
   const nav = useNavigate();
+  const { treasury } = useLookups();
   const editing = !!lease;
   const [newRenter, setNewRenter] = useState(false);
-  const [f, setF] = useState(lease ? { ...lease, whatsapp_consent: !!lease.whatsapp_consent_at } : { frequency: 'monthly', start_date: todayIso(), grace_days: 5, collect_for: 'agency', email_reminders: true, whatsapp_reminders: true });
+  const { data: cfg } = useFetch(editing ? null : '/api/rentals/settings');
+  const [f, setF] = useState(lease ? { ...lease, whatsapp_consent: !!lease.whatsapp_consent_at, due_next_month: !!lease.due_next_month, renter_cnic: lease.cnic || '' } : { frequency: 'monthly', start_date: todayIso(), grace_days: 5, collect_for: 'agency', email_reminders: true, whatsapp_reminders: true, pay_route: 'agency' });
+  const [seeded, setSeeded] = useState(editing);
+  if (!seeded && cfg?.settings) {
+    const d = cfg.settings;
+    setSeeded(true);
+    setF((x) => ({ ...x, due_day: d.default_due_day || '', due_next_month: !!d.default_due_next_month, raise_percent: d.default_raise_percent || '', grace_days: d.default_grace_days ?? 5, mgmt_fee_pct: d.default_mgmt_fee_pct || '' }));
+  }
   const set = (k) => (e) => setF({ ...f, [k]: e?.target ? (e.target.type === 'checkbox' ? e.target.checked : e.target.value) : e });
+  const ud = f.unit_details || {};
+  const setU = (k) => (e) => setF({ ...f, unit_details: { ...ud, [k]: e.target.value } });
+  const { can } = useAuth();
+  const [newProp, setNewProp] = useState(false);
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
     try {
-      const body = { ...f, rent: Number(f.rent), deposit: Number(f.deposit || 0), late_fee: Number(f.late_fee || 0), grace_days: Number(f.grace_days || 0) };
+      const body = { ...f, rent: Number(f.rent), deposit: Number(f.deposit || 0), late_fee: Number(f.late_fee || 0), grace_days: Number(f.grace_days || 0), due_day: Number(f.due_day || 0), raise_percent: Number(f.raise_percent || 0),
+        mgmt_fee_pct: Number(f.mgmt_fee_pct || 0), commission_tenant: Number(f.commission_tenant || 0), commission_owner: Number(f.commission_owner || 0), opening_balance: Number(f.opening_balance || 0), default_account_id: Number(f.default_account_id || 0) || null };
       const r = editing ? await api.put(`/api/rentals/leases/${lease.id}`, body) : await api.post('/api/rentals/leases', body);
       toast(editing ? 'Lease updated' : `Lease ${r.lease_no} created`, 'ok');
       onSaved?.(r);
@@ -164,23 +190,87 @@ function LeaseForm({ lease, onClose, onSaved }) {
         </> : <>
           <Field label="Tenant" required className="full" hint={<button type="button" className="btn ghost sm" onClick={() => setNewRenter(true)}>+ New tenant</button>}><CustomerPicker value={f.contact_id} onChange={(v) => setF({ ...f, contact_id: v })} /></Field>
         </>)}
-        <Field label="Property (from inventory)"><PropertyPicker value={f.property_id} onChange={(v) => setF({ ...f, property_id: v })} /></Field>
+        <Field label="Tenant details" className="full"><div className="form-grid" data-tour="rent-tenant-details">
+          <Field label="CNIC / ID number" hint="Saved on the tenant's record"><input className="input" value={f.renter_cnic || ''} onChange={set('renter_cnic')} placeholder="12345-1234567-1" /></Field>
+          <Field label="Occupation / business"><input className="input" value={f.occupation || ''} onChange={set('occupation')} placeholder="Restaurant, government job…" /></Field>
+          <Field label="Emergency contact name"><input className="input" value={f.emergency_name || ''} onChange={set('emergency_name')} /></Field>
+          <Field label="Emergency contact phone"><input className="input" value={f.emergency_phone || ''} onChange={set('emergency_phone')} /></Field>
+          <Field label="Family members / people living there" className="full" hint="Name, relation and CNIC, one per line"><textarea className="textarea" rows={3} value={f.family_members || ''} onChange={set('family_members')} placeholder={'Ayesha, wife, 12345-1234567-2\nAli, son (12)'} /></Field>
+        </div></Field>
+        <Field label="Property (from inventory, optional)" hint={can('properties', 'create') ? <button type="button" className="btn ghost sm" onClick={() => setNewProp(true)}>+ Add a new property</button> : 'Or just type the unit / address'}>
+          <PropertyPicker key={f.property_id || 'none'} value={f.property_id} onChange={(v) => setF({ ...f, property_id: v })} /></Field>
         <Field label="Unit / address" hint="For example Flat 3B, Gulberg Heights"><input className="input" value={f.unit || ''} onChange={set('unit')} /></Field>
+        <Field label="What is rented (optional)" className="full"><div className="form-grid" data-tour="rent-unit-details">
+          <Field label="Portion"><select className="input" value={ud.portion || ''} onChange={setU('portion')}><option value="">—</option>{PORTIONS.map((p) => <option key={p}>{p}</option>)}</select></Field>
+          <Field label="Size"><input className="input" value={ud.size || ''} onChange={setU('size')} placeholder="For example 1,200 sq ft" /></Field>
+          <Field label="Bedrooms"><input className="input" value={ud.bedrooms || ''} onChange={setU('bedrooms')} /></Field>
+          <Field label="Furnishing"><select className="input" value={ud.furnished || ''} onChange={setU('furnished')}><option value="">—</option><option>Unfurnished</option><option>Semi-furnished</option><option>Furnished</option></select></Field>
+          <Field label="Electricity meter / reference no."><input className="input" value={ud.electricity_meter || ''} onChange={setU('electricity_meter')} /></Field>
+          <Field label="Gas meter / consumer no."><input className="input" value={ud.gas_meter || ''} onChange={setU('gas_meter')} /></Field>
+          <Field label="Water connection"><input className="input" value={ud.water_meter || ''} onChange={setU('water_meter')} /></Field>
+          <Field label="Keys handed over"><input className="input" value={ud.keys || ''} onChange={setU('keys')} placeholder="3 keys, 1 gate remote" /></Field>
+          <Field label="Parking"><input className="input" value={ud.parking || ''} onChange={setU('parking')} /></Field>
+          <Field label="Other details" className="full"><input className="input" value={ud.other || ''} onChange={setU('other')} placeholder="2 ACs, geyser, separate entrance…" /></Field>
+          <div className="muted full" style={{ fontSize: 12.5 }}>Property pictures and meter photos go on the lease's Documents tab after you save.</div>
+        </div></Field>
         <Field label={`Rent (${cur()})`} required><input className="input" type="number" min="1" value={f.rent || ''} onChange={set('rent')} /></Field>
         <Field label="Rent is due"><select className="input" value={f.frequency} onChange={set('frequency')}>{Object.entries(FREQ).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-        <Field label="Start date" required hint="Rent is due in advance on this date each period"><input className="input" type="date" value={f.start_date || ''} disabled={editing} onChange={set('start_date')} /></Field>
-        <Field label="End date (optional)"><input className="input" type="date" value={f.end_date || ''} onChange={set('end_date')} /></Field>
+        <Field label="Start date" required hint="The first rent period starts on this date"><input className="input" type="date" value={f.start_date || ''} disabled={editing} onChange={set('start_date')} /></Field>
+        <Field label="Rent is due on" hint="Day of the month; blank for the start day of each period"><div className="row" style={{ gap: 6 }} data-tour="rent-due-day">
+          <input className="input" style={{ maxWidth: 80 }} type="number" min="0" max="28" placeholder="Day" aria-label="Due day of the month" value={f.due_day || ''} onChange={set('due_day')} />
+          <select className="input" aria-label="Which month" value={f.due_next_month ? '1' : '0'} onChange={(e) => setF({ ...f, due_next_month: e.target.value === '1' })}><option value="0">of the same month</option><option value="1">of the following month</option></select></div></Field>
+        <Field label="Agreement expiry" hint="You are reminded 60, 30 and 7 days before"><input className="input" type="date" value={f.agreement_expiry || ''} onChange={set('agreement_expiry')} /></Field>
+        <Field label="End date (optional)" hint="Rent stops after this date"><input className="input" type="date" value={f.end_date || ''} onChange={set('end_date')} /></Field>
+        <Field label="Yearly increase (%)" hint="For example 10; 0 for none"><input className="input" type="number" min="0" max="100" step="0.5" value={f.raise_percent ?? ''} onChange={set('raise_percent')} /></Field>
+        {Number(f.raise_percent) > 0 && <Field label="Next increase from" hint="Default: one year after the start"><input className="input" type="month" value={f.next_raise || (f.start_date ? addYearMonth(f.start_date, 12) : '')} onChange={set('next_raise')} /></Field>}
         <Field label={`Security deposit (${cur()})`}><input className="input" type="number" min="0" value={f.deposit ?? ''} onChange={set('deposit')} /></Field>
         <Field label={`Late fee (${cur()})`} hint="Added once per late rent; 0 for none"><input className="input" type="number" min="0" value={f.late_fee ?? ''} onChange={set('late_fee')} /></Field>
         <Field label="Grace days before the late fee"><input className="input" type="number" min="0" max="60" value={f.grace_days ?? ''} onChange={set('grace_days')} /></Field>
         <Field label="Rent belongs to"><select className="input" value={f.collect_for} onChange={set('collect_for')}><option value="agency">Us (our own property)</option><option value="owner">The owner (we collect on their behalf)</option></select></Field>
-        {f.collect_for === 'owner' && <Field label="Owner"><CustomerPicker value={f.owner_contact_id} onChange={(v) => setF({ ...f, owner_contact_id: v })} /></Field>}
+        {f.collect_for === 'owner' && <Field label="Owner" required><CustomerPicker value={f.owner_contact_id} onChange={(v) => setF({ ...f, owner_contact_id: v })} /></Field>}
+        {f.collect_for === 'owner' && <Field label="Rent usually goes"><select className="input" value={f.pay_route || 'agency'} onChange={set('pay_route')}><option value="agency">To us (we pass it on to the owner)</option><option value="owner_direct">Straight to the owner</option></select></Field>}
+        <Field label="Usually received in" hint="Picked first when you record rent"><select className="input" value={f.default_account_id || ''} onChange={set('default_account_id')}><option value="">Any account</option>{treasury.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
+        <Field label="Our earnings" className="full"><div className="form-grid" data-tour="rent-earnings">
+          {!editing && <Field label={`Letting commission from the tenant (${cur()})`} hint="Added once to the tenant's ledger"><input className="input" type="number" min="0" value={f.commission_tenant ?? ''} onChange={set('commission_tenant')} /></Field>}
+          {!editing && f.collect_for === 'owner' && <Field label={`Letting commission from the owner (${cur()})`} hint="Deducted once from the owner's account"><input className="input" type="number" min="0" value={f.commission_owner ?? ''} onChange={set('commission_owner')} /></Field>}
+          {f.collect_for === 'owner' && <Field label="Management fee (% of rent)" hint="Deducted from the owner's rent each time it is paid"><input className="input" type="number" min="0" max="100" step="0.5" value={f.mgmt_fee_pct ?? ''} onChange={set('mgmt_fee_pct')} /></Field>}
+          {!editing && <Field label={`Opening balance (${cur()})`} hint="What the tenant already owed before this lease was entered"><input className="input" type="number" min="0" value={f.opening_balance ?? ''} onChange={set('opening_balance')} /></Field>}
+        </div></Field>
         <Field label="Reminders" className="full"><div className="stack" style={{ gap: 6 }}>
           <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!f.email_reminders} onChange={set('email_reminders')} />Email reminders and receipts</label>
           <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!f.whatsapp_reminders} onChange={set('whatsapp_reminders')} />Automatic WhatsApp reminders</label>
           {f.whatsapp_reminders && <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!f.whatsapp_consent} onChange={set('whatsapp_consent')} />The tenant agreed to receive WhatsApp messages from us (required for WhatsApp reminders)</label>}
         </div></Field>
         <Field label="Internal notes" className="full"><textarea className="textarea" rows={2} value={f.notes || ''} onChange={set('notes')} /></Field>
+      </div>
+      {newProp && <QuickProperty unit={f.unit} onClose={() => setNewProp(false)} onSaved={(p) => { setNewProp(false); setF((x) => ({ ...x, property_id: p.id, unit: x.unit || p.address || '', unit_details: { ...(x.unit_details || {}), portion: (x.unit_details || {}).portion || p.portion || '' } })); }} />}
+    </Modal>
+  );
+}
+
+const AREA_LABEL = { sqft: 'Sq Ft', sqm: 'Sq M', sqyd: 'Sq Yd', acre: 'Acre', hectare: 'Hectare' };
+/** Area units of the workspace's country, as the Add property form offers them. */
+const areaUnits = () => { const c = getRegion().config; return (c.area_units || ['sqft']).map((u) => AREA_LABEL[u] || u.charAt(0).toUpperCase() + u.slice(1)); };
+
+/** Add a rental property to the inventory without leaving the lease (no project needed). */
+function QuickProperty({ unit, onClose, onSaved }) {
+  const toast = useToast();
+  const [p, setP] = useState({ title: unit || '', property_type: 'Houses', portion: '', address: unit || '', city: '', area_size: '', unit: areaUnits()[0] });
+  const set = (k) => (e) => setP({ ...p, [k]: e.target.value });
+  const save = async () => {
+    try { const r = await api.post('/api/properties', { ...p, purpose: 'Rent', portion: p.portion || null, area_size: Number(p.area_size) || null }); toast(`Property ${r.code} added`, 'ok'); onSaved(r); } catch (e) { toast(e.message, 'err'); }
+  };
+  return (
+    <Modal title="Add a rental property" size="sm" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!p.title.trim()} onClick={save}>Add property</button></>}>
+      <div className="stack">
+        <Field label="Name" required><input className="input" value={p.title} onChange={set('title')} placeholder="H.No 1255, St 92, I-10/1" /></Field>
+        <Field label="Type"><select className="input" value={p.property_type} onChange={set('property_type')}>{['Houses', 'Apartments', 'Shops', 'Offices', 'Commercial', 'Other'].map((t) => <option key={t}>{t}</option>)}</select></Field>
+        <Field label="Portion" hint="Add one property per portion of a house"><select className="input" value={p.portion} onChange={set('portion')}><option value="">Whole property</option>{PORTIONS.map((x) => <option key={x}>{x}</option>)}</select></Field>
+        <Field label="Address"><input className="input" value={p.address} onChange={set('address')} /></Field>
+        <Field label="City"><input className="input" value={p.city} onChange={set('city')} /></Field>
+        <div className="row" style={{ gap: 8 }}><Field label="Size"><input className="input" type="number" min="0" value={p.area_size} onChange={set('area_size')} /></Field>
+          <Field label="Unit"><select className="input" value={p.unit} onChange={set('unit')}>{areaUnits().map((u) => <option key={u}>{u}</option>)}</select></Field></div>
+        <div className="muted" style={{ fontSize: 12.5 }}>It is saved as a draft in Properties, for rent. Add pictures and more details there or on the lease's Documents tab.</div>
       </div>
     </Modal>
   );
@@ -196,7 +286,8 @@ export function RentLease() {
   const [modal, setModal] = useState(null);
   if (loading && !data) return <Loading />;
   if (!data) return <Empty title="Lease not found" />;
-  const { lease: l, charges, ledger, payments, followups } = data;
+  const { lease: l, charges, ledger, payments, followups, documents = [] } = data;
+  const has = (cat) => documents.some((d) => d.category === cat);
   const active = l.status === 'active';
   const portal = async () => {
     try { const r = await api.post(`/api/rentals/leases/${l.id}/portal-access`); setModal({ kind: 'portal', r }); reload(); } catch (e) { toast(e.message, 'err'); }
@@ -219,10 +310,20 @@ export function RentLease() {
         <Stat label="Advance held" value={money(l.credit)} />
         <Stat label="Waiting to verify" value={money(l.pending)} />
       </div>
-      <Card><KV items={[['Tenant', `${l.renter}${l.customer_code ? ` (${l.customer_code})` : ''}`], ['Phone', l.phone], ['Email', l.email], ['Property', l.title], ['Lease', `${date(l.start_date)}${l.end_date ? ` to ${date(l.end_date)}` : ', no end date'}`],
+      <div className="row wrap" style={{ gap: 6 }} data-tour="rent-records">
+        <span className="muted" style={{ fontSize: 13 }}>Tenant records:</span>
+        {LEASE_DOCS.slice(0, 4).map((c) => <button key={c} type="button" className={`pill ${has(c) ? 'green' : 'grey'}`} style={{ cursor: 'pointer', border: 0 }} onClick={() => setTab('documents')} title={has(c) ? 'Uploaded' : 'Not uploaded yet'}>{has(c) ? '✓' : '○'} {c}</button>)}
+      </div>
+      <Card><KV items={[['Tenant', `${l.renter}${l.customer_code ? ` (${l.customer_code})` : ''}`], ['CNIC', l.cnic], ['Phone', l.phone], ['Email', l.email], ['Occupation', l.occupation],
+        ['Emergency contact', [l.emergency_name, l.emergency_phone].filter(Boolean).join(' · ')],
+        ...Object.entries(l.unit_details || {}).map(([k, v]) => [UNIT_LABELS[k] || k, v]),
+        ['In inventory', l.property_id ? <Link to={`/properties/${l.property_id}`}>{l.property_code || 'Open property'}</Link> : null], ['Family / occupants', l.family_members ? <span style={{ whiteSpace: 'pre-wrap' }}>{l.family_members}</span> : null], ['Property', l.title], ['Lease', `${date(l.start_date)}${l.end_date ? ` to ${date(l.end_date)}` : ', no end date'}`],
+        ['Rent due', dueRule(l)], ['Agreement expiry', l.agreement_expiry ? date(l.agreement_expiry) : null], ['Yearly increase', l.raise_percent > 0 ? `${l.raise_percent}%, next from ${monthName(l.next_raise)}` : null],
+        ['Management fee', l.mgmt_fee_pct > 0 ? `${l.mgmt_fee_pct}% of rent` : null],
         ['Security deposit', money(l.deposit)], ['Late fee', l.late_fee ? `${money(l.late_fee)} after ${l.grace_days} day(s)` : 'None'], ['Rent belongs to', l.collect_for === 'owner' ? `Owner${l.owner_name ? `: ${l.owner_name}` : ''}` : 'Us'],
         ['Reminders', [l.email_reminders ? 'email' : null, l.whatsapp_reminders ? (l.whatsapp_consent_at ? 'WhatsApp' : 'WhatsApp (needs consent)') : null].filter(Boolean).join(', ') || 'Off'], ['Portal', l.has_portal ? 'Has access' : 'No access yet'], ['Notes', l.notes]].filter((x) => x[1])} /></Card>
-      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'charges', label: 'Open charges', count: charges.length }, { key: 'ledger', label: 'Ledger' }, { key: 'payments', label: 'Payments', count: payments.length }, { key: 'followups', label: 'Follow-ups' }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'charges', label: 'Open charges', count: charges.length }, { key: 'ledger', label: 'Ledger' }, { key: 'payments', label: 'Payments', count: payments.length }, { key: 'followups', label: 'Follow-ups' }, { key: 'documents', label: 'Documents', count: documents.reduce((a, d) => a + d.n, 0) }]} />
+      {tab === 'documents' && <Card><DocumentsPanel entityType="lease" entityId={l.id} canEdit={can('payments', 'edit')} categories={LEASE_DOCS} onChange={reload} /></Card>}
       {tab === 'charges' && <Card flush>{!charges.length ? <Empty icon="check" title="All paid up" /> : (
         <table className="t"><thead><tr><th>Due</th><th>For</th><th className="num">Amount</th><th className="num">Paid</th><th>Status</th><th /></tr></thead>
           <tbody>{charges.map((c) => <tr key={c.id}><td>{date(c.due_date)}</td><td>{c.label}</td><td className="num mono">{money(c.amount)}</td><td className="num mono">{money(c.paid)}</td>
@@ -253,17 +354,27 @@ export function RentLease() {
   );
 }
 
+const ordinal = (n) => `${n}${[, 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'}`;
+const LEASE_DOCS = ['Tenancy agreement (signed)', 'CNIC front', 'CNIC back', 'Police registration', 'E-stamp paper', 'Family CNICs', 'Property photos', 'Meter readings', 'Other'];
+const UNIT_LABELS = { portion: 'Portion', size: 'Size', bedrooms: 'Bedrooms', furnished: 'Furnishing', electricity_meter: 'Electricity meter', gas_meter: 'Gas meter', water_meter: 'Water meter', keys: 'Keys handed over', parking: 'Parking', other: 'Other details' };
+const dueRule = (l) => (l.due_day ? `On the ${ordinal(l.due_day)} of ${l.due_next_month ? 'the following month' : 'the month'}` : l.due_next_month ? 'At the end of each period' : 'At the start of each period');
+
 function RecordPayment({ lease, charges, onClose, onDone }) {
   const toast = useToast();
   const { treasury } = useLookups();
   const open = charges.filter((c) => !['in_process', 'verifying'].includes(c.state));
   const [sel, setSel] = useState(open.filter((c) => c.days <= 0).map((c) => c.id));
   const total = open.filter((c) => sel.includes(c.id)).reduce((a, c) => a + c.remaining, 0);
-  const [f, setF] = useState({ method: 'Cash', amount: '', paid_date: todayIso(), txn_id: '', bank: '', cheque_no: '', account_id: '' });
+  const ownerLease = lease.collect_for === 'owner';
+  const [f, setF] = useState({ method: lease.pay_route === 'owner_direct' && ownerLease ? 'Other' : 'Cash', amount: '', paid_date: todayIso(), txn_id: '', bank: '', cheque_no: '', account_id: lease.pay_route === 'owner_direct' && ownerLease ? 'owner' : String(lease.default_account_id || '') });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const acct = f.account_id || treasury.find((a) => (f.method === 'Cash' ? a.subtype === 'cash' : ['bank', 'online'].includes(a.subtype)))?.id || '';
+  const direct = f.account_id === 'owner';
+  const acct = direct ? 'owner' : f.account_id || treasury.find((a) => (f.method === 'Cash' ? a.subtype === 'cash' : ['bank', 'online'].includes(a.subtype)))?.id || '';
   const save = async () => {
-    try { await api.post(`/api/rentals/leases/${lease.id}/payments`, { ...f, amount: Number(f.amount || total), account_id: Number(acct), charge_ids: sel }); toast('Payment recorded and receipt issued', 'ok'); onDone(); } catch (e) { toast(e.message, 'err'); }
+    try {
+      await api.post(`/api/rentals/leases/${lease.id}/payments`, { ...f, amount: Number(f.amount || total), account_id: direct ? null : Number(acct), direct_to_owner: direct, charge_ids: sel });
+      toast(direct ? 'Recorded as paid to the owner; receipt issued' : 'Payment recorded and receipt issued', 'ok'); onDone();
+    } catch (e) { toast(e.message, 'err'); }
   };
   return (
     <Modal title={`Record payment · ${lease.renter}`} size="lg" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!acct || !(Number(f.amount || total) > 0)} onClick={save}>Issue receipt</button></>}>
@@ -275,10 +386,12 @@ function RecordPayment({ lease, charges, onClose, onDone }) {
           <Field label={`Amount received (${cur()})`} required hint={`Selected: ${money(total)}. Anything extra is kept as advance rent.`}><input className="input" type="number" min="1" value={f.amount} placeholder={String(total || '')} onChange={set('amount')} /></Field>
           <Field label="Date received"><input className="input" type="date" max={todayIso()} value={f.paid_date} onChange={set('paid_date')} /></Field>
           <Field label="Method"><select className="input" value={f.method} onChange={set('method')}>{METHODS.map((m) => <option key={m}>{m}</option>)}</select></Field>
-          <Field label="Deposited to" required><select className="input" value={acct} onChange={set('account_id')}><option value="">Select account…</option>{treasury.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
-          {(ONLINE.includes(f.method) || f.method === 'Cheque') && <Field label="Bank / channel" required><input className="input" value={f.bank} onChange={set('bank')} /></Field>}
-          {ONLINE.includes(f.method) && <Field label="Transaction ID" required><input className="input" value={f.txn_id} onChange={set('txn_id')} /></Field>}
-          {f.method === 'Cheque' && <Field label="Cheque no." required><input className="input" value={f.cheque_no} onChange={set('cheque_no')} /></Field>}
+          <Field label="Where the money went" required><select className="input" value={acct} onChange={set('account_id')}><option value="">Select account…</option>{treasury.map((a) => <option key={a.id} value={a.id}>Received in {a.name}</option>)}
+            {ownerLease && <option value="owner">Paid directly to the owner</option>}</select></Field>
+          {direct && <div className="muted full" style={{ fontSize: 12.5 }}>The rent is marked paid and the tenant gets a receipt, but nothing goes into your accounts. Any management fee is still charged to the owner.</div>}
+          {!direct && (ONLINE.includes(f.method) || f.method === 'Cheque') && <Field label="Bank / channel" required><input className="input" value={f.bank} onChange={set('bank')} /></Field>}
+          {!direct && ONLINE.includes(f.method) && <Field label="Transaction ID" required><input className="input" value={f.txn_id} onChange={set('txn_id')} /></Field>}
+          {!direct && f.method === 'Cheque' && <Field label="Cheque no." required><input className="input" value={f.cheque_no} onChange={set('cheque_no')} /></Field>}
         </div>
       </div>
     </Modal>
@@ -381,7 +494,7 @@ export function RentSettings() {
   const save = async () => { try { await api.put('/api/rentals/settings', s); toast('Saved', 'ok'); setF(null); reload(); } catch (e) { toast(e.message, 'err'); } };
   return (
     <div className="stack">
-      <PageHead title="Rent reminders" sub="When tenants are reminded, and how.">{can('settings', 'edit') && <button className="btn primary" disabled={!f} onClick={save}>Save</button>}</PageHead>
+      <PageHead title="Rent settings" sub="Defaults for new leases, and when and how tenants are reminded.">{can('settings', 'edit') && <button className="btn primary" disabled={!f} onClick={save}>Save</button>}</PageHead>
       <RentNav active="/rentals/settings" />
       <Card title="Schedule">
         <div className="form-grid">
@@ -389,6 +502,15 @@ export function RentSettings() {
           <Field label="Remind this many days before the due date" hint="0 for no early reminder"><input className="input" type="number" min="0" max="30" value={s.remind_before} onChange={(e) => set('remind_before', e.target.value)} /></Field>
           <Field label="Remind on the due date"><Toggle value={!!s.remind_on_due} onChange={(v) => set('remind_on_due', v)} /></Field>
           <Field label="While overdue, remind every N days" hint="The first overdue day, then every N days. 0 for no overdue reminders"><input className="input" type="number" min="0" max="60" value={s.overdue_every} onChange={(e) => set('overdue_every', e.target.value)} /></Field>
+        </div>
+      </Card>
+      <Card title="New lease defaults">
+        <div className="form-grid" data-tour="rent-defaults">
+          <Field label="Rent is due on day" hint="0 for the start day of each period"><input className="input" type="number" min="0" max="28" value={s.default_due_day} onChange={(e) => set('default_due_day', e.target.value)} /></Field>
+          <Field label="Of"><select className="input" value={s.default_due_next_month ? '1' : '0'} onChange={(e) => set('default_due_next_month', e.target.value === '1')}><option value="0">the same month</option><option value="1">the following month</option></select></Field>
+          <Field label="Yearly increase (%)"><input className="input" type="number" min="0" max="100" step="0.5" value={s.default_raise_percent} onChange={(e) => set('default_raise_percent', e.target.value)} /></Field>
+          <Field label="Grace days before a late fee"><input className="input" type="number" min="0" max="60" value={s.default_grace_days} onChange={(e) => set('default_grace_days', e.target.value)} /></Field>
+          <Field label="Management fee on owners' rent (%)"><input className="input" type="number" min="0" max="100" step="0.5" value={s.default_mgmt_fee_pct} onChange={(e) => set('default_mgmt_fee_pct', e.target.value)} /></Field>
         </div>
       </Card>
       <Card title="Email">

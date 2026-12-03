@@ -59,7 +59,7 @@ const NAV = [
   { label: 'Payments', icon: 'card', module: 'payments', children: [
     ['Customer Payment Reports', '/payments/claims'], ['Installments', '/payments/installments'], ['Advance Payments', '/payments/advance'], ['Balloon Payments', '/payments/balloon'], ['Receivables', '/payments/receivables'], ['Payment History', '/payments/history'] ] },
   { label: 'Rentals', icon: 'home', module: 'payments', product: 'real_estate', children: [
-    ['Rent Overview', '/rentals'], ['Leases & Tenants', '/rentals/leases'], ['Rent Payments', '/rentals/payments'], ['Rent Reminders', '/rentals/settings'] ] },
+    ['Rent Overview', '/rentals'], ['Rent Register', '/rentals/register'], ['Leases & Tenants', '/rentals/leases'], ['Owners', '/rentals/owners'], ['Rent Payments', '/rentals/payments'], ['Rent Settings', '/rentals/settings'] ] },
   { label: 'Developers', icon: 'building', module: 'developers', children: [['Developers', '/developers']] },
   { label: 'Vendors', icon: 'truck', module: 'vendors', children: [
     ['Vendors', '/vendors'], ['Tenders & Bids', '/vendors/tenders'], ['Vendor Ledger', '/vendors/ledger'], ['Purchases', '/vendors/purchases'], ['Credit Book', '/vendors/credit-book'] ] },

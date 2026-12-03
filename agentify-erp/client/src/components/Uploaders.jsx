@@ -91,11 +91,11 @@ export function ImageUploader({ base, media, onChange, kinds = ['gallery'], defa
 const iconFor = (mime = '') => (mime.startsWith('image') ? 'image' : 'file');
 
 /** Centralised document list for any entity (contact, property, project, employee, vendor, receipt, expense, sale). */
-export function DocumentsPanel({ entityType, entityId, canEdit = true, categories, portalToggle, portalLabel = 'Share with the customer in their portal' }) {
+export function DocumentsPanel({ entityType, entityId, canEdit = true, categories, portalToggle, portalLabel = 'Share with the customer in their portal', onChange }) {
   const toast = useToast();
   const { list } = useLookups();
   const { data, loading, reload } = useFetch('/api/documents', { entity_type: entityType, entity_id: entityId });
-  const [category, setCategory] = useState('Other');
+  const [category, setCategory] = useState(categories?.[0] || 'Other');
   const [share, setShare] = useState(true);
   const [busy, setBusy] = useState(false);
   const [del, setDel] = useState(null);
@@ -111,7 +111,7 @@ export function DocumentsPanel({ entityType, entityId, canEdit = true, categorie
       if (portalToggle && share) fd.append('portal_visible', '1');
       files.forEach((f) => fd.append('files', f));
       await api.upload('/api/documents', fd);
-      toast('Document uploaded', 'ok'); reload();
+      toast('Document uploaded', 'ok'); reload(); onChange?.();
     } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
   return (
@@ -145,7 +145,7 @@ export function DocumentsPanel({ entityType, entityId, canEdit = true, categorie
         </table>
       )}
       {del && <ConfirmDialog danger title="Delete document" message={`Delete "${del.name}"? This cannot be undone.`} confirmLabel="Delete" onCancel={() => setDel(null)}
-        onConfirm={async () => { const d = del; setDel(null); remove(d.id, `“${d.name}” deleted`, () => api.del(`/api/documents/${d.id}`), { onDone: reload }); }} />}
+        onConfirm={async () => { const d = del; setDel(null); remove(d.id, `“${d.name}” deleted`, () => api.del(`/api/documents/${d.id}`), { onDone: () => { reload(); onChange?.(); } }); }} />}
       {preview && <DocumentViewer doc={preview} onClose={() => setPreview(null)} />}
     </div>
   );

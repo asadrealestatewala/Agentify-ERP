@@ -121,6 +121,9 @@ const RentLeases = lazy(() => import('./pages/Rentals.jsx').then((m) => ({ defau
 const RentLease = lazy(() => import('./pages/Rentals.jsx').then((m) => ({ default: m.RentLease })));
 const RentPayments = lazy(() => import('./pages/Rentals.jsx').then((m) => ({ default: m.RentPayments })));
 const RentSettings = lazy(() => import('./pages/Rentals.jsx').then((m) => ({ default: m.RentSettings })));
+const RentRegister = lazy(() => import('./pages/RentRegister.jsx').then((m) => ({ default: m.RentRegister })));
+const RentOwners = lazy(() => import('./pages/RentRegister.jsx').then((m) => ({ default: m.RentOwners })));
+const RentOwner = lazy(() => import('./pages/RentRegister.jsx').then((m) => ({ default: m.RentOwner })));
 const BotKnowledge = lazy(() => import('./pages/BotKnowledge.jsx'));
 const DeveloperLayout = lazy(() => import('./pages/DeveloperPortal.jsx').then((m) => ({ default: m.DeveloperLayout })));
 const DeveloperDashboard = lazy(() => import('./pages/DeveloperPortal.jsx').then((m) => ({ default: m.DeveloperDashboard })));
@@ -369,6 +372,9 @@ export default function App() {
         <Route path="rentals/leases/:id" element={G('payments', <RentLease />)} />
         <Route path="rentals/payments" element={G('payments', <RentPayments />)} />
         <Route path="rentals/settings" element={G('payments', <RentSettings />)} />
+        <Route path="rentals/register" element={G('payments', <RentRegister />)} />
+        <Route path="rentals/owners" element={G('payments', <RentOwners />)} />
+        <Route path="rentals/owners/:id" element={G('payments', <RentOwner />)} />
         <Route path="payments/installments" element={G('payments', <InstallmentsPage />)} />
         <Route path="payments/advance" element={G('payments', <ReceiptList preset="advance" title="Advance payments" />)} />
         <Route path="payments/balloon" element={G('payments', <InstallmentsPage preset="balloon" />)} />

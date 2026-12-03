@@ -71,8 +71,8 @@
  },
  "/api/properties?limit=200": {
   "status": 200,
-  "sha": "eacd0ecb06421a8a",
-  "bytes": 26720
+  "sha": "6c4402ffbcf1657b",
+  "bytes": 26990
  },
  "/api/projects": {
   "status": 200,

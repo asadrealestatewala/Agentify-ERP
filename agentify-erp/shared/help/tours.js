@@ -32,6 +32,16 @@ export const TOURS = {
       { target: 'rent-new-lease', title: 'Add a lease', text: 'Press New lease to add a tenant, the rent, how often it is due, the deposit and a late fee. Rent is raised automatically each period.' },
       { target: 'rent-stats', title: 'Your rent roll', text: 'Active leases, rent due now, overdue rent and what you collected this month.' },
       { target: 'rent-due', title: 'Follow up in one tap', text: 'Everything due soon or overdue, with a WhatsApp or email reminder button for each tenant.' },
+      { target: 'rent-expiry', title: 'Agreements ending', text: 'Agreements that end in the next 60 days. You are also reminded 60, 30 and 7 days before.' },
+      { target: 'take-tour', title: 'See this again', text: 'Press this button to replay the tour for the page you are on.' },
+    ],
+  },
+  rentRegister: {
+    title: 'Rent register tour', guide: 'rent-register', version: 1, autostart: true, path: '/rentals/register',
+    steps: [
+      { target: 'rent-import', title: 'Bring in your sheet', text: 'Import the rent register you keep in Excel. You check every row before anything is saved.' },
+      { target: 'rent-register', title: 'One row per tenant', text: 'Rent, due date, received or pending, where the money went, agreement expiry, raise month and owner additions or deductions, coloured by owner.' },
+      { target: 'rent-owners', title: 'Owners at a glance', text: 'What you collected for each owner this month, your fees, what you paid them and what you still hold.' },
       { target: 'take-tour', title: 'See this again', text: 'Press this button to replay the tour for the page you are on.' },
     ],
   },

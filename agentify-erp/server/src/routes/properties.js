@@ -35,7 +35,7 @@ export const FILE_STATUS = ['Active', 'Inactive', 'Paused', 'Defaulted', 'Suspen
 export const PROPERTY_STATUS = ['draft', 'available', 'featured', 'reserved', 'sold', 'cancelled', 'on_hold'];
 const COLS = ['title', 'purpose', 'property_type', 'project_id', 'block', 'sector', 'plot_no', 'city', 'area_name', 'location', 'address', 'lat', 'lng',
   'area_size', 'unit', 'total_price', 'price_per_unit', 'discount', 'net_price', 'installment_available', 'ready_possession', 'features', 'amenities',
-  'short_desc', 'description', 'videos', 'agent_id', 'contact_email', 'contact_phone', 'contact_whatsapp', 'dev_status', 'file_no', 'registration_no', 'file_status', 'file_notes', 'inventory_source', 'developer_id', 'agreement_id', 'rebate_type', 'rebate_value', 'dimensions', 'updated_at'];
+  'short_desc', 'description', 'videos', 'agent_id', 'contact_email', 'contact_phone', 'contact_whatsapp', 'dev_status', 'file_no', 'registration_no', 'file_status', 'file_notes', 'inventory_source', 'developer_id', 'agreement_id', 'rebate_type', 'rebate_value', 'dimensions', 'portion', 'updated_at'];
 
 const BASE = `SELECT p.*, pr.name project_name, pr.code project_code, u.name agent_name,
   (SELECT path FROM media WHERE entity_type='property' AND entity_id=p.id AND kind='cover' ORDER BY sort_order LIMIT 1) cover,
@@ -85,7 +85,8 @@ function prepare(body, existing) {
 function checkProject(d, existing) {
   if (existing && d.project_id === undefined) return; // an edit that does not touch the project
   if (d.project_id && !get('SELECT 1 FROM projects WHERE id=?', d.project_id)) throw bad('That project no longer exists. Choose another project.');
-  if (!d.project_id && projectRequired()) throw bad('Choose a project for this property. Every unit in a housing scheme must belong to a project.');
+  // a unit for rent (a house portion, a shop) is never forced into a project, even in a housing scheme
+  if (!d.project_id && projectRequired() && (d.purpose ?? existing?.purpose) !== 'Rent') throw bad('Choose a project for this property. Every unit in a housing scheme must belong to a project.');
 }
 
 function checkPlotUnique(d, existing) {

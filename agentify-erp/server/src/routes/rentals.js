@@ -1,15 +1,18 @@
 import { Router } from 'express';
+import multer from 'multer';
 import path from 'node:path';
 import { can, requireStaff } from '../rbac.js';
 import { asyncH, bad } from '../util.js';
-import { get } from '../db.js';
+import { all, get } from '../db.js';
 import { sendPdf } from '../services/pdf.js';
 import { sendStored, isStoredRef } from '../services/storage.js';
 import {
   FREQ_LABEL, CHARGE_KINDS, WA_VALUE_FIELDS, addCharge, approveRentPayment, createLease, dueList, endLease, followups, givePortalAccess, lease, leaseLedger, listLeases,
   listPayments, openCharges, overview, payment, receiptSpec, recordRentPayment, rejectRentPayment, rentSettings, saveRentSettings, sendManualReminder, startVerifying,
   updateLease, voidRentPayment, waiveCharge, generateCharges,
+  addOwnerEntry, voidOwnerEntry, OWNER_ENTRY_KINDS,
 } from '../services/rentals.js';
+import { register, registerWorkbook, owners, ownerStatement, ownerStatementPdf, readSheet, planImport, commitImport } from '../services/rentRegister.js';
 
 /** Staff side of rent collection (permission area: payments). Plan feature: rentals. */
 const r = Router();
@@ -21,7 +24,8 @@ r.get('/leases', can('payments', 'view'), asyncH((req, res) => res.json(listLeas
 r.post('/leases', can('payments', 'create'), asyncH((req, res) => res.status(201).json(createLease(req.body || {}, req))));
 r.get('/leases/:id(\\d+)', can('payments', 'view'), asyncH((req, res) => {
   generateCharges(id(req));
-  res.json({ lease: lease(id(req)), charges: openCharges(id(req)), ledger: leaseLedger(id(req)), payments: listPayments({ status: 'all', leaseId: id(req) }), followups: followups(id(req)), whatsapp_ready: !!rentSettings().whatsapp_template });
+  res.json({ lease: lease(id(req)), charges: openCharges(id(req)), ledger: leaseLedger(id(req)), payments: listPayments({ status: 'all', leaseId: id(req) }), followups: followups(id(req)), whatsapp_ready: !!rentSettings().whatsapp_template,
+    documents: all("SELECT category, COUNT(*) n FROM documents WHERE entity_type='lease' AND entity_id=? GROUP BY category", id(req)) });
 }));
 r.put('/leases/:id(\\d+)', can('payments', 'edit'), asyncH((req, res) => res.json(updateLease(id(req), req.body || {}, req))));
 r.post('/leases/:id(\\d+)/end', can('payments', 'edit'), asyncH((req, res) => res.json(endLease(id(req), req.body || {}, req))));
@@ -52,6 +56,36 @@ r.get('/payments/:id(\\d+)/pdf', can('payments', 'print'), asyncH((req, res) => 
   const p = payment(id(req));
   if (!p.receipt_no) throw bad('This payment has no receipt yet');
   sendPdf(res, `rent-receipt-${p.receipt_no}`, receiptSpec(p));
+}));
+
+// ---- monthly rent register, owner accounts and the Excel import (v1.151)
+r.get('/register', can('payments', 'view'), asyncH((req, res) => res.json(register(req.query.month))));
+r.get('/register/xlsx', can('payments', 'export'), asyncH(async (req, res) => {
+  const reg = register(req.query.month);
+  const wb = await registerWorkbook(reg);
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="rent-register-${reg.month}.xlsx"`);
+  await wb.xlsx.write(res);
+  res.end();
+}));
+r.get('/owners', can('payments', 'view'), asyncH((_req, res) => res.json({ rows: owners(), kinds: OWNER_ENTRY_KINDS })));
+r.get('/owners/:id(\\d+)', can('payments', 'view'), asyncH((req, res) => res.json(ownerStatement(id(req), req.query.month))));
+r.get('/owners/:id(\\d+)/pdf', can('payments', 'print'), asyncH((req, res) => {
+  const st = ownerStatement(id(req), req.query.month);
+  sendPdf(res, `owner-statement-${st.month}`, ownerStatementPdf(st));
+}));
+r.post('/owners/:id(\\d+)/entries', can('payments', 'create'), asyncH((req, res) => res.status(201).json({ id: addOwnerEntry({ ...(req.body || {}), owner_contact_id: id(req) }, req) })));
+r.post('/owner-entries/:id(\\d+)/void', can('payments', 'approve'), asyncH((req, res) => { voidOwnerEntry(id(req), req.body?.reason, req); res.json({ ok: true }); }));
+const sheetUp = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_r, f, cb) => (/\.(xlsx|csv)$/i.test(f.originalname) ? cb(null, true) : cb(bad('Upload an Excel (.xlsx) or CSV file'))) });
+r.post('/import', can('payments', 'create'), sheetUp.single('file'), asyncH(async (req, res) => {
+  if (!req.file) throw bad('Choose the Excel or CSV file');
+  const sheet = await readSheet(req.file.buffer, req.file.originalname);
+  if (!sheet.rows.length) throw bad('No tenant rows were found under the header');
+  if (sheet.rows.length > 1000) throw bad('Import up to 1,000 rows at a time');
+  const plan = planImport(sheet, { account_id: req.body?.account_id, month: req.body?.month });
+  if (String(req.body?.commit) !== '1') return res.json({ columns: sheet.columns, rows: plan });
+  res.json(commitImport(plan, req, { add_account_id: Number(req.body?.account_id) || null }));
 }));
 
 r.get('/settings', can('payments', 'view'), asyncH(async (_req, res) => {

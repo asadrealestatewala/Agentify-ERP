@@ -6,6 +6,20 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.151', date: '2026-12-03', title: 'Rent register, owner accounts and Excel import for rentals',
+    items: [
+      { text: 'New Rent register: one row per tenant for the month, like the sheet you keep today, with the rent, due date, received or pending, the balance, where the money went (which of your bank accounts, or paid straight to the owner), agreement expiry, the yearly raise month and anything added to or deducted from the owner. Rows are coloured by owner, with totals and an owner summary. Download it to Excel.', where: 'Rentals > Rent Register', guide: 'rent-register' },
+      { text: 'Import your existing rent register from Excel or CSV. Check every row first, then import: tenants, owners, leases, balances owed from before, this month\'s received rent and owner deductions are created in one go.', where: 'Rentals > Rent Register > Import from Excel', guide: 'rent-register' },
+      { text: 'Owner accounts: see what you hold for each owner, record payouts to the owner, additional payments, expenses paid for them and other deductions, and download a monthly owner statement PDF.', where: 'Rentals > Owners', guide: 'rent-register' },
+      { text: 'Leases now take the day rent is due (for example the 5th of the following month), a yearly increase (for example 10%) applied automatically from the raise month, the agreement expiry date with reminders 60, 30 and 7 days before, your letting commission from the tenant and the owner, and a management fee on the owner\'s rent.', where: 'Rentals > New lease', guide: 'rent-collection' },
+      { text: 'Record rent that the tenant paid straight to the owner: the tenant gets a receipt and the register shows it, without money entering your accounts.', where: 'Rentals > lease > Record payment', guide: 'rent-register' },
+      { text: 'Keep the full tenant record on the lease: CNIC, occupation, emergency contact and family members living there, plus a Documents tab for the signed agreement, CNIC front and back, police registration, e-stamp paper and other files. A row of ticks shows which records are still missing.', where: 'Rentals > lease > Documents', guide: 'rent-collection' },
+      { text: 'Say what is rented on the lease: the portion (ground or upper portion, basement, annexe, flat, shop…), size, furnishing, electricity and gas meter numbers, keys handed over and parking. Add the rental property to your inventory from the lease form with + Add a new property, and keep its pictures on the lease\'s Documents tab.', where: 'Rentals > New lease', guide: 'rent-collection' },
+      { text: 'Adding a property for rent now asks for the portion (ground floor, upper portion, basement, shop and so on) and no longer needs a project, even in a housing scheme. File and plot-source fields are hidden for rentals.', where: 'Properties > Add property (purpose Rent)', guide: 'rent-collection' },
+      { text: 'New lease defaults (due day, yearly increase, grace days, management fee) set once for the whole workspace. Pakistan workspaces start with rent due on the 5th and a 10% yearly increase.', where: 'Rentals > Rent Settings', guide: 'rent-collection' },
+    ],
+  },
+  {
     version: 'v1.150', date: '2026-12-03', title: 'Ask tells you when the AI could not answer',
     items: [
       { text: 'If the AI assistant cannot answer a question (for example it is busy), Ask now says so under the answer, so you know the reply came from the built-in reports and guides and can try again.', where: 'Ask', guide: 'ask-show-me-setup' },
