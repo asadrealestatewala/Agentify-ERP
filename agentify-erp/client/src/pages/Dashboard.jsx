@@ -29,7 +29,7 @@ function Hero({ user, d, range, setRange, today }) {
     if (pr) stats.push([getRegion().config.region === 'PK' ? 'Plots available' : 'Listings available', pr.available, `${pr.reserved} reserved`, '/projects/map'], ['Sold', pr.sold, `of ${pr.total}`, '/properties/sold']);
     if (d?.hrm) {
       const unmarked = today?.cards.find((c) => c.key === 'attendance')?.count ?? 0;
-      stats.push(['Team', d.hrm.headcount, 'active employees', '/hrm/employees'], ['Leave requests', d.hrm.pending_leaves, d.hrm.pending_leaves ? 'waiting for a decision' : 'none waiting', '/hrm/leave'], ['Attendance', unmarked ? unmarked : '✓', unmarked ? 'not marked today' : 'all marked today', '/hrm/attendance']);
+      stats.push(['Team', d.hrm.headcount, 'active employees', '/hrm/employees'], ['Leave requests', d.hrm.pending_leaves, d.hrm.pending_leaves ? 'to approve or decline' : 'none waiting', '/hrm/leave'], ['Attendance', unmarked ? unmarked : '✓', unmarked ? 'not marked today' : 'all marked today', '/hrm/attendance']);
     }
   }
   const hot = today?.cards.filter((c) => c.hot).length || 0;
@@ -40,7 +40,7 @@ function Hero({ user, d, range, setRange, today }) {
         <div>
           <div className="kicker">{long} · {user.role}</div>
           <h2>{today?.greeting || 'Welcome'}, {user.name.split(' ')[0]}</h2>
-          <p>{!today ? ' ' : today.attention ? `${today.attention} thing${today.attention === 1 ? '' : 's'} need your attention today${hot ? ` — ${hot} urgent` : ''}.` : 'You are all caught up. Nothing is waiting for you today.'}</p>
+          <p>{!today ? ' ' : today.attention ? `${today.attention} thing${today.attention === 1 ? '' : 's'} need your attention today${hot ? ` — ${hot} urgent` : ''}.` : 'Your list is clear: no tasks, follow-ups or approvals due today.'}</p>
         </div>
         <div className="row" style={{ gap: 8 }}>
           <DateRangeFilter value={range} onChange={setRange} />

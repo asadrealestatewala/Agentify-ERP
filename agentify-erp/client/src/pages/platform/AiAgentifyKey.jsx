@@ -116,7 +116,7 @@ function MasterSwitch({ o, can, reload }) {
           <span style={{ width: 44, height: 44, borderRadius: 12, background: '#0e7c6b', color: '#fff', display: 'grid', placeItems: 'center', flex: 'none', opacity: on ? 1 : 0.5 }}><IconSparkles size={22} stroke={1.75} aria-hidden="true" /></span>
           <div>
             <div style={{ fontWeight: 600 }}>All AI, for every workspace <span className={`pill ${on ? 'green' : 'red'}`} style={{ marginLeft: 6 }}>{on ? 'On' : 'Off'}</span></div>
-            <div className="muted" style={{ fontSize: 13 }}>Turn off to stop every AI feature at every workspace at once. Everything else in the app keeps working.</div>
+            <div className="muted" style={{ fontSize: 13 }}>Master switch: off pauses all AI features in all workspaces together. Non-AI features are not affected.</div>
             <div className="muted" style={{ fontSize: 12 }}>{last ? `Last change: ${ago(last.at)}${last.by ? ` by ${last.by}` : ''}${last.state ? ` (switched ${last.state})` : ''}` : 'No change recorded yet.'}</div>
           </div>
         </div>
@@ -146,12 +146,12 @@ function PlainPrices({ o }) {
   return (
     <Card>
       <div style={{ fontWeight: 600, fontSize: 16 }}>Price list</div>
-      <div className="muted" style={{ marginBottom: 12 }}>What one use of each AI feature costs, on average.</div>
+      <div className="muted" style={{ marginBottom: 12 }}>Average price of a single run of each AI feature.</div>
       <div style={{ border: '1px solid var(--line, #e3e7e5)', borderRadius: 12, overflow: 'hidden' }}>
         {rows.map(([label, v], i) => <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: 16, padding: '12px 14px', borderTop: i ? '1px solid var(--line, #e3e7e5)' : 'none' }}><span>{label}</span><b style={{ whiteSpace: 'nowrap' }}>about {cur} {money(v * rate)}</b></div>)}
       </div>
       <div style={{ background: 'rgba(14,124,107,.08)', borderRadius: 10, padding: '10px 14px', margin: '12px 0' }}><b>Example:</b> one {REEL_S}-second reel with its English voice-over costs about <b>{cur} {money((reel + voice) * rate)}</b>.</div>
-      <p className="muted" style={{ margin: '0 0 8px' }}><b>Everything else is free:</b> scheduling, editing, downloading and sharing posts, and the rest of the app. Workspaces using their own AI key pay their provider directly.</p>
+      <p className="muted" style={{ margin: '0 0 8px' }}><b>No AI charge for:</b> scheduling, editing, downloading or sharing posts, or any non-AI part of Agentify. Workspaces using their own AI key pay their provider directly.</p>
       <div className="muted" style={{ fontSize: 12 }}>1 US dollar = {cur} {Number(rate).toFixed(2)} ({src}). Prices are averages of the last 3 months once a feature has {10} real uses, otherwise estimates.</div>
     </Card>
   );
@@ -190,7 +190,7 @@ function Workspaces({ o, can, reload }) {
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
         <div>
           <div style={{ fontWeight: 600, fontSize: 16 }}>Each workspace</div>
-          <div className="muted" style={{ marginBottom: 12 }}>What each workspace's AI cost this month on Agentify's own key. Turn a workspace off to stop AI there only.</div>
+          <div className="muted" style={{ marginBottom: 12 }}>This month's AI spend per workspace on Agentify's key. Switching one off pauses AI for that workspace alone.</div>
         </div>
         {hidden > 0 && <label className="row" style={{ gap: 6, fontSize: 13 }}><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Show cancelled and suspended ({hidden})</label>}
       </div>
@@ -227,7 +227,7 @@ function Reports({ can }) {
   useEffect(() => { load(); }, [load]);
   const mark = async (r, handled) => { try { await api.put(`${A}/ai/reports/${r.id}`, { handled }); toast(handled ? 'Marked as handled' : 'Reopened'); load(); } catch (e) { toast(e.message, 'err'); } };
   return (
-    <FoldCard title="Reported AI answers" summary="Answers people flagged as wrong or unsafe" actions={<label className="row" style={{ gap: 6, fontSize: 13 }}><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show handled too</label>}>
+    <FoldCard title="Flagged AI answers" summary="Answers people flagged as wrong or unsafe" actions={<label className="row" style={{ gap: 6, fontSize: 13 }}><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Include resolved</label>}>
       {!rows ? <Loading rows={1} /> : !rows.length ? <p className="muted" style={{ margin: 0 }}>Nothing reported. Results that people flag with the Report button appear here.</p> : (
         <div className="table-wrap"><table className="t"><thead><tr><th>When</th><th>Workspace</th><th>Feature</th><th>What was asked</th><th>Result</th><th>Note</th>{can && <th />}</tr></thead>
           <tbody>{rows.map((r) => <tr key={r.id}><td>{new Date(r.created_at.replace(' ', 'T') + (r.created_at.includes('Z') ? '' : 'Z')).toLocaleString()}</td><td>{r.tenant_name || '—'}<div className="muted" style={{ fontSize: 12 }}>{r.user_name}</div></td><td>{r.feature}</td><td style={{ maxWidth: 220 }}>{r.prompt || '—'}</td><td style={{ maxWidth: 260 }}>{(r.output || '—').slice(0, 220)}</td><td>{r.note || '—'}</td>

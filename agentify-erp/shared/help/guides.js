@@ -287,7 +287,7 @@ export const GUIDES = {
       { q: 'Why did Ask say it could not find the answer?', a: 'The guides do not cover that yet. Try different words, or ask your administrator or support.' },
       { q: 'Can I ask in Urdu?', a: 'Yes. Ask replies in the language you write in, including Roman Urdu.' },
     ],
-    internal: ['Calls use the ask_assistant feature in the console AI page (switch, daily limit, budget). Reports land in Reported AI answers.'],
+    internal: ['Calls use the ask_assistant feature in the console AI page (switch, daily limit, budget). Reports land in Flagged AI answers.'],
   },
   'creative-studio': {
     title: 'Creative Studio: brand story, post images and video reels', since: 'v1.66', module: 'Creative Studio',
@@ -311,7 +311,7 @@ export const GUIDES = {
       { q: 'My reel failed. Did I lose credits?', a: 'No. A reel that fails or is refused is refunded in full, and you are notified.' },
       { q: 'Where are my images kept?', a: 'Saved images go to your workspace\'s own file storage and count toward your storage limit. Unsaved options disappear when you leave the page.' },
     ],
-    internal: ['Reels are built with ffmpeg on the server (installed by the deploy). Console > AI shows whether it is ready; without it only 8-second reels with a separate voice file are possible. Punjabi is tested in the console Voice test lab and is not offered to workspaces.', 'Credits are set per workspace (or by default) in the console AI page; a refused or blocked request is not charged.', 'Reports appear in the console AI page under Reported AI answers.'],
+    internal: ['Reels are built with ffmpeg on the server (installed by the deploy). Console > AI shows whether it is ready; without it only 8-second reels with a separate voice file are possible. Punjabi is tested in the console Voice test lab and is not offered to workspaces.', 'Credits are set per workspace (or by default) in the console AI page; a refused or blocked request is not charged.', 'Reports appear in the console AI page under Flagged AI answers.'],
   },
   'developer-partners': {
     title: 'Developer partners (joint-venture plots)', since: 'v1.56', module: 'Developers', video: 'developer-partners',
@@ -438,7 +438,7 @@ export const GUIDES = {
     steps: [
       'Open Menu > Settings > Users.',
       'Find the person and choose Delete, then confirm.',
-      'They are signed out at once and can never sign in again. Their email and phone can be used for a new account.',
+      'Their session ends right away and the login is closed for good. Their email and phone can be used for a new account.',
     ],
     limits: [
       'Deleting cannot be undone. To stop someone signing in for a while, use Edit and untick "Account active" instead.',

@@ -110,7 +110,7 @@ function FirstPassword({ token, onDone, onMfa }) {
   return (
     <form onSubmit={go}>
       {err && <div className="alert err">{err}</div>}
-      <p className="muted">Your temporary password worked once. Choose your own password to continue.</p>
+      <p className="muted">The temporary password has done its job. Set a private one to carry on.</p>
       <Field label="New password" hint="10+ characters using at least three of: lower case, capitals, digits, symbols."><PasswordInput autoComplete="new-password" value={f.password} onChange={(v) => setF({ ...f, password: v })} autoFocus /></Field>
       <Field label="Repeat new password"><PasswordInput autoComplete="new-password" value={f.confirm} onChange={(v) => setF({ ...f, confirm: v })} /></Field>
       <button className="btn primary" style={{ width: '100%' }}>Set my password</button>
