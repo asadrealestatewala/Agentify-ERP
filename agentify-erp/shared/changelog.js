@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.155', date: '2026-12-03', title: 'Arrange your own menu',
+    items: [
+      { text: 'Arrange the menu the way you work: drag groups into your own order, hide what you never use and pin the pages you open every day to the top. Your menu follows you to every device, and Reset brings the default back.', where: 'Menu > Arrange my menu (bottom of the menu)', guide: 'arrange-menu' },
+      { text: 'Admins can give each role a simpler starting menu, for example only Leads, Follow-ups, Properties and Help for sales agents. It changes what people see, not what they are allowed to open.', where: 'Settings > Roles & Permissions > Set default menu', guide: 'arrange-menu' },
+      { text: 'Choose and reorder the quick action buttons at the top of your Dashboard with the new Arrange button.', where: 'Dashboard > Arrange', guide: 'arrange-menu' },
+    ],
+  },
+  {
     version: 'v1.153', date: '2026-12-03', title: 'Paste or drop a screenshot into Ask',
     items: [
       { text: 'Paste a screenshot or a copied picture straight into Ask with Ctrl+V (Cmd+V on a Mac), or drag a picture or an Excel / CSV sheet onto the Ask window. The attach button works as before.', where: 'Ask', guide: 'ask-attachments' },

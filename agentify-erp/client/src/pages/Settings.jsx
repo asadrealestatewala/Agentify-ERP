@@ -8,6 +8,8 @@ import { api } from '../api.js';
 import { useAuth, useFetch, useLookups, useMeta, useToast } from '../context.jsx';
 import PushToggle from '../components/Push.jsx';
 import Icon from '../components/Icon.jsx';
+import MenuCustomiser from '../components/MenuCustomiser.jsx';
+import { useNavGroups } from '../components/Layout.jsx';
 import { dateTime, titleCase, cur, money, getRegion } from '../format.js';
 
 // ---------------------------------------------------------------- Users
@@ -85,6 +87,7 @@ export function Roles() {
   const [deleting, setDeleting] = useState(null);
   const [restoring, setRestoring] = useState(null);
   const [moveTo, setMoveTo] = useState('');
+  const [menuFor, setMenuFor] = useState(null);
   const role = (data || []).find((r) => r.id === sel);
   useEffect(() => { if (data && !sel) setSel(data[0]?.id); }, [data, sel]);
   useEffect(() => { if (role) setPerms(new Set(role.perms)); }, [role?.id, data]); // eslint-disable-line
@@ -102,6 +105,14 @@ export function Roles() {
           <Card title={role.name} actions={<>{can('settings', 'edit') && role.has_defaults && <button className="btn sm" onClick={() => setRestoring(role)}>Restore defaults</button>}{can('settings', 'delete') && !role.is_system && <button className="btn danger sm" onClick={() => { setMoveTo(''); setDeleting(role); }}><Icon name="trash" size={13} />Delete role</button>}{can('settings', 'edit') && !isSuper && <button className="btn primary sm" onClick={async () => { try { await api.put(`/api/settings/roles/${role.id}`, { perms: [...perms], own_scope: role.own_scope }); toast('Permissions saved — signed-in users of this role will re-authenticate', 'ok'); reload(); } catch (e) { toast(e.message, 'err'); } }}>Save permissions</button>}</>} flush>
             {role.differs_from_default && <div className="alert warn" style={{ margin: '10px 16px 0' }}>This built-in role differs from its defaults{role.missing_from_default.length ? `: ${role.missing_from_default.length} default permission${role.missing_from_default.length === 1 ? ' is' : 's are'} missing` : ''}{role.missing_from_default.length && role.extra_over_default.length ? ' and ' : role.extra_over_default.length ? ': ' : ''}{role.extra_over_default.length ? `${role.extra_over_default.length} extra permission${role.extra_over_default.length === 1 ? ' is' : 's are'} added` : ''}. {role.missing_from_default.length ? `Missing: ${role.missing_from_default.slice(0, 8).join(', ')}${role.missing_from_default.length > 8 ? '…' : ''}. ` : ''}Use “Restore defaults” to reset it.</div>}
             <div style={{ padding: '10px 16px' }} className="muted">{role.description}{role.own_scope ? ' · Row access is limited to the user’s own leads, customers, sales and commission.' : ''}{isSuper ? ' · Super Admin always has full access.' : ''}</div>
+            <div className="role-menu-strip" data-tour="role-menu">
+              <Icon name="menu" size={15} />
+              <div className="grow" style={{ minWidth: 0 }}>
+                <b>Default menu:</b> {role.menu_default?.custom ? `simplified (${role.menu_default.hidden.length} item${role.menu_default.hidden.length === 1 ? '' : 's'} hidden, ${role.menu_default.pinned.length} pinned)` : 'full menu'}
+                <div className="muted small">What people in this role see in their menu. Permissions above still decide what they may open.{role.custom_menus ? ` ${role.custom_menus} ${role.custom_menus === 1 ? 'person has' : 'people have'} arranged their own menu.` : ''}</div>
+              </div>
+              {can('settings', 'edit') && <button className="btn sm" onClick={() => setMenuFor(role)}><Icon name="edit" size={13} />Set default menu</button>}
+            </div>
             <div className="table-wrap"><table className="t"><thead><tr><th>Module</th>{acts.map((a) => <th key={a} className="center" style={{ textTransform: 'capitalize' }}>{a}</th>)}<th /></tr></thead>
               <tbody>{mods.map((m) => <tr key={m}><td className="cell-main" style={{ textTransform: 'capitalize' }}>{m}</td>{acts.map((a) => <td key={a} className="center"><input type="checkbox" aria-label={`${m} ${a}`} checked={isSuper || perms.has(`${m}:${a}`)} disabled={isSuper || !can('settings', 'edit')} onChange={() => toggle(m, a)} /></td>)}
                 <td><button className="btn sm ghost" disabled={isSuper || !can('settings', 'edit')} onClick={() => toggleRow(m)}>All</button></td></tr>)}</tbody></table></div>
@@ -128,10 +139,28 @@ export function Roles() {
             </>) : <div>No users have this role. This cannot be undone.</div>}
           </div>
         </Modal>)}
+      {menuFor && <RoleMenu role={menuFor} onClose={() => setMenuFor(null)} onDone={() => { setMenuFor(null); reload(); }} />}
       {creating && <FormModal title="Add role" size="sm" fields={[{ name: 'name', label: 'Role name', required: true }, { name: 'description', label: 'Description', type: 'textarea' }, { name: 'own_scope', label: 'Restrict to own records (like Sales Agent)', type: 'bool', full: true }]}
         onClose={() => setCreating(false)} onSave={async (f) => { const r = await api.post('/api/settings/roles', { ...f, own_scope: !!f.own_scope, perms: [] }); setCreating(false); await reload(); setSel(r.id); toast('Role created — now tick its permissions', 'ok'); }} />}
     </div>
   );
+}
+
+/** Set the menu everyone in a role starts with. Shows only the groups that role may open. */
+function RoleMenu({ role, onClose, onDone }) {
+  const toast = useToast();
+  const perms = new Set(role.perms);
+  const superRole = role.name === 'Super Admin';
+  const ok = (spec, fallbackModule) => { const [m, a = 'view'] = (spec || fallbackModule || '').split(':'); return superRole || perms.has(`${m}:${a}`); };
+  const groups = useNavGroups(ok);
+  const save = async (menu, { resetPeople } = {}) => {
+    try {
+      const r = await api.put(`/api/settings/roles/${role.id}/menu`, { menu, reset_people: !!resetPeople });
+      toast(`Default menu saved for ${role.name}${r.reset ? `; ${r.reset} personal menu${r.reset === 1 ? '' : 's'} replaced` : ''}`, 'ok'); onDone();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  return <MenuCustomiser mode="role" roleName={role.name} groups={groups} menu={role.menu_default} onClose={onClose} onSave={save} resetLabel="Use the full menu"
+    onReset={role.menu_default ? async () => { try { await api.put(`/api/settings/roles/${role.id}/menu`, { menu: null }); toast(`${role.name} is back to the full menu`, 'ok'); onDone(); } catch (e) { toast(e.message, 'err'); } } : null} />;
 }
 
 // ---------------------------------------------------------------- Lookups

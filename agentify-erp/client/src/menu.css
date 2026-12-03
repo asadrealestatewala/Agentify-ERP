@@ -1,0 +1,33 @@
+/* Arrange my menu: pinned pages in the sidebar, the arrange dialog and the dashboard quick-action editor. Brand colours come from the theme variables. */
+.sidebar .nav-section-label { padding: 8px 10px 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--navy-text); opacity: .7; }
+.sidebar .nav-pinned { margin-bottom: 2px; }
+.sidebar .nav-arrange { margin: 0 8px 6px; width: auto; font-size: 12.5px; border: 1px dashed #2a3a5f !important; justify-content: flex-start; }
+.sidebar.collapsed .nav-arrange { justify-content: center; }
+
+.sort-handle { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex-shrink: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: grab; touch-action: none; }
+.sort-handle:hover, .sort-handle:focus-visible { background: var(--primary-l); color: var(--primary); }
+.sort-handle:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+.menu-arrange-h { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 14px 0 6px; }
+.menu-arrange-list { display: flex; flex-direction: column; gap: 4px; }
+.menu-arrange-group { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); transition: box-shadow .15s, border-color .15s; }
+.menu-arrange-list > .menu-arrange-row { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+[data-dragging="true"] { border-color: var(--primary) !important; box-shadow: 0 6px 18px rgba(0, 0, 0, .12); position: relative; z-index: 1; }
+.menu-arrange-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; min-height: 40px; }
+.menu-arrange-row.kid { padding-left: 44px; min-height: 36px; border-top: 1px solid var(--border); }
+.menu-arrange-name { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; padding: 6px 0; min-width: 0; }
+span.menu-arrange-name { cursor: default; }
+.menu-arrange-group.off > .menu-arrange-row .menu-arrange-name, .menu-arrange-row.kid.off > span { color: var(--muted); text-decoration: line-through; }
+.menu-eye.off { color: var(--muted); }
+.menu-pin { color: var(--muted); }
+.menu-pin.on { color: var(--primary); }
+.menu-pin.on svg path { fill: currentColor; }
+
+.quick.editing { padding: 8px; border: 1px dashed var(--primary); border-radius: 16px; }
+.quick .quick-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 0; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-weight: 600; font-size: 12.5px; box-shadow: var(--shadow); }
+.quick .quick-chip .sort-handle { width: 26px; height: 26px; }
+.quick .quick-chip .icon-btn { width: 24px; height: 24px; }
+.quick .quick-chip button.sort-handle, .quick .quick-chip button.icon-btn { padding: 0; box-shadow: none; border: 0; background: none; transform: none; }
+.quick .quick-add { border-style: dashed !important; box-shadow: none !important; color: var(--muted) !important; }
+.quick-edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; margin-top: 4px; }
+.role-menu-strip { display: flex; align-items: center; gap: 10px; margin: 0 16px 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
