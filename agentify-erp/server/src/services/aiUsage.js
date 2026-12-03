@@ -45,7 +45,8 @@ export const ensureTable = () => db();
 
 /** Token counts out of a provider response; null when it reports none. */
 export function tokensOf(provider, d) {
-  if (provider === 'anthropic' && d?.usage) return { input: d.usage.input_tokens || 0, output: d.usage.output_tokens || 0 };
+  // prompt-cache writes cost 1.25x and cache reads 0.1x of normal input: counted as input-token equivalents so the cost stays right
+  if (provider === 'anthropic' && d?.usage) return { input: Math.round((d.usage.input_tokens || 0) + 1.25 * (d.usage.cache_creation_input_tokens || 0) + 0.1 * (d.usage.cache_read_input_tokens || 0)), output: d.usage.output_tokens || 0 };
   if (provider === 'gemini' && d?.usageMetadata) return { input: d.usageMetadata.promptTokenCount || 0, output: (d.usageMetadata.candidatesTokenCount || 0) + (d.usageMetadata.thoughtsTokenCount || 0) };
   if (d?.usage && (provider === 'openai' || provider === 'custom')) return { input: d.usage.prompt_tokens || 0, output: d.usage.completion_tokens || 0 };
   return null;

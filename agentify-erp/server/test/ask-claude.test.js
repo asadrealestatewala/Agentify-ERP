@@ -17,14 +17,14 @@ const { setSetting } = await import('../src/services/platformConfig.js');
 const { resetRateLimit } = await import('../src/services/askAi.js');
 const dbm = await import('../src/db.js');
 
-let server, port, claudeCalls = [], claudeStatus = 200, claudeText = '';
+let server, port, claudeCalls = [], claudeStatus = 200, claudeText = '', claudeScript = [];
 const realFetch = globalThis.fetch;
 before(() => new Promise((res) => {
   globalThis.fetch = async (url, opts = {}) => {
     const u = String(url);
     if (u.includes('127.0.0.1')) return realFetch(url, opts);
     if (u.includes('open.er-api.com')) return new Response(JSON.stringify({ rates: { PKR: 280 } }), { status: 200 });
-    if (u.includes('api.anthropic.com/v1/messages')) { const b = JSON.parse(opts.body); claudeCalls.push(b); if (claudeStatus !== 200) return new Response(JSON.stringify({ error: { message: 'busy' } }), { status: claudeStatus }); return new Response(JSON.stringify({ content: [{ type: 'text', text: claudeText }], stop_reason: 'end_turn', usage: { input_tokens: 900, output_tokens: 120 } }), { status: 200 }); }
+    if (u.includes('api.anthropic.com/v1/messages')) { const b = JSON.parse(opts.body); claudeCalls.push(b); if (claudeStatus !== 200) return new Response(JSON.stringify({ error: { message: 'busy' } }), { status: claudeStatus }); const step = claudeScript.shift(); if (step) return new Response(JSON.stringify({ content: step, stop_reason: step.some((x) => x.type === 'tool_use') ? 'tool_use' : 'end_turn', usage: { input_tokens: 900, output_tokens: 60, cache_read_input_tokens: 2000 } }), { status: 200 }); return new Response(JSON.stringify({ content: [{ type: 'text', text: claudeText }], stop_reason: 'end_turn', usage: { input_tokens: 900, output_tokens: 120 } }), { status: 200 }); }
     throw new Error(`unexpected fetch ${u}`);
   };
   server = createApp().listen(0, () => { port = server.address().port; res(); });
@@ -56,6 +56,7 @@ test('askActions: only known actions, allowed fields and clean values', () => {
   assert.deepEqual(cleanAction({ key: 'add_followup', values: { title: 'Call', due_date: 'tomorrow' } }, all).values, { title: 'Call' });
   assert.deepEqual(cleanAction({ key: 'invite_user', values: { email: 'sara@x.com', role_id: '3' } }, all).values, { email: 'sara@x.com', role_id: 3 });
   assert.deepEqual(actionsFor((m, x) => m === 'crm' && x === 'create').map((x) => x.key), ['add_lead', 'add_followup']);
+  assert.deepEqual(cleanAction({ key: 'add_lease', values: { renter_name: 'Usman', rent: '45,000', frequency: 'weekly', property_id: 'x', start_date: '2026-12-01' } }, all).values, { renter_name: 'Usman', rent: 45000, start_date: '2026-12-01' });
 });
 
 test('Ask on Claude: first engine, Show me, Do it for me card, fallback to the guide', async () => {
@@ -82,7 +83,7 @@ test('Ask on Claude: first engine, Show me, Do it for me card, fallback to the g
   const sent = claudeCalls.at(-1);
   assert.equal(sent.model, 'claude-sonnet-5-5');
   const text = JSON.stringify(sent);
-  assert.match(text, /MENU MAP: .*\[\/contacts\]/); assert.match(text, /TOURS: main: Welcome tour/); assert.match(text, /SETUP CHECKLIST: /); assert.match(text, /add_lead: Add a lead/);
+  assert.match(text, /MENU MAP: .*\[\/contacts\]/); assert.match(text, /data_report/); assert.match(text, /TOURS: main: Welcome tour/); assert.match(text, /SETUP CHECKLIST: /); assert.match(text, /add_lead: Add a lead/);
   assert.ok(!/console|api key/i.test(r.answer));
   const row = platformDb().prepare("SELECT * FROM ai_usage WHERE provider='anthropic' ORDER BY id DESC LIMIT 1").get();
   assert.equal(row.feature, 'ask_assistant'); assert.equal(row.ok, 1); assert.ok(!row.credits, 'Ask is free for the workspace');
@@ -90,6 +91,23 @@ test('Ask on Claude: first engine, Show me, Do it for me card, fallback to the g
   // the card saves through the normal API with the person's own login
   const saved = await a('POST', '/api/contacts', r.action.values);
   assert.equal(saved.status, 201, JSON.stringify(saved.data));
+
+  // a numbers question: Claude calls the fixed report as a tool; the exact tables go to the screen
+  claudeScript = [[{ type: 'tool_use', id: 't1', name: 'data_report', input: { question: 'inventory by status' } }], [{ type: 'text', text: JSON.stringify({ found: true, answer: 'You have 0 properties available right now.' }) }]];
+  resetRateLimit();
+  const inv = (await ask('what do we have in stock?')).data;
+  assert.equal(inv.engine, 'claude', JSON.stringify(inv).slice(0, 300)); assert.ok(inv.tables.length > 0); assert.equal(inv.report_q, 'inventory by status');
+  const round2 = JSON.stringify(claudeCalls.at(-1).messages);
+  assert.match(round2, /tool_result/); assert.match(round2, /Properties by status|Inventory/);
+  assert.equal(claudeCalls.at(-1).tools.length, 3); assert.equal(claudeCalls.at(-1).system[0].cache_control.type, 'ephemeral');
+
+  // a request to do something goes to Claude even when a report keyword (inventory, house, property) is in it
+  claudeText = JSON.stringify({ found: true, answer: 'I prepared a lease card. Fill in the rent and start date, then press Save.', show_me: { path: '/rentals' }, action: { key: 'add_lease', values: { frequency: 'monthly' } } });
+  resetRateLimit();
+  const rl = (await ask('now let us make a rental agreement of tenants this house im renting,')).data;
+  assert.equal(rl.engine, 'claude', JSON.stringify(rl).slice(0, 300)); assert.equal(rl.action.key, 'add_lease');
+  const lease = await a('POST', '/api/rentals/leases', { renter_name: 'Usman', renter_phone: '03001112223', unit: 'House 12, Street 4', rent: 45000, frequency: 'monthly', start_date: '2026-12-01' });
+  assert.equal(lease.status, 201, JSON.stringify(lease.data));
 
   // a made-up screen address or tour is never passed on
   claudeText = JSON.stringify({ found: true, answer: 'Open it here.', show_me: { path: '/secret-console' }, action: null });
