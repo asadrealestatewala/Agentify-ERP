@@ -6,6 +6,15 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.157', date: '2026-12-03', title: 'A clearer, quicker Ask window',
+    items: [
+      { text: 'Ask opens with the tasks it can do for you as buttons, starting with the three your role uses most (More shows the rest). Tap one and a ready-to-fill card opens in the chat.', where: 'Ask', guide: 'ask-show-me-setup' },
+      { text: 'Ask can now also add a property, book a visit, record rent received and send a rent reminder for you, besides leads, leases, follow-ups and invitations. Nothing is saved or sent until you press Save or Send on the card.', where: 'Ask', guide: 'ask-show-me-setup' },
+      { text: 'Answers are easier to read: lists show one item per line, and when you ask what Ask can do it answers with buttons you can tap.', where: 'Ask' },
+      { text: 'A tidier window: Listen, Report and PDF are small icons under each answer, voice settings sit behind the speaker button at the top, and the question box is shorter and never cut off.', where: 'Ask' },
+    ],
+  },
+  {
     version: 'v1.156', date: '2026-12-03', title: 'New look for the sign-in pages',
     items: [
       { text: 'The sign-in pages for staff, customers, vendors and developers have a new layout: your logo and a short summary on a teal panel, with a simple sign-in form beside it. Password reset, sign-up and invitation pages use the same look.', where: 'Sign-in page' },

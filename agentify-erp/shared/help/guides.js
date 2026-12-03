@@ -236,15 +236,16 @@ export const GUIDES = {
   'ask-show-me-setup': {
     title: 'Ask: show me where, and set up with Ask', since: 'v1.148', module: 'Ask',
     who: 'Everyone who can use Ask; "Do it for me" cards only offer tasks your role is allowed to do',
-    keywords: ['ask', 'show me', 'rental agreement', 'lease', 'setup', 'set up', 'get started', 'onboarding', 'do it for me', 'help me', 'tour', 'where is', 'add lead', 'invite', 'business details', 'claude'],
+    keywords: ['ask', 'show me', 'rental agreement', 'lease', 'quick actions', 'book a visit', 'add property', 'rent reminder', 'record rent', 'setup', 'set up', 'get started', 'onboarding', 'do it for me', 'help me', 'tour', 'where is', 'add lead', 'invite', 'business details', 'claude'],
     steps: [
       'Open Ask and ask anything about the system in your own words, for example "how do I record a payment?" or "help me set up my workspace".',
       'Ask explains it in plain steps. When there is a screen or guided tour for it, press Show me: Ask opens that screen and highlights the buttons one by one.',
       'Ask "what should I set up next?" to get the next unfinished steps of your setup checklist in order.',
       'Ask Ask to do a task for you, for example "add a lead for Ali Khan 0300 1234567", "make a rental agreement for my tenant", "save my company details" or "invite sara@example.com". Ask fills in a card with what you told it.',
       'Check the card, fill in anything missing, then press Save. Nothing is saved before you press Save, and then Open it takes you to what was created.',
+      'Or tap one of the Do it for me buttons when Ask opens (your three most used first, More for the rest) to get an empty card straight away. A rent reminder card has a Send button: the reminder goes only when you press it.',
     ],
-    limits: ['Ask only fills in cards for business details, a new lead, a lease (rental agreement), a follow-up task and a team invitation, and only when your role may do that task.', 'Ask never saves on its own and never makes up names, phone numbers or emails; empty fields stay empty for you to fill.', 'Answers come from our guides and the menu; if something is not covered, Ask says so and points you to Help & Support.'],
+    limits: ['Ask fills in cards for business details, a new lead, a property, a visit, a lease (rental agreement), rent received, a rent reminder, a follow-up task and a team invitation, and only when your role may do that task. Import a sheet opens the file picker.', 'Ask never saves on its own and never makes up names, phone numbers or emails; empty fields stay empty for you to fill.', 'Answers come from our guides and the menu; if something is not covered, Ask says so and points you to Help & Support.'],
     faq: [
       { q: 'Show me opened the page but nothing was highlighted.', a: 'Some buttons are hidden on small screens or for your role. Press Take the tour on that page, or follow the written steps.' },
       { q: 'Can Ask change my settings without asking me?', a: 'No. Ask only prepares a card. It is saved with your own login when you press Save, with the same checks as the normal screen.' },

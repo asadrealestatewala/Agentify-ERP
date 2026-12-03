@@ -47,7 +47,7 @@ const KEY = 'sk-ant-' + 'a1B2c3D4e5'.repeat(3);
 const { cleanAction, actionsFor } = await import('../../shared/help/askActions.js');
 const { askOrder } = await import('../src/services/askOrder.js');
 
-test('askActions: only known actions, allowed fields and clean values', () => {
+test('askActions: only known actions, allowed fields and clean values', async () => {
   const all = () => true, none = () => false;
   assert.equal(cleanAction({ key: 'drop_tables', values: {} }, all), null);
   assert.equal(cleanAction({ key: 'add_lead', values: { full_name: 'Ali' } }, none), null, 'not allowed for this role');
@@ -56,6 +56,12 @@ test('askActions: only known actions, allowed fields and clean values', () => {
   assert.deepEqual(cleanAction({ key: 'add_followup', values: { title: 'Call', due_date: 'tomorrow' } }, all).values, { title: 'Call' });
   assert.deepEqual(cleanAction({ key: 'invite_user', values: { email: 'sara@x.com', role_id: '3' } }, all).values, { email: 'sara@x.com', role_id: 3 });
   assert.deepEqual(actionsFor((m, x) => m === 'crm' && x === 'create').map((x) => x.key), ['add_lead', 'add_followup']);
+  assert.deepEqual(cleanAction({ key: 'book_visit', values: { title: 'Viewing', starts_at: '2026-12-05 15:30', kind: 'party' } }, all).values, { title: 'Viewing', starts_at: '2026-12-05T15:30' });
+  assert.deepEqual(cleanAction({ key: 'record_rent_payment', values: { lease_id: '7', amount: '12,000', method: 'Cheque' } }, all).values, { lease_id: 7, amount: 12000, method: 'Cheque' });
+  const { cleanOffers, orderForRole } = await import('../../shared/help/askActions.js');
+  assert.deepEqual(cleanOffers(['add_lead', 'drop_tables', 'add_lead', 'invite_user'], (m) => m === 'crm'), ['add_lead']);
+  assert.deepEqual(orderForRole('Finance Manager', ['add_lead', 'import_sheet', 'record_rent_payment']), ['record_rent_payment', 'import_sheet', 'add_lead']);
+  assert.deepEqual(orderForRole('Sales Agent', ['record_rent_payment', 'book_visit', 'add_lead']), ['add_lead', 'book_visit', 'record_rent_payment']);
   assert.deepEqual(cleanAction({ key: 'add_lease', values: { renter_name: 'Usman', rent: '45,000', frequency: 'weekly', property_id: 'x', start_date: '2026-12-01' } }, all).values, { renter_name: 'Usman', rent: 45000, start_date: '2026-12-01' });
 });
 

@@ -22,7 +22,7 @@ import { currentTenant } from '../context.js';
 import { bad } from '../util.js';
 import { detectLanguage, languageName, englishSearchText, answerMatchesLanguage } from '../../../shared/help/askTerms.js';
 import { TOURS } from '../../../shared/help/tours.js';
-import { actionsFor, cleanAction, actionsText } from '../../../shared/help/askActions.js';
+import { actionsFor, cleanAction, cleanOffers, actionsText } from '../../../shared/help/askActions.js';
 import { claudeMessage, claudeAskReady, claudeWithTools } from './anthropicGateway.js';
 import { hasPerm } from '../rbac.js';
 import { activationStatus } from './activation.js';
@@ -231,7 +231,9 @@ Never discuss how Agentify itself is run: no platform console, staff tools, API 
 For "how do I" questions give short numbered steps with the menu path. For "how do I set up" or "what next" questions use the SETUP CHECKLIST: name the next unfinished steps in order.
 SHOW ME: when a tour or a menu screen fits, set "show_me" to {"tour": "<tour key>"} or {"path": "<address from the menu map>"}; otherwise null.
 DO IT FOR ME: when the person wants to create or set up something listed in ACTIONS (or asks you to do it for them), set "action" to {"key": "<action key>", "values": {...}} with only the values the person actually gave in this conversation; leave the rest out and never invent names, phone numbers or emails. Nothing is saved until the person checks the card and presses Save, so in "answer" say what you prepared and ask them to check it and press Save. One action at most; null when they did not ask for something to be created.
-OUTPUT: one JSON object only, no other text: {"found": true or false, "answer": "<plain text, under 180 words>", "show_me": null or {...}, "action": null or {...}}.`;
+WRITING: lead with what you CAN do or the answer itself; never open with what you cannot do. Put every list item on its own line ("1. ..." or "- ..."), with a blank line before the list; never run a list together in one paragraph.
+OFFERS: when the person asks what you can do for them, or several ACTIONS would fit, set "offers" to the list of those action keys (most useful first, at most six). The app shows them as buttons that open the card, so do not list the same actions again in the answer text; say one short line such as "Here is what I can set up for you. Tap one to start." Otherwise null.
+OUTPUT: one JSON object only, no other text: {"found": true or false, "answer": "<plain text, under 180 words>", "show_me": null or {...}, "action": null or {...}, "offers": null or [...]}.`;
 
 const tourMap = () => Object.entries(TOURS).map(([k, t]) => `${k}: ${t.title}${t.path ? ` [${t.path}]` : ' (on any page)'}`).join('; ');
 const pathMap = () => { const seen = new Set(); return SCREENS.filter((s) => !seen.has(s.path) && seen.add(s.path)).map((s) => `${s.section} > ${s.label} [${s.path}]${SCREEN_NOTES[s.path] ? ` ${clip(SCREEN_NOTES[s.path], 60)}` : ''}`).join('; '); };
@@ -266,7 +268,7 @@ async function viaClaude(q, ref, history, user, image, lang, strict) {
   try { d = JSON.parse(String(text).match(/\{[\s\S]*\}/)?.[0] || ''); } catch { d = null; }
   if (!d || typeof d.answer !== 'string') { const clean = cleanAnswer(text); return clean ? { found: true, answer: clean } : { bad: true, raw: String(text).slice(0, 400) }; }
   if (d.found === false) return { ...notFound(lang), answer: clip(d.answer, 800) || notFound(lang).answer };
-  return { found: true, answer: d.answer, show: cleanShow(d.show_me), action: cleanAction(d.action, canFor(user)) };
+  return { found: true, answer: d.answer, show: cleanShow(d.show_me), action: cleanAction(d.action, canFor(user)), offers: cleanOffers(d.offers, canFor(user)) };
 }
 
 // ---------------------------------------------------------------- Claude as the whole of Ask (when connected)
@@ -280,7 +282,9 @@ Never discuss how Agentify itself is run: no platform console, staff tools, API 
 For "how do I" questions give short numbered steps with the menu path. For setup or "what next" questions use the SETUP CHECKLIST.
 SHOW ME: when a tour or a menu screen fits, set "show_me" to {"tour": "<tour key>"} or {"path": "<address from the menu map>"}; otherwise null.
 DO IT FOR ME: when the person wants to create or set up something listed in ACTIONS (or asks you to do it), set "action" to {"key": "<action key>", "values": {...}} with only values the person gave in this conversation or that a tool showed (for example a property_id from find_records); leave the rest out and never invent names, phone numbers, emails or amounts. Nothing is saved until the person checks the card and presses Save, so say what you prepared and ask them to fill in anything missing and press Save. One action at most. If what they want is not in ACTIONS, explain the steps and use show_me.
-OUTPUT: after any tool calls, reply with one JSON object only, no other text: {"found": true or false, "answer": "<plain text, under 200 words; tables from data_report are shown below your answer, so summarise them instead of repeating every row>", "show_me": null or {...}, "action": null or {...}}.`;
+WRITING: lead with what you CAN do or the answer itself; never open with what you cannot do. Put every list item on its own line ("1. ..." or "- ..."), with a blank line before the list; never run a list together in one paragraph.
+OFFERS: when the person asks what you can do for them, or several ACTIONS would fit, set "offers" to the list of those action keys (most useful first, at most six). The app shows them as buttons that open the card, so do not list the same actions again in the answer text; say one short line such as "Here is what I can set up for you. Tap one to start." Otherwise null.
+OUTPUT: after any tool calls, reply with one JSON object only, no other text: {"found": true or false, "answer": "<plain text, under 200 words; tables from data_report are shown below your answer, so summarise them instead of repeating every row>", "show_me": null or {...}, "action": null or {...}, "offers": null or [...]}.`;
 
 /** How Claude treats an attached screenshot. Problems on Agentify's side go to a support ticket; nothing about how Agentify is run is discussed. */
 const SCREENSHOT_RULES = 'Read it carefully. If it shows an error message or something not working: say in plain words what the message means, the most likely cause, and how to fix it in the system step by step with the menu path (use search_help, and find_records when a specific record is named). If it shows a record or report, answer the question about it and check figures with data_report where possible. If the problem looks like a fault on our side (a server error, "something went wrong", a page that will not load, a 500 or 502 error, a blank screen), say so plainly, suggest refreshing or trying again in a few minutes, and point them to Menu > Help & Support to raise a ticket with this screenshot. Never ask for passwords or codes; if the picture shows a password, a card number or a one-time code, tell them not to share it.';
@@ -337,7 +341,7 @@ export async function askClaudeAgent(question, history, user, image = null) {
   const found = d.found !== false;
   const last = reports.at(-1);
   return { intent: found ? 'ai' : 'unknown', ai: true, engine: 'claude', answer: clip(d.answer, 3000) || notFound(lang).answer, tables: last?.tables || [], report_q: last?.question || null, suggestions: [],
-    show: found ? cleanShow(d.show_me) : null, action: found ? cleanAction(d.action, canFor(user)) : null, notes: [], links: found ? videoLinks(user, `${q} ${[...helpTitles][0] || ''}`) : [], sources: [...helpTitles].slice(0, 3) };
+    show: found ? cleanShow(d.show_me) : null, action: found ? cleanAction(d.action, canFor(user)) : null, offers: found ? cleanOffers(d.offers, canFor(user)) : [], notes: [], links: found ? videoLinks(user, `${q} ${[...helpTitles][0] || ''}`) : [], sources: [...helpTitles].slice(0, 3) };
 }
 const plainText = (s) => String(s || '').replace(/\*\*/g, '');
 
@@ -440,7 +444,7 @@ export async function askAi(question, history, user, image = null, { noClaude = 
   const answer = String(out?.answer || '').trim().slice(0, 3000);
   if (!answer) return null;
   const found = out.found !== false;
-  return { answer, found, engine, notes, show: found ? out.show || null : null, action: found ? out.action || null : null, links: found ? videoLinks(user, `${q} ${mat[0]?.title || ''}`) : [], sources: found ? [...mat, ...co].filter((m) => !m.map && !m.rec).slice(0, 3).map((m) => m.title) : [] };
+  return { answer, found, engine, notes, show: found ? out.show || null : null, action: found ? out.action || null : null, offers: found ? out.offers || [] : [], links: found ? videoLinks(user, `${q} ${mat[0]?.title || ''}`) : [], sources: found ? [...mat, ...co].filter((m) => !m.map && !m.rec).slice(0, 3).map((m) => m.title) : [] };
 }
 
 const SAMPLE_Q = 'How do I add an appointment?';
