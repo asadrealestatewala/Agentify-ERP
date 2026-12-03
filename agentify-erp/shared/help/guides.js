@@ -8,6 +8,32 @@ import { SCREENS } from '../screens.generated.js';
 import { SCREEN_NOTES } from '../screenNotes.js';
 
 export const GUIDES = {
+  'email-inbox': {
+    title: 'Email contacts from your own domain and read their replies', since: 'v1.158', module: 'CRM',
+    who: 'Everyone who works with leads and customers; admins who set up the addresses',
+    keywords: ['email inbox', 'send email', 'email lead', 'company email', 'own domain', 'personal email address', 'reply to customer', 'email replies', 'sales@', 'gohighlevel email'],
+    steps: [
+      'An admin opens Settings > Email, adds your company domain (for example yourcompany.com), publishes the DNS records it shows at your domain provider and presses Check now until it says Verified.',
+      'Still in Settings > Email, the admin adds addresses on that domain. Under "Used by" choose Whole team for a shared address such as sales@, or one person for their personal address such as ali@.',
+      'Open a contact or lead and press Send email (on the Communication tab, or the envelope icon at the top). Choose the From address, write a subject and message and press Send email.',
+      'The email goes out from your own address and appears on the contact\'s Communication tab and in Menu > Email Inbox, with its delivery state (sending, sent, delivered, bounced).',
+      'When the customer replies, the reply arrives in Email Inbox under the same conversation and on the contact\'s timeline, and the person the conversation is assigned to gets a notification.',
+      'Open the conversation, write your answer and press Send reply. Close a conversation when it is done; a new reply from the customer reopens it.',
+    ],
+    limits: [
+      'One email to one person at a time; there is no bulk sending from the inbox.',
+      'Each email counts toward your plan\'s monthly email allowance (operational email).',
+      'A personal address can only be used by the person it belongs to. Sales agents see only conversations assigned to them or about their own leads.',
+      'Replies come back into the app where your plan allows it. Until then they go to your own mailbox (the address you sent from, or its Reply-To), and the page says so.',
+      'This sends and receives email inside the CRM; it is not a full mailbox like Gmail or Outlook. Keep those for the rest of your company mail.',
+    ],
+    faq: [
+      { q: 'Do I have to move my company email to Agentify?', a: 'No. Your Gmail, Outlook or other mailbox keeps working. The DNS records only let Agentify send for your domain.' },
+      { q: 'The Send email button is missing.', a: 'It shows when your plan includes workspace email and you can edit contacts. If the box says no address is available, ask an admin to add a shared address or your personal one in Settings > Email.' },
+      { q: 'A reply says "sent from a different address".', a: 'Someone other than the contact answered (for example a family member or a colleague of the customer). Check before sharing private details.' },
+    ],
+    internal: ['services/emailConversations.js (tenant tables email_threads, email_messages in emailSchema.js). Sends via tenantEmail.enqueue category operational, ref_kind conversation, trackReplies. Replies: emailInbound.handleInbound -> onInbound -> receiveReply; needs console Tenant email > Reply domain (inbound_reply_domain) with Resend receiving on it, else replies go to the sender\'s Reply-To/From. email_senders.user_id = personal address (sendersForUser). API /api/email/compose, /send, /threads (plan feature tenant_email).'],
+  },
   'partner-certificate': {
     title: 'Agentify Partner Network certificate and badges', since: 'v1.134', module: 'Plan & billing',
     who: 'Paying workspaces; the owner or a staff member who can edit settings gets the certificate, anyone who can view settings can download it',

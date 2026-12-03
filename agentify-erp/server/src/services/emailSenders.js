@@ -18,7 +18,16 @@ CREATE TABLE IF NOT EXISTS email_senders(
 CREATE INDEX IF NOT EXISTS idx_es_tenant ON email_senders(tenant_id, active);
 `;
 let ready = null;
-const pdb = () => { const d = platformDb(); if (ready !== d) { d.exec(SENDER_SCHEMA); ready = d; } return d; };
+const pdb = () => {
+  const d = platformDb();
+  if (ready !== d) {
+    d.exec(SENDER_SCHEMA);
+    // v1.158: a sender can belong to one team member (their personal address); NULL = shared by the whole workspace
+    if (!d.prepare('PRAGMA table_info(email_senders)').all().some((c) => c.name === 'user_id')) d.exec('ALTER TABLE email_senders ADD COLUMN user_id INTEGER');
+    ready = d;
+  }
+  return d;
+};
 
 // a workspace cannot send as a mailbox provider's domain it does not control
 const PUBLIC_MAIL = new Set(['gmail.com', 'googlemail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'live.com', 'icloud.com', 'aol.com', 'proton.me', 'protonmail.com', 'msn.com', 'yandex.com', 'zoho.com', 'mail.com', 'gmx.com']);
@@ -88,7 +97,8 @@ export async function removeDomain(tenant, id) {
 export const listDomains = (tenantId) => pdb().prepare('SELECT * FROM email_sender_domains WHERE tenant_id=? ORDER BY id').all(tenantId).map(view);
 
 const LOCAL = /^[a-z0-9][a-z0-9._+-]{0,63}$/;
-export function addSender(tenant, { domain_id, local_part, display_name, reply_to }, by) {
+const ownerOf = (v) => (v == null || v === '' ? null : Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : (() => { throw bad('Choose who this address belongs to'); })());
+export function addSender(tenant, { domain_id, local_part, display_name, reply_to, user_id }, by) {
   const d = pdb();
   const dom = d.prepare('SELECT * FROM email_sender_domains WHERE id=? AND tenant_id=?').get(Number(domain_id), tenant.id);
   if (!dom) throw bad('Choose one of your sending domains');
@@ -100,10 +110,11 @@ export function addSender(tenant, { domain_id, local_part, display_name, reply_t
   if (reply && !isAddress(reply)) throw bad('Reply-To must be a valid email address');
   if (d.prepare('SELECT 1 FROM email_senders WHERE domain_id=? AND local_part=?').get(dom.id, lp)) throw bad('That sender address already exists');
   const first = !d.prepare('SELECT 1 FROM email_senders WHERE tenant_id=? AND active=1').get(tenant.id);
-  const r = d.prepare('INSERT INTO email_senders(tenant_id,domain_id,local_part,display_name,reply_to,is_default,authorized_by) VALUES(?,?,?,?,?,?,?)').run(tenant.id, dom.id, lp, name || null, reply || null, first ? 1 : 0, by || null);
+  const owner = ownerOf(user_id);
+  const r = d.prepare('INSERT INTO email_senders(tenant_id,domain_id,local_part,display_name,reply_to,is_default,authorized_by,user_id) VALUES(?,?,?,?,?,?,?,?)').run(tenant.id, dom.id, lp, name || null, reply || null, first && !owner ? 1 : 0, by || null, owner);
   return Number(r.lastInsertRowid);
 }
-export function updateSender(tenant, id, { display_name, reply_to, active, is_default }) {
+export function updateSender(tenant, id, { display_name, reply_to, active, is_default, user_id }) {
   const d = pdb();
   const s = d.prepare('SELECT * FROM email_senders WHERE id=? AND tenant_id=?').get(Number(id), tenant.id);
   if (!s) throw new HttpError(404, 'Sender not found');
@@ -111,15 +122,16 @@ export function updateSender(tenant, id, { display_name, reply_to, active, is_de
   if (display_name !== undefined) { const n = String(display_name || '').trim(); if (n.length > 78 || /[<>"\r\n:]/.test(n)) throw bad('The sender name must be plain text without < > " : or line breaks'); f.display_name = n || null; }
   if (reply_to !== undefined) { const r = lc(reply_to); if (r && !isAddress(r)) throw bad('Reply-To must be a valid email address'); f.reply_to = r || null; }
   if (active !== undefined) f.active = active ? 1 : 0;
+  if (user_id !== undefined) { f.user_id = ownerOf(user_id); if (f.user_id) f.is_default = 0; }
   const keys = Object.keys(f);
   if (keys.length) d.prepare(`UPDATE email_senders SET ${keys.map((k) => `${k}=?`).join(',')} WHERE id=?`).run(...keys.map((k) => f[k]), s.id);
-  if (is_default) { d.prepare('UPDATE email_senders SET is_default=0 WHERE tenant_id=?').run(tenant.id); d.prepare('UPDATE email_senders SET is_default=1 WHERE id=?').run(s.id); }
+  if (is_default && (user_id !== undefined ? !f.user_id : !s.user_id)) { d.prepare('UPDATE email_senders SET is_default=0 WHERE tenant_id=?').run(tenant.id); d.prepare('UPDATE email_senders SET is_default=1 WHERE id=?').run(s.id); }
 }
 export function removeSender(tenant, id) {
   const r = pdb().prepare('DELETE FROM email_senders WHERE id=? AND tenant_id=?').run(Number(id), tenant.id);
   if (!r.changes) throw new HttpError(404, 'Sender not found');
 }
-export const listSenders = (tenantId) => pdb().prepare(`SELECT s.id,s.local_part,s.display_name,s.reply_to,s.active,s.is_default,s.domain_id,d.domain,d.status domain_status,s.authorized_by
+export const listSenders = (tenantId) => pdb().prepare(`SELECT s.id,s.local_part,s.display_name,s.reply_to,s.active,s.is_default,s.domain_id,d.domain,d.status domain_status,s.authorized_by,s.user_id
   FROM email_senders s JOIN email_sender_domains d ON d.id=s.domain_id WHERE s.tenant_id=? ORDER BY s.id`).all(tenantId)
   .map((s) => ({ ...s, address: `${s.local_part}@${s.domain}`, active: !!s.active, is_default: !!s.is_default, can_send: !!s.active && s.domain_status === 'verified' }));
 
@@ -129,5 +141,17 @@ export function activeSenderFor(tenantId, senderId) {
   const q = `SELECT s.id,s.local_part,s.display_name,s.reply_to,dm.domain FROM email_senders s JOIN email_sender_domains dm ON dm.id=s.domain_id
     WHERE s.tenant_id=? AND s.active=1 AND dm.tenant_id=s.tenant_id AND dm.status='verified'`;
   if (senderId) return d.prepare(`${q} AND s.id=?`).get(tenantId, Number(senderId)) || null;
-  return d.prepare(`${q} ORDER BY s.is_default DESC, s.id LIMIT 1`).get(tenantId) || null;
+  // automations prefer a shared address; a personal one is used only when the workspace has nothing else
+  return d.prepare(`${q} ORDER BY (s.user_id IS NOT NULL), s.is_default DESC, s.id LIMIT 1`).get(tenantId) || null;
+}
+
+/**
+ * The addresses one team member may send personal email from: their own personal addresses first, then the shared ones.
+ * Another member's personal address is never offered (or accepted). Only active senders on a verified domain.
+ */
+export function sendersForUser(tenantId, userId) {
+  return pdb().prepare(`SELECT s.id,s.local_part,s.display_name,s.reply_to,s.user_id,s.is_default,d.domain FROM email_senders s JOIN email_sender_domains d ON d.id=s.domain_id
+    WHERE s.tenant_id=? AND s.active=1 AND d.tenant_id=s.tenant_id AND d.status='verified' AND (s.user_id IS NULL OR s.user_id=?)
+    ORDER BY CASE WHEN s.user_id=? THEN 0 ELSE 1 END, s.is_default DESC, s.id`).all(tenantId, userId, userId)
+    .map((s) => ({ id: s.id, address: `${s.local_part}@${s.domain}`, display_name: s.display_name, personal: s.user_id === userId, is_default: !!s.is_default }));
 }

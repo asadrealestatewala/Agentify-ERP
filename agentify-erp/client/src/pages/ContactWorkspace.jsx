@@ -15,6 +15,8 @@ import { VisitsPanel } from '../components/Visits.jsx';
 import LeadFlowPanel from '../components/LeadFlowPanel.jsx';
 import { getRegion } from '../format.js';
 import { leadMessage, useCompanyName, waLink } from '../components/WhatsApp.jsx';
+import EmailComposeModal from '../components/EmailCompose.jsx';
+import { dateTimeUtc } from '../format.js';
 
 const TOOLS = [
   ['activity', 'history', 'Activity'], ['notes', 'note', 'Notes'], ['tasks', 'task', 'Tasks'], ['documents', 'file', 'Documents'], ['payments', 'dollar', 'Payments'],
@@ -140,18 +142,35 @@ function PropertiesPanel({ ws, reload }) {
   );
 }
 
-function CommunicationPanel({ c, reload }) {
+/** This contact's email conversations (sent from the workspace's own domain, with the customer's replies). */
+function EmailThreads({ contactId }) {
+  const { data } = useFetch(`/api/email/threads?contact_id=${contactId}`);
+  if (!data?.length) return null;
+  return (
+    <div className="stack" style={{ gap: 4, marginTop: 10 }}>
+      <div className="muted" style={{ fontSize: 12.5 }}>Email conversations</div>
+      {data.slice(0, 6).map((t) => <Link key={t.id} to={`/inbox?thread=${t.id}`} style={{ display: 'block', minWidth: 0 }}>
+        <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.subject}</div>
+        <div className="muted" style={{ fontSize: 12.5 }}>{t.last_direction === 'in' ? 'Customer replied' : 'Sent'}{t.last_message_at ? ` · ${dateTimeUtc(t.last_message_at)}` : ''}{t.unread > 0 ? ` · ${t.unread} unread` : ''}</div>
+      </Link>)}
+    </div>
+  );
+}
+
+function CommunicationPanel({ c, reload, mailOn, onEmail, mailKey }) {
+  const { can } = useAuth();
   const co = useCompanyName();
   const toast = useToast();
   const log = async (kind, body) => { try { await api.post('/api/notes', { entity_type: 'contact', entity_id: c.id, body: `[${kind}] ${body}` }); toast(`${kind} logged`, 'ok'); reload(); } catch (e) { toast(e.message, 'err'); } };
   const wa = (c.whatsapp || c.phone || '').replace(/[^\d]/g, '');
   return (
     <div className="stack">
-      <div className="alert info">Calls, SMS, e-mail and WhatsApp open in your own apps. Use the quick-log buttons to record that the touchpoint happened — it appears in the timeline. Automated SMS/e-mail/WhatsApp sending is an optional integration layer (Settings → Notifications).</div>
+      <div className="alert info">{mailOn ? 'Send email goes out from your company\'s own address and the customer\'s replies come back to the Email inbox. Calls, SMS and WhatsApp open in your own apps; use the quick-log buttons to record them in the timeline.' : 'Calls, SMS, e-mail and WhatsApp open in your own apps. Use the quick-log buttons to record that the touchpoint happened — it appears in the timeline. Automated SMS/e-mail/WhatsApp sending is an optional integration layer (Settings → Notifications).'}</div>
       <div className="grid g2">
         <Card title="Phone"><div className="row wrap">{c.phone ? <><a className="btn sm" href={`tel:${c.phone}`}><Icon name="phone" size={13} />Call {c.phone}</a><button className="btn sm" onClick={() => log('Call', `Called ${c.phone}`)}>Log call</button></> : <span className="muted">No phone number.</span>}</div></Card>
         <Card title="WhatsApp / SMS"><div className="row wrap">{wa ? <><a className="btn sm" target="_blank" rel="noreferrer" href={waLink(c.whatsapp || c.phone, leadMessage(c, co))}><Icon name="chat" size={13} />WhatsApp</a><a className="btn sm" href={`sms:${c.phone}`}>SMS</a><button className="btn sm" onClick={() => log('WhatsApp', 'Message sent via WhatsApp')}>Log message</button></> : <span className="muted">No number.</span>}</div></Card>
-        <Card title="E-mail"><div className="row wrap">{c.email ? <><a className="btn sm" href={`mailto:${c.email}`}><Icon name="mail" size={13} />Write to {c.email}</a><button className="btn sm" onClick={() => log('Email', `Email sent to ${c.email}`)}>Log e-mail</button></> : <span className="muted">No e-mail address.</span>}</div></Card>
+        <Card title="E-mail"><div className="row wrap">{c.email ? <>{mailOn && can('crm', 'edit') && <button className="btn sm primary" data-tour="contact-send-email" onClick={onEmail}><Icon name="mail" size={13} />Send email</button>}<a className="btn sm" href={`mailto:${c.email}`}>{mailOn ? 'Open my mail app' : <><Icon name="mail" size={13} />Write to {c.email}</>}</a><button className="btn sm" onClick={() => log('Email', `Email sent to ${c.email}`)}>Log e-mail</button></> : <span className="muted">No e-mail address.</span>}</div>
+          {mailOn && <EmailThreads key={mailKey} contactId={c.id} />}</Card>
         <Card title="Meeting"><button className="btn sm" onClick={() => log('Meeting', 'Met the client')}>Log meeting</button></Card>
       </div>
     </div>
@@ -191,6 +210,10 @@ export default function ContactWorkspace() {
   const [deleting, setDeleting] = useState(false);
   const [tagEdit, setTagEdit] = useState(null);
   const [portal, setPortal] = useState(null);
+  // email from the workspace's own domain (plans with workspace email); otherwise the mail app link stays
+  const mail = useFetch(can('crm', 'view') ? '/api/email/compose' : null);
+  const [emailing, setEmailing] = useState(false);
+  const [mailSent, setMailSent] = useState(0);
   if (error) return <div><BackLink to="/contacts">Contacts</BackLink><div className="alert err">{error}</div></div>;
   if (!ws) return <Loading />;
   const c = ws.contact;
@@ -233,7 +256,7 @@ export default function ContactWorkspace() {
             </div>
             <div className="row" style={{ marginTop: 12 }}>
               {c.phone && <a className="icon-btn" href={`tel:${c.phone}`} title="Call" aria-label="Call"><Icon name="phone" size={15} /></a>}
-              {c.email && <a className="icon-btn" href={`mailto:${c.email}`} title="Email" aria-label="Email"><Icon name="mail" size={15} /></a>}
+              {c.email && (mail.data && can('crm', 'edit') ? <button className="icon-btn" onClick={() => setEmailing(true)} title="Send email" aria-label="Send email"><Icon name="mail" size={15} /></button> : <a className="icon-btn" href={`mailto:${c.email}`} title="Email" aria-label="Email"><Icon name="mail" size={15} /></a>)}
               {(c.whatsapp || c.phone) && <a className="icon-btn" target="_blank" rel="noreferrer" href={waLink(c.whatsapp || c.phone, leadMessage(c, co))} title="WhatsApp" aria-label="WhatsApp"><Icon name="chat" size={15} /></a>}
             </div>
             <div className="stack" style={{ marginTop: 14, gap: 10 }}>
@@ -281,7 +304,7 @@ export default function ContactWorkspace() {
               {tab === 'projects' && (ws.projects.length ? <div className="stack">{ws.projects.map((p) => {
                 const dev = ws.development.find((d) => d.project_id === p.id);
                 return <Card key={p.id} title={<Link to={`/projects/${p.id}`}>{p.name}</Link>} actions={<StatusBadge status={p.dev_status || 'planning'} tone="blue" label={p.dev_status} />}><div className="row"><span className="muted">Development progress</span><div className="grow"><ProgressBar value={dev?.progress || 0} /></div><b>{dev?.progress || 0}%</b></div></Card>; })}</div> : <Empty>Not linked to any project yet. Projects appear once a property is purchased.</Empty>)}
-              {tab === 'communication' && <CommunicationPanel c={c} reload={reload} />}
+              {tab === 'communication' && <CommunicationPanel c={c} reload={reload} mailOn={!!mail.data} onEmail={() => setEmailing(true)} mailKey={mailSent} />}
               {tab === 'appointments' && (<div className="stack"><VisitsPanel contactId={c.id} /><div className="muted">Tasks that include “visit”, “meeting” or “appointment” also appear here. Create one from the Tasks tab.</div>
                 {ws.appointments.length ? ws.appointments.map((a) => <div key={a.id} className="card row between" style={{ padding: 12 }}><b>{a.title}</b><span>{date(a.due_date)}</span></div>) : <Empty>No upcoming appointments.</Empty>}</div>)}
               {tab === 'timeline' && (
@@ -302,6 +325,7 @@ export default function ContactWorkspace() {
       </div>
 
       {editing && <ContactForm initial={c} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); reload(); }} />}
+      {emailing && <EmailComposeModal contact={c} onClose={() => setEmailing(false)} onSent={() => { setEmailing(false); setMailSent((n) => n + 1); setTab('communication'); reload(); }} />}
       {deleting && <ConfirmDialog danger title="Delete contact" message={`Delete ${c.full_name}? Timeline, notes and tasks are removed too.`} confirmLabel="Delete" onCancel={() => setDeleting(false)}
         onConfirm={async () => { setDeleting(false); undo.remove(c.id, `${c.full_name} deleted`, () => api.del(`/api/contacts/${c.id}`)); nav('/contacts'); }} />}
       {portal && (

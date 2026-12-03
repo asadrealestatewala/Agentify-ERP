@@ -1,7 +1,7 @@
 // Workspace e-mail: allowance, sender domains and addresses, history, suppressions and consent. Staff only; changes need the
 // settings permission. Provider credentials never appear here; platform and other workspaces' data cannot be reached.
 import { Router } from 'express';
-import { can, requireStaff } from '../rbac.js';
+import { can, requireStaff, ownerId } from '../rbac.js';
 import { audit } from '../audit.js';
 import { asyncH, bad, HttpError } from '../util.js';
 import { get } from '../db.js';
@@ -13,6 +13,7 @@ import { inboundDomain } from '../services/emailInbound.js';
 import { all } from '../db.js';
 import { activationStatus } from '../services/activation.js';
 import { platformDb } from '../platform.js';
+import * as C from '../services/emailConversations.js';
 
 const r = Router();
 r.use(requireStaff);
@@ -36,12 +37,16 @@ r.post('/domains', can('settings', 'edit'), asyncH(async (req, res) => {
 r.post('/domains/:id(\\d+)/check', can('settings', 'edit'), asyncH(async (req, res) => res.json(await checkDomain(tenant(), req.params.id))));
 r.delete('/domains/:id(\\d+)', can('settings', 'edit'), asyncH(async (req, res) => { await removeDomain(tenant(), req.params.id); audit(req, 'Sending domain removed', 'email', Number(req.params.id)); res.json({ ok: true }); }));
 
+/** A personal address must belong to an active team member of THIS workspace. */
+const checkOwner = (b) => { if (b?.user_id != null && b.user_id !== '' && !get('SELECT 1 FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.active=1 AND r.portal=0', Number(b.user_id))) throw bad('Choose an active team member'); };
+r.get('/people', can('crm', 'view'), (_req, res) => res.json(all('SELECT u.id,u.name,u.email FROM users u JOIN roles r ON r.id=u.role_id WHERE u.active=1 AND r.portal=0 ORDER BY u.name')));
 r.post('/senders', can('settings', 'edit'), asyncH((req, res) => {
+  checkOwner(req.body);
   const id = addSender(tenant(), req.body || {}, req.user.email);
   audit(req, 'Sender address added', 'email', id);
   res.status(201).json(listSenders(tenant().id).find((s) => s.id === id));
 }));
-r.put('/senders/:id(\\d+)', can('settings', 'edit'), asyncH((req, res) => { updateSender(tenant(), req.params.id, req.body || {}); audit(req, 'Sender address updated', 'email', Number(req.params.id)); res.json({ ok: true }); }));
+r.put('/senders/:id(\\d+)', can('settings', 'edit'), asyncH((req, res) => { checkOwner(req.body); updateSender(tenant(), req.params.id, req.body || {}); audit(req, 'Sender address updated', 'email', Number(req.params.id)); res.json({ ok: true }); }));
 r.delete('/senders/:id(\\d+)', can('settings', 'edit'), asyncH((req, res) => { removeSender(tenant(), req.params.id); audit(req, 'Sender address removed', 'email', Number(req.params.id)); res.json({ ok: true }); }));
 
 /** The persistent activation checklist, worked out from real data (not page visits). */
@@ -86,6 +91,30 @@ r.post('/consent', can('crm', 'edit'), asyncH((req, res) => {
   if (b.status === 'withdrawn') cancelQueued(tenant().id, lc(b.email), 'marketing', 'suppressed');
   audit(req, `Marketing consent ${b.status}`, 'email', null, lc(b.email));
   res.status(201).json({ consent: latestConsent(b.email) });
+}));
+
+// ---------------------------------------------------------------- conversations (Email inbox and the contact page)
+r.get('/compose', can('crm', 'view'), (req, res) => res.json(C.composeInfo(tenant(), req.user)));
+r.get('/threads', can('crm', 'view'), asyncH((req, res) => res.json(C.listThreads({ mineOnly: ownerId(req), me: req.user.id, status: req.query.status || 'open', filter: req.query.filter || '', q: req.query.q || '', contactId: req.query.contact_id ? Number(req.query.contact_id) : null }))));
+r.get('/threads/:id(\\d+)', can('crm', 'view'), asyncH((req, res) => {
+  const t = C.visibleThread(Number(req.params.id), ownerId(req));
+  res.json({ thread: t, messages: C.messagesOf(t.id, tenant().id) });
+}));
+r.post('/threads/:id(\\d+)/read', can('crm', 'view'), asyncH((req, res) => { const t = C.visibleThread(Number(req.params.id), ownerId(req)); C.markRead(t.id); res.json({ ok: true }); }));
+r.put('/threads/:id(\\d+)', can('crm', 'edit'), asyncH((req, res) => {
+  const t = C.visibleThread(Number(req.params.id), ownerId(req));
+  const b = req.body || {};
+  // people limited to their own records can close or reopen, not hand conversations to others
+  if (ownerId(req) && b.assigned_to !== undefined) throw bad('Only a manager can reassign a conversation');
+  const out = C.updateThread(t, req.user, { status: b.status, assigned_to: b.assigned_to });
+  audit(req, 'Email conversation updated', 'email_thread', t.id, b.status ? `status ${b.status}` : 'assigned');
+  res.json(out);
+}));
+r.post('/send', can('crm', 'edit'), asyncH((req, res) => {
+  const b = req.body || {};
+  const out = C.sendEmail(req.user, { contactId: b.contact_id, threadId: b.thread_id, senderId: b.sender_id, subject: b.subject, body: b.body, mineOnly: ownerId(req) });
+  audit(req, 'Email sent to contact', 'email_thread', out.thread_id);
+  res.status(201).json(out);
 }));
 
 export default r;

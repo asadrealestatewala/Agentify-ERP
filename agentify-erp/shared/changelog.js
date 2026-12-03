@@ -6,6 +6,15 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.158', date: '2026-12-03', title: 'Email your contacts from your own domain',
+    items: [
+      { text: 'Send an email to a lead or customer straight from their page: press Send email (or the envelope at the top), pick your From address and write. It goes out from your company address, for example ali@yourcompany.com, and shows on the contact with its delivery state.', where: 'Contact page > Communication', guide: 'email-inbox' },
+      { text: 'New Email Inbox: every email conversation with your contacts in one place. Customer replies come back into the same conversation and onto the contact\'s timeline, the assigned person is notified, and you answer from the app. Filter by Mine, Unread or Unassigned and close conversations when done.', where: 'Menu > Email Inbox', guide: 'email-inbox' },
+      { text: 'Personal email addresses: give each team member their own address on your domain, or share one such as sales@ with the whole team. A personal address can only be used by its owner.', where: 'Settings > Email > Sender addresses > Used by', guide: 'email-inbox' },
+      { text: 'Automatic replies (out of office) are recognised more reliably, so they no longer count as a customer reply on follow-up sequences.', where: 'CRM > Follow-up Sequences' },
+    ],
+  },
+  {
     version: 'v1.157', date: '2026-12-03', title: 'A clearer, quicker Ask window',
     items: [
       { text: 'Ask opens with the tasks it can do for you as buttons, starting with the three your role uses most (More shows the rest). Tap one and a ready-to-fill card opens in the chat.', where: 'Ask', guide: 'ask-show-me-setup' },

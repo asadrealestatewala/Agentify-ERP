@@ -172,7 +172,12 @@ export function enqueue({ tenant, category, to, subject, text, html, heading, li
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(tenant.id, category, key, addr, contactId, sender.id, fromHeader(sender), replyTo || sender.reply_to || null, String(subject).slice(0, 300), body.text || null, body.html || null,
       body.headers ? JSON.stringify(body.headers) : null, refKind, refId == null ? null : String(refId), period.key, day, iso(sendAfterMs ?? nowMs));
     const id = Number(r.lastInsertRowid);
-    if (trackReplies) { const addr = replyAddressFor(id); if (addr) d.prepare('UPDATE email_queue SET reply_to=? WHERE id=?').run(addr, id); }
+    if (trackReplies) {
+      const addr = replyAddressFor(id);
+      // the sender's name on the reply address, so the customer's "Reply" shows a person, not a code
+      const name = String(sender.display_name || '').replace(/["<>\r\n]/g, '').trim();
+      if (addr) d.prepare('UPDATE email_queue SET reply_to=? WHERE id=?').run(name ? `"${name}" <${addr}>` : addr, id);
+    }
     return { id, status: 'queued', duplicate: false, reply_tracked: !!(trackReplies && inboundDomain()) };
   });
 }

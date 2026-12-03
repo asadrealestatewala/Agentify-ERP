@@ -39,6 +39,7 @@ const NAV = [
     ['Appointments', '/appointments'], ['Follow-up Sequences', '/sequences'], ['Lead Conversion', '/leads/conversion'], ['Lead Scoring', '/leads/scoring'], ['Goals & Rewards', '/goals'], ['Sales Agents', '/agents'], ['Commissions', '/commissions', 'commissions'] ] },
   { label: 'Dialer', icon: 'phone', to: '/dialer', module: 'crm' },
   { label: 'WhatsApp', icon: 'chat', to: '/whatsapp', module: 'crm' },
+  { label: 'Email Inbox', icon: 'mail', to: '/inbox', module: 'crm' },
   { label: 'Meetings', icon: 'calendar', to: '/meetings', module: 'crm' },
   { label: 'Recordings', icon: 'file', to: '/recordings', module: 'crm' },
   { label: 'AI Studio', icon: 'star', to: '/ai-studio', module: 'crm' },
@@ -81,7 +82,7 @@ const NAV = [
 ];
 
 /** Menu items the plan can switch off (plan.allowances.flags in services/plans.js FEATURE_GATES). Hidden here for tidiness; the server refuses them either way. */
-const GROUP_FEATURE = { Rentals: 'rentals', Accounting: 'vouchers', Reports: 'reports', Website: 'website', Developers: 'developer_portal', Projects: 'project_inventory', WhatsApp: 'whatsapp', 'Creative Studio': 'ai', 'AI Studio': 'ai' };
+const GROUP_FEATURE = { Rentals: 'rentals', Accounting: 'vouchers', Reports: 'reports', Website: 'website', Developers: 'developer_portal', Projects: 'project_inventory', WhatsApp: 'whatsapp', 'Email Inbox': 'tenant_email', 'Creative Studio': 'ai', 'AI Studio': 'ai' };
 const PATH_FEATURE = { '/payments/installments': 'installments', '/receipts': 'receipts', '/settings/email': 'tenant_email', '/settings/whatsapp': 'whatsapp', '/leads/scoring': 'lead_scoring', '/my/location': 'field_location', '/field': 'field_location' };
 
 /** Pages that belong to the Real Estate product only (the server refuses them for other workspaces too). */

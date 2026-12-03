@@ -30,11 +30,19 @@ const tbl = () => { const d = pdb(); if (!ready) { d.exec(SCHEMA); ready = true;
 const listeners = [];
 /** Called (inside the workspace) for each genuine human reply: ({ tenant, row, from, subject, emailId }). */
 export const onReply = (fn) => { listeners.push(fn); };
+const inboundListeners = [];
+/**
+ * Called (inside the workspace) for every human message that came back to a tracked address, including one from a different
+ * address than the one we mailed (kind 'unmatched_sender', e.g. a colleague of the customer). Receives the full message:
+ * ({ tenant, row, kind, from, subject, text, html, messageId, emailId }). Auto-replies and bounces never reach it.
+ */
+export const onInbound = (fn) => { inboundListeners.push(fn); };
 
 const norm = (h) => {
   const out = {};
-  if (Array.isArray(h)) for (const x of h) if (x?.name) out[String(x.name).toLowerCase()] = String(x.value ?? '');
-  else if (h && typeof h === 'object') for (const [k, v] of Object.entries(h)) out[k.toLowerCase()] = String(v ?? '');
+  // braces matter: without them the `else` belonged to the inner `if` and header objects were never read
+  if (Array.isArray(h)) { for (const x of h) if (x?.name) out[String(x.name).toLowerCase()] = String(x.value ?? ''); }
+  else if (h && typeof h === 'object') { for (const [k, v] of Object.entries(h)) out[k.toLowerCase()] = String(v ?? ''); }
   return out;
 };
 const bareAddress = (s) => lc(String(s || '').replace(/^.*<|>.*$/g, '').trim());
@@ -57,15 +65,20 @@ export async function handleInbound(emailId, data = {}) {
   const row = d.prepare('SELECT * FROM email_queue WHERE id=?').get(hit);
   if (!row) return { handled: false };
   let full = data;
-  if (!data.headers || !data.from) { try { full = { ...data, ...(await emailProvider().getReceived(emailId)) }; } catch { /* classify with what we have */ } }
+  // conversations need the message itself (the webhook carries only the envelope)
+  if (!data.headers || !data.from || (row.ref_kind === 'conversation' && data.text == null && data.html == null)) { try { full = { ...data, ...(await emailProvider().getReceived(emailId)) }; } catch { /* classify with what we have */ } }
   const from = bareAddress(full.from);
   const kind = classifyInbound({ from, subject: full.subject, headers: full.headers });
   // the sender must be the person this message went to (a forward or a stranger is not a reply from the contact)
   const verdict = kind !== 'reply' ? kind : from === lc(row.to_addr) ? 'reply' : 'unmatched_sender';
   if (!d.prepare('INSERT OR IGNORE INTO email_inbound(email_id,tenant_id,queue_id,kind,from_addr) VALUES(?,?,?,?,?)').run(emailId, row.tenant_id, row.id, verdict, from || null).changes) return { handled: true, duplicate: true };
-  if (verdict === 'reply') {
+  if (verdict === 'reply' || verdict === 'unmatched_sender') {
     const tenant = getTenant(row.tenant_id);
-    if (tenant) withTenant(tenant, () => { for (const fn of listeners) { try { fn({ tenant, row, from, subject: full.subject || '', emailId }); } catch (e) { console.error('[reply hook]', e.message); } } });
+    if (tenant) withTenant(tenant, () => {
+      if (verdict === 'reply') for (const fn of listeners) { try { fn({ tenant, row, from, subject: full.subject || '', emailId }); } catch (e) { console.error('[reply hook]', e.message); } }
+      const h = norm(full.headers);
+      for (const fn of inboundListeners) { try { fn({ tenant, row, kind: verdict, from, subject: full.subject || '', text: full.text ?? null, html: full.html ?? null, messageId: full.message_id || h['message-id'] || null, emailId }); } catch (e) { console.error('[inbound hook]', e.message); } }
+    });
   }
   return { handled: true, kind: verdict };
 }

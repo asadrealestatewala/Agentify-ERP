@@ -31,6 +31,7 @@ export const SCREEN_NOTES = {
   '/dialer': 'Call leads from the browser or phone with call notes and recording where enabled.',
   '/support': 'Ask the Agentify support team a question or report a problem, in English or your own language, and follow the replies.',
   '/whatsapp': 'Chat with contacts on WhatsApp from inside the CRM.',
+  '/inbox': 'Email conversations with contacts sent from your company domain; read customer replies and answer them.',
   '/meetings': 'Schedule and join video meetings with clients.',
   '/recordings': 'Listen to and filter recorded calls and meetings.',
   '/ai-studio': 'AI helpers that draft messages, summaries and answers using your data, within your plan limits.',

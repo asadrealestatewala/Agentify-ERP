@@ -30,11 +30,14 @@ function Domains({ data, can, reload }) {
   const toast = useToast();
   const [domain, setDomain] = useState('');
   const [busy, setBusy] = useState(null);
-  const [s, setS] = useState({ domain_id: '', local_part: '', display_name: '', reply_to: '' });
+  const empty = { domain_id: '', local_part: '', display_name: '', reply_to: '', user_id: '' };
+  const [s, setS] = useState(empty);
+  const people = useFetch('/api/email/people').data || [];
+  const nameOf = (id) => people.find((p) => p.id === id)?.name || 'A team member';
   const run = async (key, fn, ok) => { setBusy(key); try { await fn(); if (ok) toast(ok, 'ok'); reload(); } catch (e) { toast(e.message, 'err'); } finally { setBusy(null); } };
   return (
     <Card title="Sender domain and addresses">
-      <p className="muted" style={{ marginTop: 0 }}>Add a domain your company owns, publish the DNS records below at your domain provider, then check. Only addresses on a verified domain can send.</p>
+      <p className="muted" style={{ marginTop: 0 }}>Add a domain your company owns, publish the DNS records below at your domain provider, then check. Only addresses on a verified domain can send. Give each team member a personal address (for example ali@yourcompany.com) under "Used by", or share one address such as sales@ with the whole team. Your team sends from these addresses on a contact's page and in the Email inbox.</p>
       {data.domains.map((d) => (
         <div key={d.id} style={{ borderTop: '1px solid var(--line, #e5e7eb)', paddingTop: 10, marginTop: 10 }}>
           <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -53,11 +56,13 @@ function Domains({ data, can, reload }) {
         <button className="btn primary" disabled={!domain || busy === 'add'} onClick={() => run('add', async () => { await api.post('/api/email/domains', { domain }); setDomain(''); }, 'Domain added. Publish the DNS records, then check.')}>Add domain</button>
       </div>}
       <h4 style={{ margin: '18px 0 6px' }}>Sender addresses</h4>
-      {data.senders.length ? <div className="table-wrap"><table className="t"><thead><tr><th>Address</th><th>Name</th><th>Reply-To</th><th>State</th><th /></tr></thead><tbody>
-        {data.senders.map((x) => <tr key={x.id}><td className="mono">{x.address}{x.is_default ? ' (default)' : ''}</td><td>{x.display_name || '—'}</td><td>{x.reply_to || '—'}</td>
+      {data.senders.length ? <div className="table-wrap"><table className="t"><thead><tr><th>Address</th><th>Name</th><th>Used by</th><th>Reply-To</th><th>State</th><th /></tr></thead><tbody>
+        {data.senders.map((x) => <tr key={x.id}><td className="mono">{x.address}{x.is_default ? ' (default)' : ''}</td><td>{x.display_name || '—'}</td>
+          <td>{can ? <select className="input" style={{ width: 'auto' }} value={x.user_id || ''} onChange={(e) => run(`u${x.id}`, () => api.put(`/api/email/senders/${x.id}`, { user_id: e.target.value ? Number(e.target.value) : null }), 'Saved')} aria-label={`Who uses ${x.address}`}><option value="">Whole team</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name} only</option>)}</select> : x.user_id ? nameOf(x.user_id) : 'Whole team'}</td>
+          <td>{x.reply_to || '—'}</td>
           <td><StatusBadge tone={x.can_send ? 'green' : 'amber'} label={x.can_send ? 'Can send' : x.domain_status !== 'verified' ? 'Domain not verified' : 'Off'} /></td>
           <td>{can && <span className="row"><button className="btn sm" onClick={() => run(`a${x.id}`, () => api.put(`/api/email/senders/${x.id}`, { active: !x.active }))}>{x.active ? 'Turn off' : 'Turn on'}</button>
-            {!x.is_default && <button className="btn sm" onClick={() => run(`d${x.id}`, () => api.put(`/api/email/senders/${x.id}`, { is_default: true }))}>Make default</button>}
+            {!x.is_default && !x.user_id && <button className="btn sm" onClick={() => run(`d${x.id}`, () => api.put(`/api/email/senders/${x.id}`, { is_default: true }))}>Make default</button>}
             <button className="btn sm danger" onClick={() => run(`x${x.id}`, () => api.del(`/api/email/senders/${x.id}`))}>Delete</button></span>}</td></tr>)}
       </tbody></table></div> : <Empty title="No sender address yet" hint="Add a domain, verify it, then create an address such as hello@yourcompany.com." />}
       {can && data.domains.length > 0 && <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 10, marginTop: 10 }}>
@@ -65,7 +70,8 @@ function Domains({ data, can, reload }) {
         <Field label="Address (before @)"><input className="input" value={s.local_part} onChange={(e) => setS({ ...s, local_part: e.target.value })} placeholder="hello" /></Field>
         <Field label="Sender name"><input className="input" value={s.display_name} onChange={(e) => setS({ ...s, display_name: e.target.value })} placeholder="Your company" /></Field>
         <Field label="Reply-To (optional)"><input className="input" value={s.reply_to} onChange={(e) => setS({ ...s, reply_to: e.target.value })} placeholder="sales@yourcompany.com" /></Field>
-        <div style={{ alignSelf: 'end' }}><button className="btn primary" disabled={!s.domain_id || !s.local_part} onClick={() => run('sender', async () => { await api.post('/api/email/senders', s); setS({ domain_id: '', local_part: '', display_name: '', reply_to: '' }); }, 'Address added')}>Add address</button></div>
+        <Field label="Used by" hint="A personal address can only be used by that person"><select className="input" value={s.user_id} onChange={(e) => setS({ ...s, user_id: e.target.value })} data-tour="email-sender-owner"><option value="">Whole team (shared)</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name} (personal)</option>)}</select></Field>
+        <div style={{ alignSelf: 'end' }}><button className="btn primary" disabled={!s.domain_id || !s.local_part} onClick={() => run('sender', async () => { await api.post('/api/email/senders', { ...s, user_id: s.user_id ? Number(s.user_id) : null }); setS(empty); }, 'Address added')}>Add address</button></div>
       </div>}
     </Card>
   );

@@ -28,6 +28,7 @@ export const SCREENS = [
   { "section": "CRM", "label": "Commissions", "path": "/commissions" }, 
   { "section": "Dialer", "label": "Dialer", "path": "/dialer" }, 
   { "section": "WhatsApp", "label": "WhatsApp", "path": "/whatsapp" }, 
+  { "section": "Email Inbox", "label": "Email Inbox", "path": "/inbox" }, 
   { "section": "Meetings", "label": "Meetings", "path": "/meetings" }, 
   { "section": "Recordings", "label": "Recordings", "path": "/recordings" }, 
   { "section": "AI Studio", "label": "AI Studio", "path": "/ai-studio" }, 

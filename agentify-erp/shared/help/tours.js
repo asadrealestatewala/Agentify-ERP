@@ -27,6 +27,14 @@ export const TOURS = {
       { target: 'take-tour', title: 'See this again', text: 'Press this button to replay the tour for the page you are on.' },
     ],
   },
+  emailInbox: {
+    title: 'Email inbox tour', guide: 'email-inbox', version: 1, autostart: true, path: '/inbox',
+    steps: [
+      { target: 'email-inbox-list', title: 'Your email conversations', text: 'Every email your team sends to a contact, and every reply that comes back, is here. Use Mine, Unread and Unassigned to sort them.' },
+      { target: 'email-inbox-reply', title: 'Answer from your own address', text: 'Choose the From address, write your answer and press Send reply. The customer sees your company address.' },
+      { target: 'take-tour', title: 'See this again', text: 'Press this button to replay the tour for the page you are on.' },
+    ],
+  },
   rentals: {
     title: 'Rentals tour', guide: 'rent-collection', version: 1, autostart: true, path: '/rentals',
     steps: [
