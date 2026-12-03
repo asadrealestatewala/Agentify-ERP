@@ -171,6 +171,7 @@ a.hero-stat:hover { background: rgba(255,255,255,.26); transform: translateY(-2p
 .auth2-copy h1::before { content: ''; display: block; width: 40px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.7); margin-bottom: 18px; }
 .auth2-copy p { color: rgba(255,255,255,.86); max-width: 420px; font-size: 14.5px; line-height: 1.6; margin: 0; }
 .auth2-feats { display: grid; gap: 4px; max-width: 420px; margin-top: 6px; margin-bottom: auto; padding: 0; }
+.auth2-copy > p:last-child { margin-bottom: auto; }
 .auth2-feat { display: flex; align-items: center; gap: 12px; padding: 9px 0; font-weight: 600; font-size: 13.5px; border-bottom: 1px solid rgba(255,255,255,.14); }
 .auth2-feat:last-child { border-bottom: 0; }
 .auth2-feat .ic-tile { background: rgba(255,255,255,.14) !important; color: #fff !important; }
