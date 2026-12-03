@@ -39,7 +39,7 @@ r.post('/ask', asyncH(async (req, res) => {
     if (out.intent === 'unknown' && !(image && triedClaude && !groqReady())) {
       const ai = await askAi(q, req.body.history, req.user, image, { noClaude: triedClaude });
       if (ai?.refused) out = { ...out, answer: `${out.answer}\n\n_${ai.refused}_` };
-      else if (ai) out = { intent: ai.found ? 'ai' : 'unknown', ai: true, tables: [], suggestions: out.suggestions, answer: ai.answer, engine: ai.engine, notes: ai.notes || [], links: ai.links, sources: ai.sources, show: ai.show || null, action: ai.action || null };
+      else if (ai) out = { intent: ai.found ? 'ai' : 'unknown', ai: true, tables: [], suggestions: out.suggestions, answer: ai.answer, engine: ai.engine, notes: ai.notes || [], links: ai.links, sources: ai.sources, show: ai.show || null, action: ai.action || null, offers: ai.offers || [] };
     }
     // a live-data answer: add a friendly lead-in; the exact answer and tables stay unchanged below it
     if (!image && out.intent !== 'unknown' && !out.ai) { const lead = await friendlyLead(q, out, req.user); if (lead) out = { ...out, friendly: lead }; }
