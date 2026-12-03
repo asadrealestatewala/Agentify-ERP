@@ -59,7 +59,8 @@ export function modelMap() {
   const askOff = off.has('ask_assistant');
   const rows = [
     row('ask_chat', 'Ask: answering questions', chain.map((p) => name[p]).join(' → ') || 'none connected', chain.length ? modelOf[chain[0]] : '—', chain.length && !askOff, last('ask_assistant', 'ask_assistant'), chain.length > 1 ? `Backups in order: ${chain.slice(1).map((p) => `${name[p]} (${modelOf[p]})`).join(', ')}` : ''),
-    row('ask_image', 'Ask: questions about a picture', 'Groq', g.vision_model, ready.groq && !askOff, last('ask_assistant', 'ask_image'), ready.groq ? '' : 'Needs Groq'),
+    row('ask_image', 'Ask: questions about a picture (screenshots)', ready.claude ? 'Claude' : 'Groq', ready.claude ? modelOf.claude : g.vision_model, (ready.claude || ready.groq) && !askOff, last('ask_assistant', 'ask_image'), ready.claude ? (ready.groq ? 'Backup: Groq vision' : '') : ready.groq ? '' : 'Needs Claude or Groq'),
+    row('ask_sheet', 'Ask: reading the columns of an attached sheet', ready.claude ? 'Claude' : 'Column names only (no AI)', ready.claude ? modelOf.claude : '—', !askOff, last('ask_assistant', 'ask_sheet'), 'Only column names and masked value shapes are sent; without Claude the usual column names are matched'),
     row('ask_voice', 'Ask: speaking a question (speech to text)', ready.groq ? 'Groq' : 'Browser microphone', ready.groq ? g.stt_model : 'built into the browser', !askOff, last('ask_assistant', 'ask_voice')),
     row('ask_listen', 'Ask: Listen (read aloud)', 'Browser voice', 'built into the browser', true, null, 'Not an AI model, no cost'),
   ];

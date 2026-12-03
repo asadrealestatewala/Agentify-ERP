@@ -50,6 +50,90 @@ const toBase64 = (blob) => new Promise((resolve, reject) => { const r = new File
 const SpeakerIcon = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>;
 
 
+const SHEET_RE = /\.(xlsx|xls|csv)$/i;
+const ClipIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.5 3.5 0 0 1 5 5l-8.6 8.6a2 2 0 0 1-2.8-2.8l8-8" /></svg>;
+
+/**
+ * A sheet attached in Ask: what kind of data it is, which column goes to which field (both can be changed), every row checked with the
+ * same rules as the normal screens, and nothing saved until Import is pressed (with the person's own login and permissions).
+ */
+function SheetCard({ msg, file, onUpdate }) {
+  const toast = useToast();
+  const nav = useNavigate();
+  const p = msg.sheet;
+  const [busy, setBusy] = useState(false);
+  const [account, setAccount] = useState('');
+  const [showAll, setShowAll] = useState(false);
+  const post = async (extra) => {
+    if (!file) { toast('Attach the sheet again to continue.', 'err'); return null; }
+    const fd = new FormData();
+    fd.append('file', file, msg.fileName);
+    for (const [k, v] of Object.entries(extra)) if (v !== undefined && v !== null && v !== '') fd.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
+    setBusy(true);
+    try { return await api.upload('/api/assistant/sheet', fd); } catch (e) { toast(e.message, 'err'); return null; } finally { setBusy(false); }
+  };
+  const recheck = async (changes) => { const r = await post({ type: changes.type ?? p.type, ...(changes.type && changes.type !== p.type ? {} : { header_row: p.header_row, columns: changes.columns }), account_id: account }); if (r) onUpdate({ sheet: r }); };
+  const setCol = (col, field) => {
+    const byField = {};
+    for (const [c, f] of Object.entries(p.columns)) if (Number(c) !== col && f !== field) byField[f] = Number(c);
+    if (field) byField[field] = col;
+    recheck({ columns: byField });
+  };
+  const doImport = async () => {
+    const byField = Object.fromEntries(Object.entries(p.columns).map(([c, f]) => [f, Number(c)]));
+    const r = await post({ commit: 1, type: p.type, header_row: p.header_row, columns: byField, account_id: account });
+    if (r) { onUpdate({ result: r }); toast(`${r.created} added to ${r.type_label.toLowerCase()}`, 'ok'); }
+  };
+  if (msg.result) {
+    const r = msg.result;
+    return (
+      <div className="stack" style={{ gap: 6, marginTop: 6 }}>
+        <div><b>{r.created}</b> row(s) added to {r.type_label.toLowerCase()}{r.skipped ? `, ${r.skipped} skipped` : ''}.</div>
+        {r.errors?.length > 0 && <div className="muted" style={{ fontSize: 11.5, color: '#b45309' }}>{r.errors.slice(0, 8).map((e) => <div key={e}>{e}</div>)}</div>}
+        {r.path && <div><button className="btn sm primary" onClick={() => nav(r.path)}><Icon name="eye" size={12} /> Open {r.where.split(' (')[0]}</button></div>}
+      </div>
+    );
+  }
+  const fieldLabel = Object.fromEntries(p.fields.map((f) => [f.key, f.label]));
+  const rows = showAll ? p.rows : p.rows.slice(0, 8);
+  const mainKeys = Object.values(p.columns).slice(0, 3);
+  return (
+    <div className="stack" style={{ gap: 8, marginTop: 6 }} data-tour="ask-sheet">
+      <label className="row" style={{ gap: 6, fontSize: 12 }}>This sheet is
+        <select value={p.type} disabled={busy} onChange={(e) => recheck({ type: e.target.value })} style={{ fontSize: 12 }} aria-label="What this sheet holds">{p.types.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select>
+      </label>
+      {p.notes?.length > 0 && <div className="muted" style={{ fontSize: 11.5, color: '#b45309' }}>{p.notes.join(' ')}</div>}
+      <details open={p.missing.length > 0}>
+        <summary style={{ fontSize: 12, cursor: 'pointer' }}>Columns ({Object.keys(p.columns).length} of {p.headers.length} used{p.mapped_by === 'claude' ? ', matched by Claude' : ''}). Change any that are wrong.</summary>
+        <div style={{ maxHeight: 220, overflowY: 'auto', marginTop: 4, border: '1px solid var(--border)', borderRadius: 8 }}>
+          <table className="t" style={{ fontSize: 11.5 }}><tbody>{p.headers.map((h) => (
+            <tr key={h.col}><td style={{ padding: '4px 8px' }}>{h.header}</td>
+              <td style={{ padding: '4px 8px' }}><select value={p.columns[h.col] || ''} disabled={busy} onChange={(e) => setCol(h.col, e.target.value)} style={{ fontSize: 11.5, maxWidth: 170 }} aria-label={`Field for column ${h.header}`}>
+                <option value="">Skip this column</option>{p.fields.map((f) => <option key={f.key} value={f.key}>{f.label}{f.required ? ' *' : ''}</option>)}
+              </select></td></tr>))}</tbody></table>
+        </div>
+      </details>
+      {p.missing.length > 0 && <div style={{ fontSize: 12, color: '#b91c1c' }}>Choose a column for: {p.missing.join(', ')}.</div>}
+      {!p.missing.length && <div style={{ fontSize: 12 }}><b>{p.ready}</b> of {p.total} row(s) ready to import{p.with_problems ? <>, <b style={{ color: '#b45309' }}>{p.with_problems}</b> with problems (they will be skipped; fix them in the sheet and attach it again)</> : ''}.</div>}
+      {p.accounts?.length > 0 && <label className="row wrap" style={{ gap: 6, fontSize: 12 }}>Rent marked received went into
+        <select value={account} disabled={busy} onChange={(e) => { setAccount(e.target.value); }} style={{ fontSize: 12 }}><option value="">The account named in the sheet</option>{p.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+        {account && <button className="btn sm" disabled={busy} onClick={() => recheck({ columns: Object.fromEntries(Object.entries(p.columns).map(([c, f]) => [f, Number(c)])) })}>Check again</button>}
+      </label>}
+      {rows.length > 0 && <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 8 }}>
+        <table className="t" style={{ fontSize: 11.5 }}><thead><tr><th style={{ padding: '4px 8px' }}>Row</th>{mainKeys.map((k) => <th key={k} style={{ padding: '4px 8px' }}>{fieldLabel[k]}</th>)}<th style={{ padding: '4px 8px' }}>Check</th></tr></thead>
+          <tbody>{rows.map((r) => <tr key={r.line}><td className="mono" style={{ padding: '4px 8px' }}>{r.line}</td>{mainKeys.map((k) => <td key={k} style={{ padding: '4px 8px' }}>{r.values[k] || '—'}</td>)}
+            <td style={{ padding: '4px 8px', color: r.ok ? '#15803d' : '#b45309' }}>{r.ok ? 'Ready' : r.problems.join('; ')}{r.notes?.length ? <div className="muted">{r.notes.join('; ')}</div> : null}</td></tr>)}</tbody></table>
+      </div>}
+      {p.rows.length > 8 && <button className="btn sm ghost" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer rows' : `Show ${p.rows.length} rows`}</button>}
+      <div className="row wrap" style={{ gap: 6 }}>
+        <button className="btn sm primary" disabled={busy || !file || p.missing.length > 0 || !p.ready} onClick={doImport}>{busy ? 'Working…' : `Import ${p.ready} row(s)`}</button>
+        {!file && <span className="muted" style={{ fontSize: 11.5 }}>Attach the sheet again to import it.</span>}
+      </div>
+      <div className="muted" style={{ fontSize: 11 }}>Nothing is saved until you press Import. Rows are added with your own login, so your role's limits and the usual duplicate checks apply.</div>
+    </div>
+  );
+}
+
 /**
  * "Do it for me": Ask filled in a setup task. Nothing is saved until the person checks the values and presses Save; the card then calls
  * the same API the normal screen uses, with their own login, so permissions and duplicate checks still apply.
@@ -113,11 +197,29 @@ export default function Assistant() {
   const rec = useRef(null);
   const [caps, setCaps] = useState({ stt: false, image: false });
   const [image, setImage] = useState(null);
+  const [sheet, setSheet] = useState(null); // an attached Excel/CSV file, kept in memory only
+  const sheetFiles = useRef(new Map()); // sheet message id -> File (not stored in the browser, so after a reload the card asks to attach it again)
   const [transcribing, setTranscribing] = useState(false);
   const recorder = useRef(null);
   const fileRef = useRef(null);
   useEffect(() => { if (open) api.get('/api/assistant/capabilities').then(setCaps).catch(() => {}); }, [open]);
-  const pickImage = async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; try { setImage(await shrink(f)); } catch (err) { toast(err.message, 'err'); } };
+  const pickImage = async (e) => {
+    const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+    if (SHEET_RE.test(f.name)) { if (f.size > 5 * 1024 * 1024) { toast('That sheet is over 5 MB. Split it into smaller sheets.', 'err'); return; } setSheet(f); setImage(null); return; }
+    if (!caps.image) { toast('Attach an Excel (.xlsx) or CSV sheet.', 'err'); return; }
+    try { setImage(await shrink(f)); setSheet(null); } catch (err) { toast(err.message, 'err'); }
+  };
+  const updateMsg = (id, patch) => setLog((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  const sendSheet = async (text) => {
+    const f = sheet, id = `sheet-${Date.now()}`; setSheet(null); setQ(''); setBusy(true);
+    setLog((l) => [...l, { role: 'user', text: text || `Import this sheet: ${f.name}`, fileName: f.name }]);
+    sheetFiles.current.set(id, f);
+    const fd = new FormData(); fd.append('file', f, f.name); if (text) fd.append('note', text);
+    try {
+      const r = await api.upload('/api/assistant/sheet', fd);
+      setLog((l) => [...l, { role: 'bot', id, fileName: f.name, sheet: r, answer: `This looks like ${r.type_label.toLowerCase()}: ${r.total} row(s). Check the columns and the rows below, then press Import.`, tables: [], suggestions: [] }]);
+    } catch (e) { sheetFiles.current.delete(id); setLog((l) => [...l, { role: 'bot', answer: e.message, tables: [], suggestions: [], error: true }]); } finally { setBusy(false); }
+  };
   const saveLocal = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
   const stopListening = () => { if (recorder.current) { try { recorder.current.stop(); } catch { /* ignore */ } recorder.current = null; } if (rec.current) { rec.current.onend = null; try { rec.current.stop(); } catch { /* ignore */ } rec.current = null; } setListening(false); };
   const stopSpeaking = () => { if (TTS) window.speechSynthesis.cancel(); setSpeaking(null); };
@@ -184,7 +286,8 @@ export default function Assistant() {
   };
   const pdf = async (question) => { try { await downloadPost('/api/assistant/pdf', { question }, 'assistant-report.pdf'); } catch (e) { toast(e.message, 'err'); } };
   const send = async (text) => {
-    const question = (text ?? q).trim();
+    if (sheet && !busy) { sendSheet((text ?? q).trim()); return; }
+    const question = ((text ?? q).trim() || (image ? 'What is wrong in this screenshot, and how do I fix it?' : ''));
     if (!question || busy) return;
     const pic = image; setQ(''); setImage(null); setBusy(true);
     setLog((l) => [...l, { role: 'user', text: question, picture: pic }]);
@@ -216,7 +319,7 @@ export default function Assistant() {
               </div>
             )}
             {log.map((m, i) => (m.role === 'user'
-              ? <div key={i} className="bubble me">{m.picture && <img src={m.picture} alt="Attached" style={{ display: 'block', maxWidth: 160, maxHeight: 120, borderRadius: 6, marginBottom: 4 }} />}{m.text}</div>
+              ? <div key={i} className="bubble me">{m.fileName && <div className="muted" style={{ fontSize: 11.5, marginBottom: 2 }}>Sheet: {m.fileName}</div>}{m.picture && <img src={m.picture} alt="Attached" style={{ display: 'block', maxWidth: 160, maxHeight: 120, borderRadius: 6, marginBottom: 4 }} />}{m.text}</div>
               : (
                 <div key={i} className={`bubble bot ${m.error ? 'err' : ''}`}>
                   {!m.ai && m.tables?.length > 0 && m.intent !== 'denied' && <div className="muted" style={{ fontSize: 11, marginBottom: 4 }}>Live data report from your ERP (no AI used). For "how do I ..." questions, ask them with how / kaise.</div>}
@@ -227,6 +330,7 @@ export default function Assistant() {
                   {m.ai && m.sources?.length > 0 && <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>From: {m.sources.join(' · ')}</div>}
                   {m.show && <div style={{ marginTop: 8 }}><button className="btn sm primary" onClick={() => showMe(m.show)} title={m.show.label}><Icon name="eye" size={12} /> Show me{m.show.tour ? '' : `: ${m.show.label}`}</button></div>}
                   {m.action && <ActionCard action={m.action} />}
+                  {m.sheet && <SheetCard msg={m} file={sheetFiles.current.get(m.id)} onUpdate={(patch) => updateMsg(m.id, patch)} />}
                   {m.links?.length > 0 && <div className="row wrap" style={{ marginTop: 8 }}>{m.links.map((l) => <a key={l.url} className="btn sm" href={l.url} {...(l.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{l.label}</a>)}</div>}
                   {m.tables?.map((t, j) => <AnswerTable key={j} t={t} />)}
                   {TTS && !m.error && <div style={{ marginTop: 8 }}><button className="btn sm" onClick={() => speak(m.answer, i)} aria-label={speaking === i ? 'Stop reading' : 'Read this answer aloud'}><SpeakerIcon />{speaking === i ? ' Stop' : ' Listen'}</button></div>}
@@ -243,12 +347,13 @@ export default function Assistant() {
             {TTS && <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={autoRead} onChange={(e) => { setAutoRead(e.target.checked); saveLocal('assistant-autoread', e.target.checked ? '1' : '0'); if (!e.target.checked) stopSpeaking(); }} /> Read answers aloud</label>}
             {!SR && !(caps.stt && CAN_REC) && <span>Speaking questions is not supported in this browser. Use your keyboard's microphone key to dictate.</span>}
           </div>}
-          {image && <div className="row" style={{ gap: 8, padding: '6px 10px', borderTop: '1px solid var(--border)' }}><img src={image} alt="Attached" style={{ height: 40, borderRadius: 4 }} /><span className="muted" style={{ fontSize: 12, flex: 1 }}>Picture attached. Don't include client data.</span><button type="button" className="btn sm" onClick={() => setImage(null)}>Remove</button></div>}
+          {image && <div className="row" style={{ gap: 8, padding: '6px 10px', borderTop: '1px solid var(--border)' }}><img src={image} alt="Attached" style={{ height: 40, borderRadius: 4 }} /><span className="muted" style={{ fontSize: 12, flex: 1 }}>Screenshot attached. Ask what is wrong, or just press Send. Hide passwords and card numbers first.</span><button type="button" className="btn sm" onClick={() => setImage(null)}>Remove</button></div>}
+          {sheet && <div className="row" style={{ gap: 8, padding: '6px 10px', borderTop: '1px solid var(--border)' }}><ClipIcon /><span className="muted" style={{ fontSize: 12, flex: 1 }}>{sheet.name} attached. Press Send to check it (nothing is saved yet), or say what it is, for example "my tenants for November".</span><button type="button" className="btn sm" onClick={() => setSheet(null)}>Remove</button></div>}
           <form className="assistant-input" onSubmit={(e) => { e.preventDefault(); send(); }}>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={transcribing ? 'Writing down what you said…' : listening ? 'Listening… tap the microphone to stop' : 'e.g. How many leads did we get this month?'} aria-label="Ask a question" autoFocus />
             {(SR || (caps.stt && CAN_REC)) && <button type="button" disabled={transcribing} className={`btn${listening ? ' primary' : ''}`} onClick={listen} aria-label={listening ? 'Stop listening' : 'Speak your question'} aria-pressed={listening} title={listening ? 'Stop listening' : 'Speak your question'}><MicIcon on={listening} /></button>}
-            {caps.image && <><input ref={fileRef} type="file" accept="image/*" hidden onChange={pickImage} /><button type="button" className="btn" onClick={() => fileRef.current?.click()} aria-label="Attach a picture" title="Attach a picture or screenshot"><ImageIcon /></button></>}
-            <button className="btn primary" disabled={busy || !q.trim()} aria-label="Send">Send</button>
+            {(caps.image || caps.sheet) && <><input ref={fileRef} type="file" accept={`${caps.image ? 'image/*,' : ''}.xlsx,.csv,.xls`} hidden onChange={pickImage} /><button type="button" className="btn" data-tour="ask-attach" onClick={() => fileRef.current?.click()} aria-label={caps.image ? 'Attach a screenshot or an Excel sheet' : 'Attach an Excel sheet'} title={caps.image ? 'Attach a screenshot or an Excel / CSV sheet' : 'Attach an Excel / CSV sheet'}>{caps.image ? <ImageIcon /> : <ClipIcon />}</button></>}
+            <button className="btn primary" disabled={busy || (!q.trim() && !image && !sheet)} aria-label="Send">Send</button>
           </form>
         </div>
       )}

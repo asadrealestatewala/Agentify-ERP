@@ -12,6 +12,8 @@ import { currentTenant } from '../context.js';
 import { tenantDataStatus } from '../services/freellmGateway.js';
 import { sendPdf } from '../services/pdf.js';
 import { asyncH, bad, now } from '../util.js';
+import multer from 'multer';
+import { previewSheet, importSheet } from '../services/askSheets.js';
 
 const r = Router();
 r.use(requireStaff);
@@ -21,20 +23,20 @@ const plain = (s) => String(s).replace(/\*\*/g, '');
 r.post('/ask', asyncH(async (req, res) => {
   const q = String(req.body.question || '').slice(0, 500);
   if (!q.trim()) throw bad('Ask a question');
-  // an attached picture (screenshot) is read by a Groq vision model; small JPEG/PNG/WebP only
+  // an attached picture (screenshot): Claude reads it when connected, otherwise a Groq vision model; small JPEG/PNG/WebP only
   const image = req.body.image == null ? null : String(req.body.image);
   if (image && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 1_400_000)) throw bad('That picture is not usable. Use a JPEG, PNG or WebP under 1 MB.');
   // Claude connected: Claude handles the whole question and calls the reports, help search and record lookup as tools.
   // If Claude fails (busy, switched off, limit reached), the old path below answers instead: fixed reports first, then the other engines.
   let out = null, triedClaude = false, claudeErr = null;
-  if (!image && claudeAskReady()) {
+  if (claudeAskReady()) {
     triedClaude = true;
     // a failure is never silent: the console's AI page shows it ("Last Claude problem") and the server log has it
-    try { out = await askClaudeAgent(q, req.body.history, req.user); } catch (e) { out = null; claudeErr = e; noteEngine('claude', e); console.warn(`[ask] Claude failed, using the fallback: ${String(e.message || e).slice(0, 300)}`); }
+    try { out = await askClaudeAgent(q, req.body.history, req.user, image); } catch (e) { out = null; claudeErr = e; noteEngine('claude', e); console.warn(`[ask] Claude failed, using the fallback: ${String(e.message || e).slice(0, 300)}`); }
   }
   if (!out) {
     out = image ? { intent: 'unknown', tables: [], suggestions: [], answer: 'I could not read that picture.' } : ask(q, req.user);
-    if (out.intent === 'unknown') {
+    if (out.intent === 'unknown' && !(image && triedClaude && !groqReady())) {
       const ai = await askAi(q, req.body.history, req.user, image, { noClaude: triedClaude });
       if (ai?.refused) out = { ...out, answer: `${out.answer}\n\n_${ai.refused}_` };
       else if (ai) out = { intent: ai.found ? 'ai' : 'unknown', ai: true, tables: [], suggestions: out.suggestions, answer: ai.answer, engine: ai.engine, notes: ai.notes || [], links: ai.links, sources: ai.sources, show: ai.show || null, action: ai.action || null };
@@ -49,7 +51,26 @@ r.post('/ask', asyncH(async (req, res) => {
 }));
 
 /** What voice and picture features this server offers (the microphone uses Groq speech-to-text when it is connected). */
-r.get('/capabilities', (_req, res) => res.json({ stt: groqReady(), image: groqReady() }));
+r.get('/capabilities', (_req, res) => res.json({ stt: groqReady(), image: groqReady() || claudeAskReady(), sheet: true }));
+
+/**
+ * A sheet attached in Ask: { file, note } -> a preview of what each row will become (nothing saved). With commit=1 and the confirmed
+ * type + columns (+ account_id for rent) the rows without problems are saved with the person's own permissions.
+ */
+const sheetUp = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_r, f, cb) => (/\.(xlsx|csv|xls)$/i.test(f.originalname) ? cb(null, true) : cb(bad('Attach an Excel (.xlsx) or CSV file'))) });
+r.post('/sheet', sheetUp.single('file'), asyncH(async (req, res) => {
+  const b = req.body || {};
+  let columns = null;
+  if (b.columns) { try { columns = JSON.parse(String(b.columns)); } catch { throw bad('The column choices could not be read. Attach the sheet again.'); } }
+  const opts = { type: b.type ? String(b.type) : null, header_row: b.header_row, columns, note: String(b.note || '').slice(0, 300), account_id: b.account_id ? Number(b.account_id) : null, month: b.month ? String(b.month) : null };
+  if (String(b.commit) === '1') return res.json(await importSheet(req.file, req, opts));
+  // reading the column names may use Claude once, so it shares Ask's pace limit
+  if (!opts.type && limited(req.user.id)) throw bad('You are asking quickly. Please wait a moment and try again.');
+  const out = await previewSheet(req.file, req, opts);
+  run('INSERT INTO chat_log(user_id,question,intent,ok,created_at) VALUES(?,?,?,?,?)', req.user.id, `[sheet] ${String(req.file?.originalname || '').slice(0, 80)}`, `sheet_${out.type}`, 1, now());
+  res.json(out);
+}));
 /** Does this workspace's own switch let its data go to the extra AI provider? Shown to the workspace admin in Settings. */
 r.get('/extra-ai', (_req, res) => { const s = tenantDataStatus(currentTenant()?.id); res.json({ on: s.effective, since: s.on ? s.at : null }); });
 

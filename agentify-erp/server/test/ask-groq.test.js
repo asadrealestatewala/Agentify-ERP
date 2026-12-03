@@ -59,7 +59,7 @@ test('Groq: key, order, privacy, 429 fallback, pictures, voice and activity', as
   const ask = (question, extra = {}) => a('POST', '/api/assistant/ask', { question, ...extra });
   const q = 'reel voiceover credits limit';
 
-  assert.deepEqual((await a('GET', '/api/assistant/capabilities')).data, { stt: false, image: false });
+  assert.deepEqual((await a('GET', '/api/assistant/capabilities')).data, { stt: false, image: false, sheet: true });
   { const r0 = (await ask(q)).data; assert.equal(r0.engine, 'guide'); assert.ok(r0.notes.some((n) => /No AI engine is switched on/.test(n))); }
 
   assert.equal((await as(owner, 'PUT', '/ai/groq', { key: 'nope' })).status, 400);
@@ -100,7 +100,7 @@ test('Groq: key, order, privacy, 429 fallback, pictures, voice and activity', as
   assert.equal(last.model, 'meta-llama/llama-4-scout-17b-16e-instruct'); assert.equal(last.messages[last.messages.length - 1].content[1].type, 'image_url');
   assert.equal((await ask('x', { image: 'data:text/html;base64,AAAA' })).status, 400);
 
-  assert.deepEqual((await a('GET', '/api/assistant/capabilities')).data, { stt: true, image: true });
+  assert.deepEqual((await a('GET', '/api/assistant/capabilities')).data, { stt: true, image: true, sheet: true });
   const audio = Buffer.from('a'.repeat(500)).toString('base64');
   const t = await a('POST', '/api/assistant/transcribe', { audio, mime: 'audio/webm;codecs=opus', lang: 'ur' });
   assert.equal(t.status, 200); assert.equal(t.data.text, 'how do I make a reel'); assert.equal(sttCalls.length, 1);
@@ -108,7 +108,7 @@ test('Groq: key, order, privacy, 429 fallback, pictures, voice and activity', as
   assert.ok(platformDb().prepare("SELECT 1 FROM ai_usage WHERE purpose='ask_voice' AND provider='groq'").get());
 
   await as(owner, 'PUT', '/ai/groq', { enabled: false });
-  assert.deepEqual((await a('GET', '/api/assistant/capabilities')).data, { stt: false, image: false });
+  assert.deepEqual((await a('GET', '/api/assistant/capabilities')).data, { stt: false, image: false, sheet: true });
   assert.equal((await a('POST', '/api/assistant/transcribe', { audio })).status, 400);
   resetRateLimit(); const n = groqCalls.length; await ask(`${q} four`); assert.equal(groqCalls.length, n);
   assert.match((await ask('what is this', { image: PNG })).data.answer, /need Groq/);

@@ -248,6 +248,22 @@ r.post('/contacts/import', can('crm', 'create'), asyncH((req, res) => {
   const rows = req.body.rows;
   if (!Array.isArray(rows) || !rows.length) throw bad('No rows to import');
   if (rows.length > 5000) throw bad('Import is limited to 5000 rows at a time');
+  res.json(importContacts(rows, req));
+}));
+
+/** Why one sheet row would not become a contact (null = it would), without saving anything. Used by Ask's sheet preview. */
+export function checkContactRow(row, req) {
+  try {
+    const d = normalise({ ...row }, req);
+    if (!d.full_name) return 'No name';
+    if (d.phone && get('SELECT 1 FROM contacts WHERE phone=?', d.phone)) return `Phone ${d.phone} is already in Contacts`;
+    if (d.email && get('SELECT 1 FROM contacts WHERE email=?', d.email)) return `Email ${d.email} is already in Contacts`;
+    return null;
+  } catch (e) { return e.message; }
+}
+
+/** Create contacts from rows of contact fields; duplicates (same phone or email) and rows without a name are skipped. */
+export function importContacts(rows, req) {
   const stage = get(`SELECT id FROM lookups WHERE type='lead_stage' AND active=1 ORDER BY sort_order LIMIT 1`)?.id;
   const mgr = get(`SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id WHERE r.name='Sales Manager' AND u.active=1 LIMIT 1`)?.id ?? null;
   let created = 0, skipped = 0; const errors = [];
@@ -267,8 +283,8 @@ r.post('/contacts/import', can('crm', 'create'), asyncH((req, res) => {
     });
   });
   audit(req, 'Imported contacts', 'contact', null, `${created} created, ${skipped} skipped`);
-  res.json({ created, skipped, errors: errors.slice(0, 20) });
-}));
+  return { created, skipped, errors: errors.slice(0, 20) };
+}
 
 /** The full customer / lead workspace — one call, everything linked. */
 r.get('/contacts/:id(\\d+)/workspace', can('crm', 'view'), asyncH((req, res) => {

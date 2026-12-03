@@ -251,6 +251,26 @@ export const GUIDES = {
     ],
     internal: ['Engine: Claude (anthropicGateway, kind "ask", default claude-sonnet-5-5, console Ask model field) first in the Ask engine order, ticked by ask_claude_enabled. With Claude ready, Claude handles EVERY question (askClaudeAgent): data_report (the rule reports in assistant.js), search_help and find_records are its tools; rules + other engines only when Claude fails. Actions: shared/help/askActions.js, validated by cleanAction and posted from the client with the user\'s own session.'],
   },
+  'ask-attachments': {
+    title: 'Ask: import a sheet or explain a screenshot', since: 'v1.152', module: 'Ask',
+    who: 'Everyone who can use Ask. Sheets only go where your role may add records (leads need CRM create, properties need Properties create, the rent register needs Payments create).',
+    keywords: ['ask', 'attach', 'sheet', 'excel', 'xlsx', 'csv', 'import', 'upload', 'spreadsheet', 'bulk', 'screenshot', 'picture', 'error', 'problem', 'not working', 'tenants sheet', 'leads sheet', 'inventory sheet'],
+    steps: [
+      'Open Ask and press the attach button next to the microphone. Choose an Excel (.xlsx) or CSV sheet, or a screenshot.',
+      'For a sheet, you can type what it is (for example "my tenants for November") or just press Send. Nothing is saved yet.',
+      'Ask says what the sheet holds (leads and contacts, properties, or the rent register) and which column goes to which field, even when your column names are unusual or in Urdu. Change the type or any column if it is wrong.',
+      'Every row is checked like the normal screens do: rows that are ready, and rows with a problem (no name, a duplicate phone, a project that does not exist yet) and why.',
+      'Press Import. Only the ready rows are added, with your own login. Fix the problem rows in your sheet and attach it again to add them.',
+      'For a screenshot, ask what is wrong (or just press Send). Ask reads the error on the screen, explains it in plain words and gives the steps to fix it with the menu path.',
+    ],
+    limits: ['Sheets: Excel .xlsx or CSV, up to 5 MB and 1,000 rows, first sheet with data only. Save old .xls files as .xlsx first.', 'Properties are added as drafts; publish them from Properties when ready. A project must already exist in Projects.', 'To read your column names, the AI sees the column headers and only the shape of a few values (for example 9999-9999999), never your clients\' names or numbers.', 'If a screenshot shows an error on our side (a page that will not load, "something went wrong"), Ask tells you and points you to Help & Support to raise a ticket with the screenshot. Hide passwords and card numbers before you attach one.'],
+    faq: [
+      { q: 'Why were some rows skipped?', a: 'They had a problem shown in the preview, such as a phone number already in Contacts or a missing name. Fix them in the sheet and attach it again; rows already imported are not added twice.' },
+      { q: 'Ask chose the wrong kind of sheet.', a: 'Change "This sheet is" at the top of the card. Ask matches the columns again for that kind.' },
+      { q: 'Can I undo an import?', a: 'Imported records are normal records. Delete the ones you do not want from Contacts, Draft Properties or the lease screen; the audit log shows what was imported.' },
+    ],
+    internal: ['Code: server/src/services/askSheets.js (POST /api/assistant/sheet, multipart; commit=1 re-reads the file, re-checks perms, never calls Claude). Mapping: Claude (purpose ask_sheet, feature ask_assistant budget) sees header rows plus maskValue() shapes; fallback is matchColumns() on usual names. Rent rows reuse rentRegister planImport/commitImport; contacts reuse crm.js importContacts/checkContactRow; properties reuse properties.js createProperty/checkPropertyRow. Screenshots: askClaudeAgent gets an image block (purpose ask_image); Groq vision stays the fallback. Audit: "Imported a sheet through Ask".'],
+  },
   'ask-ai-help': {
     title: 'Ask: AI answers from our guides', since: 'v1.67', module: 'Ask',
     who: 'Everyone who can use Ask; shown where AI is switched on for the workspace',
