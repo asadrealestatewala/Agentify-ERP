@@ -130,7 +130,7 @@ r.get('/customer/:id(\\d+)', can('customers', 'view'), asyncH((req, res) => {
   const idle = lastTouch ? daysBetween(lastTouch.slice(0, 10), t) : null;
   const hasCnicDoc = docs.some((d) => /cnic|identity|id card/i.test(`${d.category} ${d.name}`));
   const badFile = confirmed.find((s) => s.file_status && s.file_status !== 'Active');
-  let nba = { tone: 'ok', title: 'All good — nothing needs attention right now.', kind: 'none' };
+  let nba = { tone: 'ok', title: 'No action needed at the moment.', kind: 'none' };
   if (oldest) nba = { tone: 'bad', kind: 'overdue', title: `Installment overdue by ${daysBetween(oldest.due_date, t)} days — ${moneyText(overdueAmt)} outstanding`, detail: 'Send a friendly reminder, then record the payment as soon as it arrives.', amount: overdueAmt, days: daysBetween(oldest.due_date, t), due_date: oldest.due_date, sale_no: oldest.sale_no, sale_id: oldest.sale_id };
   else if (badFile) nba = { tone: 'bad', kind: 'file', title: `File ${badFile.registration_no || badFile.sale_no} is ${badFile.file_status}`, detail: 'Review the file status with the customer and update it once resolved.', sale_id: badFile.id };
   else if (upcoming[0] && daysBetween(t, upcoming[0].due_date) <= 7) nba = { tone: 'warn', kind: 'due', title: `Next installment of ${moneyText((upcoming[0].amount - upcoming[0].paid))} is due ${upcoming[0].due_date === t ? 'today' : `in ${daysBetween(t, upcoming[0].due_date)} days`}`, detail: 'A heads-up message now avoids a late payment.', amount: upcoming[0].amount - upcoming[0].paid, due_date: upcoming[0].due_date, sale_no: upcoming[0].sale_no, sale_id: upcoming[0].sale_id };

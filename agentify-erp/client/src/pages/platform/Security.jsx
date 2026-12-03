@@ -79,7 +79,7 @@ export function AdminsPage() {
               <option value="temp_password">Welcome message with a temporary password</option>
             </select>
           </Field>
-          <p className="muted">{add.method === 'temp_password' ? 'We create the account with a one-time password, email the sign-in steps and show you the same message to copy. At first sign-in they must choose their own password and receive a recovery code.' : 'They get a one-time link (valid 72 hours) to choose their own password. Nobody else ever knows it.'}</p>
+          <p className="muted">{add.method === 'temp_password' ? 'We create the account with a one-time password, email the sign-in steps and show you the same message to copy. At first sign-in they must choose their own password and receive a recovery code.' : 'They get a one-time link (valid 72 hours) to choose their own password. It stays private to them.'}</p>
           <Field label="Name"><TextInput value={add.name} onChange={(v) => setAdd({ ...add, name: v })} /></Field>
           <Field label="Email" required><TextInput type="email" value={add.email} onChange={(v) => setAdd({ ...add, email: v })} /></Field>
           <Field label="Role" hint="Give the smallest role that lets them do their job."><select className="input" value={add.role} onChange={(e) => setAdd({ ...add, role: e.target.value })}>{Object.entries(d.roles).map(([k, r]) => <option key={k} value={k}>{r.label}</option>)}</select></Field>
@@ -178,7 +178,7 @@ export function AuditPage() {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value, page: 0 });
   return (
     <>
-      <PageTitle title="Audit log" sub="Every change made in this console, who made it, from where and why. Entries cannot be edited or deleted.">
+      <PageTitle title="Audit log" sub="A history of console activity: the action, the staff member, their IP address and the reason they gave. Nobody can change or remove a line once it is written.">
         <button className="btn sm" onClick={exportCsv} disabled={!d?.total}>Export CSV</button>
       </PageTitle>
       <Card flush title={d ? `${d.total} entr${d.total === 1 ? 'y' : 'ies'}` : 'Loading'} actions={<>
@@ -240,7 +240,7 @@ export function MaintenancePage() {
           </tbody></table></div>
         )}
       </FoldCard>
-      {ask && <ConfirmDialog title="Close every workspace?" danger confirmLabel="Start maintenance" reason message="All customers lose access until you end maintenance here. The reason is kept in the audit log." onCancel={() => setAsk(false)} onConfirm={(reason) => set(true, reason)} />}
+      {ask && <ConfirmDialog title="Close every workspace?" danger confirmLabel="Start maintenance" reason message="All customers lose access until you end maintenance here. Your reason is saved to the audit log." onCancel={() => setAsk(false)} onConfirm={(reason) => set(true, reason)} />}
     </>
   );
 }

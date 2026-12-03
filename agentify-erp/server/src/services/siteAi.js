@@ -144,7 +144,7 @@ ${Object.entries(DESCRIBE).map(([k, v]) => `- ${k}: ${v}`).join('\n')}
 Allowed fonts: ${SITE_FONTS.join(', ')}
 
 Return JSON exactly like:
-{"theme":{"primary":"#0f766e","accent":"#f59e0b","dark":"#0a3d3a","soft":"#f4f7f6","font_heading":"Poppins","font_body":"Inter","radius":12},
+{"theme":{"primary":"#0e7c6b","accent":"#f59e0b","dark":"#0a3d3a","soft":"#f4f7f6","font_heading":"Poppins","font_body":"Inter","radius":12},
  "seo":{"title":"...up to 60 characters","description":"...up to 150 characters"},
  "sections":[{"type":"hero","props":{"headline":"...","subheadline":"...","show_search":true,"height":"tall"}}, {"type":"services","props":{"title":"...","items":[{"icon":"residential","title":"...","text":"...","href":"/site/properties"}]}}]}`;
 }

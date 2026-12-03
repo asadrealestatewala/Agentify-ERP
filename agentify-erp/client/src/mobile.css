@@ -1,4 +1,4 @@
-/* ---------- Phones: calmer screens (360-430px) ----------
+/* ---------- Phones: simpler screens (360-430px) ----------
    Keeps the brand look; only spacing, stacking and what sits on top of the content change. */
 @media (max-width: 800px) {
   /* the page always ends above the floating tab bar, including on phones with a gesture bar */

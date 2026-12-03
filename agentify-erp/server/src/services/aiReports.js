@@ -1,4 +1,4 @@
-// "Report" on an AI result: people flag wrong, unsafe or poor answers; the console lists them (AI page > Reported AI answers).
+// "Report" on an AI result: people flag wrong, unsafe or poor answers; the console lists them (AI page > Flagged AI answers).
 import { ensureTable } from './aiUsage.js';
 import { bad } from '../util.js';
 

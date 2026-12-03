@@ -45,7 +45,7 @@ export function cleanSectionStyle(style) {
       if (def[1] === 'bool') o[k] = !!v;
       else if (def[1] === 'num') { const n = Number(v); if (!Number.isFinite(n)) throw new Error(`${def[0]} must be a number`); o[k] = Math.min(def[3], Math.max(def[2], Math.round(n))); }
       else if (def[1] === 'align') { if (!['left', 'center', 'right'].includes(v)) throw new Error('Text alignment must be left, centre or right'); o[k] = v; }
-      else if (def[1] === 'color') { if (!HEX.test(String(v))) throw new Error('Background colour must be a hex value like #0f766e'); o[k] = v; }
+      else if (def[1] === 'color') { if (!HEX.test(String(v))) throw new Error('Background colour must be a hex value like #0e7c6b'); o[k] = v; }
       else if (def[1] === 'image') { if (!IMG.test(String(v))) throw new Error('Background image must be an uploaded image or an https:// link'); o[k] = String(v); }
     }
     if (Object.keys(o).length) out[d] = o;

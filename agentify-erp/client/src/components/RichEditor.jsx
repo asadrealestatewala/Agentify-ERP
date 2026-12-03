@@ -6,7 +6,7 @@ import { Modal } from './ui.jsx';
 
 export const EDITOR_FONTS = ['Inter', 'Poppins', 'Roboto', 'Open Sans', 'Montserrat', 'Lato', 'Nunito', 'Playfair Display', 'Merriweather', 'DM Sans', 'Manrope', 'Raleway', 'Work Sans', 'Source Sans 3', 'Georgia', 'Times New Roman', 'Arial', 'Courier New'];
 const SIZES = [['12px', 'Small'], ['14px', '14'], ['16px', 'Normal'], ['18px', '18'], ['20px', 'Large'], ['24px', 'X-large'], ['28px', '28'], ['32px', 'Huge'], ['40px', 'Display']];
-const PALETTE = ['#111827', '#0f766e', '#b91c1c', '#c2410c', '#a16207', '#15803d', '#1d4ed8', '#7e22ce', '#6b7280', '#ffffff'];
+const PALETTE = ['#111827', '#0e7c6b', '#b91c1c', '#c2410c', '#a16207', '#15803d', '#1d4ed8', '#7e22ce', '#6b7280', '#ffffff'];
 const HIGHLIGHTS = ['#fff3a3', '#d1fae5', '#fde2e2', '#dbeafe', '#ede9fe', '#ffe4c7'];
 const imgSrc = (p) => (!p ? '' : /^(https?:|\/)/.test(p) ? p : `/uploads/${p}`);
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

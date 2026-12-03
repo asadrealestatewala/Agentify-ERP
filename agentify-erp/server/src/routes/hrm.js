@@ -233,7 +233,7 @@ function parseTime(t) { if (!t) return null; const m = /^(\d{1,2}):(\d{2})/.exec
 function markAttendance({ employee_id, date = today(), check_in, check_out, status }) {
   if (!get('SELECT 1 FROM employees WHERE id=?', employee_id)) throw bad('Employee not found');
   if (status && !ATTENDANCE_STATUS.includes(status)) throw bad(`Status must be one of ${ATTENDANCE_STATUS.join(', ')}`);
-  if (date > today()) throw bad('Attendance cannot be marked for a future date');
+  if (date > today()) throw bad('You can only record attendance for today or earlier');
   const start = parseTime(getSetting('work_start', '09:00')), end = parseTime(getSetting('work_end', '18:00'));
   const ci = parseTime(check_in), co = parseTime(check_out);
   const late = ci != null ? Math.max(0, ci - start) : 0, early = co != null ? Math.max(0, end - co) : 0;

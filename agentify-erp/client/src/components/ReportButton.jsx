@@ -1,4 +1,4 @@
-// "Report" under an AI result: flags it wrong, unsafe or poor. Agentify reviews these in the console (AI > Reported AI answers).
+// "Report" under an AI result: flags it wrong, unsafe or poor. Agentify reviews these in the console (AI > Flagged AI answers).
 import { useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../context.jsx';

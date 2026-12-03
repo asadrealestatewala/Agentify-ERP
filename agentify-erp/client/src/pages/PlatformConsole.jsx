@@ -110,10 +110,10 @@ function FirstPassword({ token, onDone, onMfa }) {
   return (
     <form onSubmit={go}>
       {err && <div className="alert err">{err}</div>}
-      <p className="muted">Your temporary password worked once. Choose your own password to continue.</p>
+      <p className="muted">The temporary password has done its job. Set a private one to carry on.</p>
       <Field label="New password" hint="10+ characters using at least three of: lower case, capitals, digits, symbols."><PasswordInput autoComplete="new-password" value={f.password} onChange={(v) => setF({ ...f, password: v })} autoFocus /></Field>
       <Field label="Repeat new password"><PasswordInput autoComplete="new-password" value={f.confirm} onChange={(v) => setF({ ...f, confirm: v })} /></Field>
-      <button className="btn primary" style={{ width: '100%' }}>Save password and continue</button>
+      <button className="btn primary" style={{ width: '100%' }}>Set my password</button>
     </form>
   );
 }
@@ -267,9 +267,9 @@ function SignIn({ onDone }) {
   };
   return (
     <div className="empty" style={{ paddingTop: 80 }}>
-      {change ? <div style={{ width: 340, maxWidth: '92vw', textAlign: 'left' }}><h2 style={{ textAlign: 'center' }}>Choose your own password</h2><FirstPassword token={change} onDone={onDone} onMfa={(t) => { setChange(null); setMfa(t); setCode(''); }} /></div> :
-      forgot ? <div style={{ width: 340, textAlign: 'left' }}><h2 style={{ textAlign: 'center' }}>Reset password</h2><ForgotPassword onBack={() => setForgot(false)} /></div> :
-      <form onSubmit={go} style={{ width: 340, textAlign: 'left' }}>
+      {change ? <div style={{ margin: '0 auto', width: 340, maxWidth: '92vw', textAlign: 'left' }}><h2 style={{ textAlign: 'center' }}>Choose your own password</h2><FirstPassword token={change} onDone={onDone} onMfa={(t) => { setChange(null); setMfa(t); setCode(''); }} /></div> :
+      forgot ? <div style={{ margin: '0 auto', width: 340, textAlign: 'left' }}><h2 style={{ textAlign: 'center' }}>Reset password</h2><ForgotPassword onBack={() => setForgot(false)} /></div> :
+      <form onSubmit={go} style={{ margin: '0 auto', width: 340, textAlign: 'left' }}>
         <h2 style={{ textAlign: 'center' }}>Platform console</h2>
         {err && <div className="alert err">{err}</div>}
         {mfa ? <Field label="Authenticator code" hint="Or one of your recovery codes."><TextInput autoComplete="one-time-code" value={code} onChange={setCode} autoFocus /></Field> : <>

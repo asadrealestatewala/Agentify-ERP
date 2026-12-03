@@ -8,15 +8,15 @@ import EmailCodeStep from '../components/EmailCodeStep.jsx';
 import { RecoveryCode } from '../components/FirstPassword.jsx';
 
 /** Shared frame for the account pages (signup, forgot/reset password, accept invitation). */
-function Shell({ eyebrow, title, lead, children, side }) {
+function Shell({ title, lead, children, side }) {
   return (
     <div className="auth2">
       <div className="auth2-copy">
         <div className="brand"><div className="brand-mark"><Icon name="home" size={18} stroke={2.2} /></div><div className="brand-name">Agentify ERP<small>Real estate, end to end</small></div></div>
-        <div className="eyebrow"><i />{eyebrow}</div>
         <h1>{title}</h1>
         {lead && <p>{lead}</p>}
         {side}
+        <div className="auth2-foot">Agentify ERP · real estate and construction software</div>
       </div>
       <div className="auth2-card stack">{children}</div>
     </div>
@@ -73,7 +73,7 @@ export function Signup() {
   }, [done]);
   if (done) {
     return (
-      <Shell eyebrow="You’re in" title={<>Your workspace is <em>ready.</em></>} lead="Your company has its own private database. Sign in with the email and password you just chose.">
+      <Shell title={<>Your workspace is <em>ready.</em></>} lead="Your company has its own private database. Sign in with the email and password you just chose.">
         <h2>{done.tenant.name}</h2>
         <div className="muted">Free trial until {String(done.tenant.trial_ends_at || '').slice(0, 10)}. We emailed you a link to confirm your address.</div>
         {unreachable && <div className="alert warn" role="alert">Your workspace was created at <b>{String(done.login_url || '').replace(/^https?:\/\//, '')}</b>, but that address cannot be opened from this browser yet. Check that a wildcard address (like <b>*.localhost</b>) points at this computer, or open it by its IP. Your data is safe.</div>}
@@ -84,7 +84,7 @@ export function Signup() {
     );
   }
   return (
-    <Shell eyebrow="Start free" title={<>Run your whole real estate business <em>in one place.</em></>}
+    <Shell title={'Set up a workspace for your agency or builder business in a few minutes.'}
       lead="CRM, sales, installments, accounting, HR, vendors and your own website. Set up your company in a minute."
       side={<div className="auth2-feats">{[['users', 'blue', 'Leads & CRM'], ['badge', 'violet', 'Sales & bookings'], ['wallet', 'green', 'Accounts & vouchers'], ['briefcase', 'orange', 'HR & attendance']].map(([ic, tone, l]) => <div key={l} className="auth2-feat"><span className={`ic-tile sm ic-${tone}`}><Icon name={ic} size={15} /></span>{l}</div>)}</div>}>
       <form className="stack" onSubmit={submit}>
@@ -162,7 +162,7 @@ export function ForgotPassword() {
   const [busy, setBusy] = useState(false);
   const submit = async (e) => { e.preventDefault(); setBusy(true); setErr(''); try { await api.post('/api/auth/forgot-password', { email }); setSent(true); } catch (er) { setErr(er.message); } finally { setBusy(false); } };
   return (
-    <Shell eyebrow="Account help" title={<>Forgot your password? <em>It happens.</em></>} lead="Enter your work email and we’ll send you a one-time link to choose a new password.">
+    <Shell title={<>Forgot your password? <em>It happens.</em></>} lead="Enter your work email and we’ll send you a one-time link to choose a new password.">
       {byCode ? <RecoverWithCode onBack={() => setByCode(false)} /> : sent ? (
         <><h2>Check your email</h2><div className="muted">If an account exists for <b>{email}</b>, a reset link is on its way. It works once and expires in 2 hours.</div><Link className="btn" to="/login">Back to sign in</Link></>
       ) : (
@@ -193,7 +193,7 @@ export function ResetPassword() {
     try { await api.post('/api/auth/reset-password', { token, password: pw }); setOk(true); setTimeout(() => nav('/login', { replace: true }), 1800); } catch (er) { setErr(er.message); } finally { setBusy(false); }
   };
   return (
-    <Shell eyebrow="Account help" title={<>Choose a <em>new password.</em></>} lead="You’ll be signed out of every other device once it’s changed.">
+    <Shell title={<>Choose a <em>new password.</em></>} lead="You’ll be signed out of every other device once it’s changed.">
       {ok ? <><h2>Password changed</h2><div className="muted">Taking you to sign in…</div></> : (
         <form className="stack" onSubmit={submit}>
           <div><h2>New password</h2></div>
@@ -214,7 +214,7 @@ export function VerifyEmail() {
   const [msg, setMsg] = useState('');
   useEffect(() => { api.post('/api/auth/verify-email', { token }).then(() => setState('ok')).catch((e) => { setMsg(e.message); setState('err'); }); }, [token]);
   return (
-    <Shell eyebrow="Email" title={state === 'ok' ? <>Email <em>confirmed.</em></> : state === 'err' ? <>That link <em>did not work.</em></> : <>Confirming…</>}
+    <Shell title={state === 'ok' ? <>Email <em>confirmed.</em></> : state === 'err' ? <>That link <em>did not work.</em></> : <>Confirming…</>}
       lead={state === 'ok' ? 'Thank you. You can sign in and invite your team.' : state === 'err' ? msg : 'One moment.'}>
       {state !== 'working' && <Link className="btn primary" to="/login">Go to sign in</Link>}
     </Shell>
@@ -239,7 +239,7 @@ export function AcceptInvite() {
   };
   if (!info && !bad) return <Loading />;
   return (
-    <Shell eyebrow="Invitation" title={info ? <>Join <em>{info.company}.</em></> : <>This invitation <em>isn’t valid.</em></>} lead={info ? `You’ve been invited as ${info.role}. Choose a password to get started.` : undefined}>
+    <Shell title={info ? <>Join <em>{info.company}.</em></> : <>This invitation <em>isn’t valid.</em></>} lead={info ? `You’ve been invited as ${info.role}. Choose a password to get started.` : undefined}>
       {bad ? <><h2>Invitation unavailable</h2><div className="alert err">{bad}</div><Link className="btn" to="/login">Go to sign in</Link></> : (
         <form className="stack" onSubmit={submit}>
           <div><h2>Create your account</h2><div className="muted" style={{ marginTop: 4 }}>{info.email}</div></div>

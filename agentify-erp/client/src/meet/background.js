@@ -10,7 +10,7 @@ function loadScript() {
   }));
 }
 
-/** mode: 'blur' | a CSS colour like '#0f766e'. Returns { track, stop } where track is the processed camera video. */
+/** mode: 'blur' | a CSS colour like '#0e7c6b'. Returns { track, stop } where track is the processed camera video. */
 export async function applyBackground(cameraStream, mode, width = 640, height = 360) {
   await loadScript();
   const video = document.createElement('video');

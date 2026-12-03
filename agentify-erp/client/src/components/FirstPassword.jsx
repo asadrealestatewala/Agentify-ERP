@@ -35,11 +35,11 @@ export default function FirstPassword({ token, onSession }) {
   if (out) return <><h2>Save your recovery code</h2><RecoveryCode code={out.recovery_code} onContinue={() => { const { recovery_code, ...rest } = out; onSession(rest); }} /></>;
   return (
     <form className="stack" onSubmit={submit}>
-      <div><h2>Choose your own password</h2><div className="muted">Your temporary password worked once. Pick a password only you know.</div></div>
+      <div><h2>Choose your own password</h2><div className="muted">The temporary password has done its job. Now set a private one for your account.</div></div>
       {err && <div className="alert err" role="alert">{err}</div>}
       <Field label="New password" hint="At least 8 characters." required><PasswordInput autoFocus autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required /></Field>
       <Field label="Repeat new password" required><PasswordInput autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required /></Field>
-      <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save password and continue'}</button>
+      <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Set my password'}</button>
     </form>
   );
 }

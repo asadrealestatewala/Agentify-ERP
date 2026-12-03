@@ -11,7 +11,7 @@ const jget = async (url) => { const r = await fetch(url, { credentials: 'same-or
 const jpost = async (url, body) => { const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'ERP' }, body: JSON.stringify(body || {}) }); const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.error || 'Something went wrong'), { status: r.status }); return d; };
 const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const COLORS = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7'];
-const BACKGROUNDS = [['none', 'No effect'], ['blur', 'Blur'], ['#0f766e', 'Teal'], ['#1e3a8a', 'Navy'], ['#9a3412', 'Warm']];
+const BACKGROUNDS = [['none', 'No effect'], ['blur', 'Blur'], ['#0e7c6b', 'Teal'], ['#1e3a8a', 'Navy'], ['#9a3412', 'Warm']];
 
 function Video({ stream, muted, mirror, contain, onRef, className }) {
   const ref = useRef(null);

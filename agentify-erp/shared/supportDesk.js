@@ -19,7 +19,7 @@ export const DEFAULT_SLA = { urgent: [60, 480], high: [240, 1440], normal: [480,
 export const ATTACH_LIMITS = { files: 3, bytes: 450 * 1024, types: ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'] };
 
 const EN = {
-  title: 'Help & Support', sub: 'Ask our support team a question or report a problem. We reply here and by e-mail.',
+  title: 'Help & Support', sub: 'Ask our support team a question or report a problem. Our answers show up here and in your inbox.',
   new: 'New ticket', mine: 'My tickets', workspace: 'Workspace tickets', all: 'All', number: 'No.', requester: 'From', updated: 'Last update',
   subject: 'Subject', category: 'Category', priority: 'Priority', message: 'Message', message_hint: 'Tell us what happened, what you were doing and which page you were on.',
   attach: 'Attach files', attach_hint: 'Up to 3 files, images or PDF, 450 KB each.', download: 'Download',

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { isValidElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import Icon from './Icon.jsx';
@@ -22,7 +22,7 @@ export const Empty = ({ children, icon = 'file', title, hint, action, to }) => (
         {title && <div className="empty-title">{title}</div>}
         {(hint || children) && <div className="empty-hint">{hint || children}</div>}
         {to && <Link className="btn primary" to={to.href}>{to.label}</Link>}
-        {action && <button className="btn primary" onClick={action.onClick}>{action.label}</button>}
+        {action && (isValidElement(action) ? action : <button className="btn primary" onClick={action.onClick}>{action.label}</button>)}
       </>
     ) : (children ?? 'Nothing here yet.')}
   </div>

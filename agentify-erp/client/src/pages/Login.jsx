@@ -53,16 +53,16 @@ export default function Login({ portal = false, vendor = false, developer = fals
       setChange(null);
       if (u.mfa_required) { setMfa(u.mfa_token); setCode(''); } else if (u.otp_required) { setOtp({ token: u.otp_token, hint: u.email_hint }); setCode(''); } else { await adopt(u); nav('/', { replace: true }); }
     };
-    return <div className="auth2"><div className="auth2-card stack" style={{ margin: '40px auto', maxWidth: 420 }}><FirstPassword token={change} onSession={next} /></div></div>;
+    return <div className="auth2" style={{ gridTemplateColumns: '1fr' }}><div className="auth2-card stack" style={{ margin: '40px auto', maxWidth: 420 }}><FirstPassword token={change} onSession={next} /></div></div>;
   }
   return (
     <div className="auth2">
       <div className="auth2-copy">
         <div className="brand">{own && brand.logo ? <img src={/^(https?:|data:|\/)/.test(brand.logo) ? brand.logo : `/uploads/${brand.logo}`} alt="" style={{ height: 40, maxWidth: 160, objectFit: 'contain' }} /> : <div className="brand-mark"><Icon name="home" size={18} stroke={2.2} /></div>}<div className="brand-name">{brand.name}<small>{developer ? 'Developer portal' : vendor ? 'Vendor portal' : portal ? 'Customer portal' : own ? '' : 'ERP'}</small></div></div>
-        <div className="eyebrow"><i />{developer ? 'Developer portal' : vendor ? 'Vendor portal' : portal ? 'Customer portal' : staff ? 'Team sign in' : own ? 'Welcome' : 'One connected system'}</div>
-        <h1>{developer ? <>Your plots, bookings and customer payments — <em>in one calm place.</em></> : vendor ? <>Your payments, ledger and new contracts — <em>in one calm place.</em></> : portal ? <>Your property, payments and progress — <em>in one calm place.</em></> : own ? (staff ? <>Welcome back, <em>team.</em></> : <>Welcome to <em>{brand.name}.</em></>) : <>From lead to ledger, <em>in one calm place.</em></>}</h1>
+        <h1>{developer ? 'Follow the files sold on your plots and what each buyer has paid.' : vendor ? 'See what you have been paid, what is still due and which contracts are open.' : portal ? 'Check your property, your installments and the latest site photos at any time.' : own ? (staff ? `Welcome back to ${brand.name}.` : `Welcome to ${brand.name}.`) : 'Every lead, booking and voucher, tracked from the first call to the final payment.'}</h1>
         <p>{developer ? 'Sign in to see the files sold on your plots, their payment schedules and what customers have paid. Customer contact details are never shown.' : vendor ? 'Sign in to see what you have been paid and what is still due, download your ledger, view your registration and bid on contracts the company announces.' : portal ? 'Sign in to see your purchased properties, installment schedule, receipts and the latest site updates.' : own ? (staff ? `Sign in to the ${brand.name} workspace.` : 'Customers and partners can reach their own portal below. Sign in with the email and password you were given.') : 'CRM, inventory, projects, installments, receipts, vendors, HR and accounting — all working together, on your desk and in your pocket.'}</p>
         {!(own && !portal) && <div className="auth2-feats">{FEATS.map(([ic, tone, l]) => <div key={l} className="auth2-feat"><span className={`ic-tile sm ic-${tone}`}><Icon name={ic} size={15} /></span>{l}</div>)}</div>}
+        {!own && <div className="auth2-foot">Agentify ERP · real estate and construction software</div>}
       </div>
       <form className="auth2-card stack" onSubmit={submit}>
         {native && !mfa && !otp && <div className="row" role="tablist" aria-label="Sign in as" style={{ gap: 6 }}>

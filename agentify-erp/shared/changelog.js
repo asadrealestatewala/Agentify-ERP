@@ -6,6 +6,15 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.156', date: '2026-12-03', title: 'New look for the sign-in pages',
+    items: [
+      { text: 'The sign-in pages for staff, customers, vendors and developers have a new layout: your logo and a short summary on a teal panel, with a simple sign-in form beside it. Password reset, sign-up and invitation pages use the same look.', where: 'Sign-in page' },
+      { text: 'Clearer wording on a few buttons and messages, for example "Set my password" on first sign-in, "Record who is in today" on the getting-started list, and new Dashboard captions for leave requests and a clear day.', where: 'First sign-in, Dashboard, Ask, Help & Support' },
+      { text: 'Help & Support: the New ticket button in the middle of an empty ticket list shows its label again.', where: 'Help & Support' },
+      { text: 'The console home page is now called Today: one to-do list (alerts plus payments, tickets, demo requests and health checks that are waiting), this month’s figures beside it, a module table and the latest console actions. Menu groups renamed to Start, Clients, Revenue, Marketing & help and Platform. Console wording rewritten for the AI page (cost note, master switch, per-workspace spend, Flagged AI answers), audit log, maintenance, brands list and health caption. Leftover teal shades in the code now use the Agentify brand teal (#0e7c6b), including the default website theme.', where: 'Console', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.155', date: '2026-12-03', title: 'Arrange your own menu',
     items: [
       { text: 'Arrange the menu the way you work: drag groups into your own order, hide what you never use and pin the pages you open every day to the top. Your menu follows you to every device, and Reset brings the default back.', where: 'Menu > Arrange my menu (bottom of the menu)', guide: 'arrange-menu' },

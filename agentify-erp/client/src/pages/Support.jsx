@@ -173,7 +173,7 @@ export default function Support() {
         </Card>
         {err && <Card><Empty icon="file" title={err} /></Card>}
         {!rows ? <Card><Loading rows={3} /></Card> : !rows.length ? (
-          <Card><Empty icon="chat" title={L('empty_title')} hint={L('empty_hint')} action={<button className="btn primary" onClick={() => setOpen(true)}>{L('new')}</button>} /></Card>
+          <Card><Empty icon="chat" title={L('empty_title')} hint={L('empty_hint')} action={{ label: L('new'), onClick: () => setOpen(true) }} /></Card>
         ) : (
           <Card flush>
             <div className="table-wrap"><table className="table" data-tour="support-list">

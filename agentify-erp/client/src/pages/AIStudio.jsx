@@ -67,7 +67,7 @@ function Ask() {
     <Card title={`Ask ${{ anthropic: 'Claude', openai: 'ChatGPT', gemini: 'Gemini', custom: 'your AI model' }[d.active]} about your business`}>
       <div style={{ minHeight: 220, maxHeight: 460, overflow: 'auto', display: 'grid', gap: 10, alignContent: 'start' }}>
         {!msgs.length && <div className="row wrap" style={{ gap: 8 }}>{SUGGESTIONS.map((s) => <button key={s} className="btn sm" onClick={() => ask(s)}>{s}</button>)}</div>}
-        {msgs.map((m, i) => <div key={i} style={{ justifySelf: m.role === 'user' ? 'end' : 'start', maxWidth: '85%', background: m.role === 'user' ? 'var(--primary, #0f766e)' : 'var(--surface-2, #f1f5f9)', color: m.role === 'user' ? '#fff' : 'inherit', padding: '8px 12px', borderRadius: 12, whiteSpace: 'pre-wrap' }}>{m.text}{m.tools?.length > 0 && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>Looked at: {[...new Set(m.tools.map((t) => t.name || t))].join(', ').replace(/_/g, ' ')}</div>}</div>)}
+        {msgs.map((m, i) => <div key={i} style={{ justifySelf: m.role === 'user' ? 'end' : 'start', maxWidth: '85%', background: m.role === 'user' ? 'var(--primary, #0e7c6b)' : 'var(--surface-2, #f1f5f9)', color: m.role === 'user' ? '#fff' : 'inherit', padding: '8px 12px', borderRadius: 12, whiteSpace: 'pre-wrap' }}>{m.text}{m.tools?.length > 0 && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>Looked at: {[...new Set(m.tools.map((t) => t.name || t))].join(', ').replace(/_/g, ' ')}</div>}</div>)}
         {busy && <div className="muted">Thinking…</div>}
         <div ref={end} />
       </div>

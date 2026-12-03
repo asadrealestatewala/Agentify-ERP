@@ -27,24 +27,24 @@ export function Allowed({ perm, children }) {
 /** Navigation: sections hold pages; each page is a hub whose tabs are the screens that used to be separate menu items.
  *  A tab is [label, path, permission]. Pages and tabs the signed-in user cannot use are hidden. Every old address still works. */
 export const NAV = [
-  { section: 'Overview', pages: [
-    { key: 'overview', label: 'Overview', icon: 'dashboard', tabs: [['Overview', '/platform', 'dashboard.view'], ['Alerts', '/platform/notifications', 'dashboard.view'], ["What's new", '/platform/whats-new', 'self']] },
+  { section: 'Start', pages: [
+    { key: 'overview', label: 'Today', icon: 'dashboard', tabs: [['Today', '/platform', 'dashboard.view'], ['Alerts', '/platform/notifications', 'dashboard.view'], ["What's new", '/platform/whats-new', 'self']] },
   ] },
-  { section: 'Customers', pages: [
+  { section: 'Clients', pages: [
     { key: 'ws', label: 'Workspaces', icon: 'building', tabs: [['Workspaces', '/platform/workspaces', 'workspaces.view'], ['Renewals & expiry', '/platform/expiry', 'workspaces.view'], ['Brands', '/platform/brands', 'workspaces.view'], ['Partner certificates', '/platform/certificates', 'workspaces.view']] },
     { key: 'leads', label: 'Leads & reviews', icon: 'user', tabs: [['Demo requests', '/platform/demo-requests', 'workspaces.view'], ['Customer reviews', '/platform/reviews', 'content.manage']] },
   ] },
-  { section: 'Money', pages: [
+  { section: 'Revenue', pages: [
     { key: 'billing', label: 'Billing', icon: 'wallet', tabs: [['Transactions & invoices', '/platform/transactions', 'billing.view'], ['Payment approvals', '/platform/payments', 'billing.view'], ['Reconciliation', '/platform/reconciliation', 'billing.view'], ['Billing mail', '/platform/billing/mail', 'billing.view'], ['Paddle', '/platform/billing/paddle', 'billing.configure'], ['Stripe', '/platform/billing/stripe', 'billing.configure'], ['Payment gateways', '/platform/billing/gateways', 'billing.configure'], ['Local accounts', '/platform/billing/accounts', 'billing.view']] },
     { key: 'plans', label: 'Plans', icon: 'layers', tabs: [['Plans, add-ons & coupons', '/platform/plans', 'billing.view'], ['Plan margins', '/platform/plans/margin', 'billing.view'], ['Launch offer', '/platform/plans/launch-offer', 'billing.view'], ['Storage & quotas', '/platform/storage', 'billing.view'], ['Subscription history', '/platform/subscriptions/history', 'billing.view']] },
     { key: 'reports', label: 'Reports', icon: 'chart', tabs: [['Platform report', '/platform/report', 'dashboard.view'], ['Revenue & subscriptions', '/platform/finance', 'finance.view'], ['AI', '/platform/ai-usage', 'finance.view'], ['Cost & profit', '/platform/profit', 'finance.view'], ['Website analytics', '/platform/analytics', 'analytics.view'], ['Reports & exports', '/platform/reports', 'dashboard.view']] },
   ] },
-  { section: 'Growth', pages: [
+  { section: 'Marketing & help', pages: [
     { key: 'website', label: 'Website & content', icon: 'globe', tabs: [['Landing page editor', '/platform/website/visual', 'content.manage'], ['Content, partners & legal', '/platform/website', 'content.manage'], ['Free websites', '/platform/free-sites', 'system.view'], ['Content calendar', '/platform/content', 'content.calendar'], ['Blog agent', '/platform/blog-agent', 'content.manage'], ['Social posting', '/platform/social-posting', 'finance.view'], ['Announcements & releases', '/platform/announcements', 'dashboard.view']] },
     { key: 'support', label: 'Support', icon: 'chat', tabs: [['Support desk', '/platform/support', 'support.manage'], ['Support knowledge', '/platform/support-knowledge', 'system.view']] },
     { key: 'mailbox', label: 'Mailbox', icon: 'mail', tabs: [['Inbox', '/platform/mailbox', 'mailbox.manage'], ['Sent log', '/platform/mailbox/sent', 'mailbox.manage'], ['Settings', '/platform/mailbox/settings', 'mailbox.manage'], ['Workspace email', '/platform/email', 'system.view']] },
   ] },
-  { section: 'System', pages: [
+  { section: 'Platform', pages: [
     { key: 'health', label: 'Health & backups', icon: 'bolt', tabs: [['System health', '/platform/health', 'system.view'], ['Maintenance & errors', '/platform/maintenance', 'system.view'], ['Backups', '/platform/backups', 'system.view']] },
     { key: 'setup', label: 'Setup', icon: 'settings', tabs: [['Platform setup', '/platform/setup', 'system.view'], ['Integrations', '/platform/integrations', 'system.view'], ['Regions', '/platform/regions', 'regions.support'], ['Mobile app', '/platform/mobile-app', 'system.view'], ['Template library', '/platform/library', 'library.manage'], ['Training videos', '/platform/training-videos', 'system.view']] },
     { key: 'team', label: 'Team & security', icon: 'shield', tabs: [['Console users & roles', '/platform/admins', 'admins.manage'], ['Two-factor sign-in', '/platform/security', 'self'], ['Active sessions', '/platform/security/sessions', 'self'], ['Sign-in history', '/platform/security/logins', 'audit.view'], ['Email safety', '/platform/security/email', 'system.view']] },
