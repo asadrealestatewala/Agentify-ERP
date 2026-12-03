@@ -1,4 +1,5 @@
-// Ask, second line: when the fast rules (assistant.js) cannot match a question, Gemini answers it from OUR help material only:
+// Ask, second line: when the fast rules (assistant.js) cannot match a question (and, when Claude is connected, for every how-to question),
+// the AI engines in askOrder answer it (Claude first: it also points at the right screen or tour and can offer a setup card) from OUR help material only:
 // guides, screen notes, system notes and release notes that the asker's tenant may read (never support-only `internal` notes and
 // never business data). If the material does not cover the question, the answer says so. Calls go through the AI gateway
 // (switches, daily limit, budget, metering).
@@ -20,6 +21,11 @@ import { assertSafeRequest } from './aiSafety.js';
 import { currentTenant } from '../context.js';
 import { bad } from '../util.js';
 import { detectLanguage, languageName, englishSearchText, answerMatchesLanguage } from '../../../shared/help/askTerms.js';
+import { TOURS } from '../../../shared/help/tours.js';
+import { actionsFor, cleanAction, actionsText } from '../../../shared/help/askActions.js';
+import { claudeMessage, claudeAskReady } from './anthropicGateway.js';
+import { hasPerm } from '../rbac.js';
+import { activationStatus } from './activation.js';
 
 const MAX_CHARS = 6500;
 const clip = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -159,7 +165,7 @@ export function templatedAnswer(mat, lang) {
   return { found: true, answer: lines.join('\n'), sources: [g?.title || sc?.title].filter(Boolean) };
 }
 
-const ENGINE_NAME = { groq: 'Groq', horde: 'Stable Horde', gemini: 'Gemini', freellmapi: 'FreeLLMAPI' };
+const ENGINE_NAME = { claude: 'Claude', groq: 'Groq', horde: 'Stable Horde', gemini: 'Gemini', freellmapi: 'FreeLLMAPI' };
 
 const lastTurns = (history) => (Array.isArray(history) ? history : []).slice(-3).flatMap((h) => {
   const q = clip(h?.q, 400), a = clip(h?.a, 700);
@@ -217,6 +223,52 @@ async function viaFreellm(q, ref, history, user, image, lang, strict, withData =
   return finish(text, lang);
 }
 
+
+// ---------------------------------------------------------------- Claude: answers anything about the system, shows where, offers to do it
+const CLAUDE_SYSTEM = `You are Ask, the helper built into Agentify ERP, a CRM and ERP for real estate and construction companies. Your job is to let this person learn and set up the system on their own, without a trainer.
+Use ONLY what is given with the question: REFERENCE MATERIAL (help guides, screen notes, system notes, release notes; blocks titled "Company info" are facts the company itself wrote; blocks titled "Workspace record" are rows from this company's own system that this person may see: quote their values exactly and never guess one), the MENU MAP (every screen with its address in square brackets), TOURS (guided walk-throughs), SETUP CHECKLIST and ACTIONS. Never invent screens, buttons, settings, prices, plans or steps. If none of it covers the question, set found to false and say so in one or two friendly sentences, pointing to Menu > Help & Support.
+Never discuss how Agentify itself is run: no platform console, staff tools, API keys, AI providers, models or costs. If asked, say it is not something you can help with.
+For "how do I" questions give short numbered steps with the menu path. For "how do I set up" or "what next" questions use the SETUP CHECKLIST: name the next unfinished steps in order.
+SHOW ME: when a tour or a menu screen fits, set "show_me" to {"tour": "<tour key>"} or {"path": "<address from the menu map>"}; otherwise null.
+DO IT FOR ME: when the person wants to create or set up something listed in ACTIONS (or asks you to do it for them), set "action" to {"key": "<action key>", "values": {...}} with only the values the person actually gave in this conversation; leave the rest out and never invent names, phone numbers or emails. Nothing is saved until the person checks the card and presses Save, so in "answer" say what you prepared and ask them to check it and press Save. One action at most; null when they did not ask for something to be created.
+OUTPUT: one JSON object only, no other text: {"found": true or false, "answer": "<plain text, under 180 words>", "show_me": null or {...}, "action": null or {...}}.`;
+
+const tourMap = () => Object.entries(TOURS).map(([k, t]) => `${k}: ${t.title}${t.path ? ` [${t.path}]` : ' (on any page)'}`).join('; ');
+const pathMap = () => { const seen = new Set(); return SCREENS.filter((s) => !seen.has(s.path) && seen.add(s.path)).map((s) => `${s.section} > ${s.label} [${s.path}]${SCREEN_NOTES[s.path] ? ` ${clip(SCREEN_NOTES[s.path], 60)}` : ''}`).join('; '); };
+const PATHS = () => new Set(SCREENS.map((s) => s.path));
+const canFor = (user) => (m, a) => !!user?.perms && hasPerm(user, m, a); // a console test has no workspace user: no actions
+/** The workspace's setup checklist in words (only for people who may change settings; the owner's view of what is left). */
+function setupText(user) {
+  try {
+    const t = currentTenant();
+    if (!t || !hasPerm(user, 'settings', 'view')) return '';
+    const st = activationStatus(t);
+    return st.steps.filter((x) => x.applicable).map((x) => `${x.done ? '[done]' : '[to do]'} ${x.label} (${x.hint}) [${x.link}]`).join('; ');
+  } catch { return ''; }
+}
+
+/** Show me: a known tour, or a menu address. Anything else is dropped. */
+export function cleanShow(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (raw.tour && TOURS[raw.tour]) return { tour: String(raw.tour), path: TOURS[raw.tour].path || null, label: TOURS[raw.tour].title };
+  const p = String(raw.path || '').split(/[?#]/)[0];
+  if (p && PATHS().has(p)) { const sc = SCREENS.find((s) => s.path === p); return { tour: null, path: p, label: `${sc.section} > ${sc.label}` }; }
+  return null;
+}
+
+async function viaClaude(q, ref, history, user, image, lang, strict) {
+  const turns = (Array.isArray(history) ? history : []).slice(-4).flatMap((h) => { const hq = clip(h?.q, 400), ha = clip(h?.a, 700); return hq && ha ? [{ role: 'user', content: hq }, { role: 'assistant', content: ha }] : []; });
+  const acts = actionsFor(canFor(user));
+  const setup = setupText(user);
+  const content = `${facts(user, true)}\n\nREFERENCE MATERIAL:\n${ref || '(nothing matched this question)'}\n\nMENU MAP: ${pathMap()}\n\nTOURS: ${tourMap()}\n\n${setup ? `SETUP CHECKLIST: ${setup}\n\n` : ''}ACTIONS:\n${acts.length ? actionsText(acts) : '(none for this person)'}\n\nQUESTION: ${q}${langLine(lang, strict)}`;
+  const { text } = await claudeMessage({ ...meta(user), kind: 'ask', system: `${CLAUDE_SYSTEM}\n${voice()} The answer text itself follows this voice.`, messages: [...turns, { role: 'user', content }], maxTokens: 1200, effort: 'low', timeout: 45_000 });
+  let d = null;
+  try { d = JSON.parse(String(text).match(/\{[\s\S]*\}/)?.[0] || ''); } catch { d = null; }
+  if (!d || typeof d.answer !== 'string') { const clean = cleanAnswer(text); return clean ? { found: true, answer: clean } : { bad: true, raw: String(text).slice(0, 400) }; }
+  if (d.found === false) return { ...notFound(lang), answer: clip(d.answer, 800) || notFound(lang).answer };
+  return { found: true, answer: d.answer, show: cleanShow(d.show_me), action: cleanAction(d.action, canFor(user)) };
+}
+
 const NUM = /\d[\d,]*(?:\.\d+)?/g;
 const nums = (t) => new Set((String(t).match(NUM) || []).map((x) => x.replace(/,/g, '').replace(/\.0+$/, '')));
 const SKIP_FRIENDLY = new Set(['help', 'howto', 'denied', 'empty', 'unknown', 'ai']);
@@ -268,14 +320,16 @@ export async function askAi(question, history, user, image = null) {
     const kw = await rewriteForSearch(q, user);
     if (kw) mat = material(kw, 'en');
   }
-  const readyAny = groqReady() || hordeReady() || freellmOn('chat') || (geminiAskEnabled() && !!geminiConfig().key);
+  const readyAny = claudeAskReady() || groqReady() || hordeReady() || freellmOn('chat') || (geminiAskEnabled() && !!geminiConfig().key);
   // nothing matched but the question is about this system (or in Urdu / Roman Urdu): the AI gets the menu map so it can still point to the right menu, or say it is not covered. Gibberish costs nothing.
+  // Claude gets the whole menu, tours and setup list anyway, so it can answer any question about the system
+  if (!mat.length && !co.length && !image && claudeAskReady() && q.trim().length >= 3) mat = [{ title: 'Menu map (every screen in the menu)', text: menuMap(), map: true }];
   if (!mat.length && !co.length && !image && readyAny && (lang !== 'en' || fixTypos(q).toLowerCase().split(/[^a-z]+/).some((w) => w.length >= 5 && vocab().has(w)))) mat = [{ title: 'Menu map (every screen in the menu)', text: menuMap(), map: true }];
   if (!mat.length && !co.length && !image) return null;
   if (limited(user.id)) return { refused: 'You are asking quickly. Please wait a moment and try again.' };
   const refOf = (blocks) => blocks.map((m, i) => `[${i + 1}] ${m.title}: ${m.text}`).join('\n');
   const ref = refOf([...mat, ...co]), refPublic = refOf(mat); // company info never goes to the Stable Horde community network
-  const ready = { groq: groqReady(), horde: hordeReady(), gemini: geminiAskEnabled() && !!geminiConfig().key, freellmapi: freellmOn('chat') };
+  const ready = { claude: claudeAskReady(), groq: groqReady(), horde: hordeReady(), gemini: geminiAskEnabled() && !!geminiConfig().key, freellmapi: freellmOn('chat') };
   // FreeLLMAPI gets this workspace's own notes and records only when this workspace's switch is on (and the master is not pulled); otherwise public guide text only
   const freeWithData = co.length > 0 && tenantDataAllowed(currentTenant()?.id ?? null);
   // a picture can only be read by a Groq vision model
@@ -290,8 +344,9 @@ export async function askAi(question, history, user, image = null) {
   let out = null, lastErr = null, engine = null;
   const notes = []; // why an engine did not answer, shown under the answer (to workspace users: see tenantSafe)
   // workspace users see these notes: they say an engine was not used, never how the platform is configured (keys, console switches)
-  for (const p of askOrder()) if (!ready[p] && !(p === 'gemini' || p === 'freellmapi')) notes.push(`${ENGINE_NAME[p]} was skipped: it is not available right now.`);
+  for (const p of askOrder()) if (!ready[p] && !(p === 'gemini' || p === 'freellmapi' || p === 'claude')) notes.push(`${ENGINE_NAME[p]} was skipped: it is not available right now.`);
   const run = (provider, strict) => (provider === 'freellmapi' ? viaFreellm(q, freeWithData ? ref : refPublic, history, user, null, lang, strict, freeWithData)
+    : provider === 'claude' ? viaClaude(q, refOf([...mat.filter((m) => !m.map), ...co]), history, user, image, lang, strict) // Claude gets the full menu map with addresses separately
     : (provider === 'groq' ? viaGroq : provider === 'gemini' ? viaGemini : viaHorde)(q, provider === 'horde' ? refPublic : ref, history, user, image, lang, strict));
   for (const provider of order) {
     try {
@@ -313,7 +368,7 @@ export async function askAi(question, history, user, image = null) {
   const answer = String(out?.answer || '').trim().slice(0, 3000);
   if (!answer) return null;
   const found = out.found !== false;
-  return { answer, found, engine, notes, links: found ? videoLinks(user, `${q} ${mat[0]?.title || ''}`) : [], sources: found ? [...mat, ...co].filter((m) => !m.map && !m.rec).slice(0, 3).map((m) => m.title) : [] };
+  return { answer, found, engine, notes, show: found ? out.show || null : null, action: found ? out.action || null : null, links: found ? videoLinks(user, `${q} ${mat[0]?.title || ''}`) : [], sources: found ? [...mat, ...co].filter((m) => !m.map && !m.rec).slice(0, 3).map((m) => m.title) : [] };
 }
 
 const SAMPLE_Q = 'How do I add an appointment?';
@@ -322,19 +377,19 @@ const SAMPLE_Q = 'How do I add an appointment?';
  * recorded, how long it took and the error. Goes through the same gateways as real questions, so switches, ledger and scrubbing all apply.
  */
 export async function testAskEngine(engine) {
-  if (!['groq', 'horde', 'gemini', 'freellmapi'].includes(engine)) throw bad('Choose Groq, Stable Horde, Gemini or FreeLLMAPI.');
+  if (!['claude', 'groq', 'horde', 'gemini', 'freellmapi'].includes(engine)) throw bad('Choose Claude, Groq, Stable Horde, Gemini or FreeLLMAPI.');
   const out = { engine, name: ENGINE_NAME[engine], question: SAMPLE_Q, ok: false, answer: null, model: null, ms: null, error: null, note: null };
-  const keyed = { groq: groqReady(), horde: hordeReady(), gemini: !!geminiConfig().key, freellmapi: freellmOn('chat') }[engine];
-  if (!keyed) { out.error = engine === 'freellmapi' ? 'FreeLLMAPI is switched off, has no key, or its chat switch is off.' : engine === 'groq' ? (groqKey() ? 'Groq is switched off ("Use Groq in Ask" is unticked).' : 'No Groq key is saved yet.') : engine === 'horde' ? (hordeKey() && !hordeEnabled() ? 'Stable Horde is switched off.' : 'No Stable Horde key is saved yet.') : 'No Gemini key is saved yet.'; return out; }
+  const keyed = { claude: claudeAskReady(), groq: groqReady(), horde: hordeReady(), gemini: !!geminiConfig().key, freellmapi: freellmOn('chat') }[engine];
+  if (!keyed) { out.error = engine === 'claude' ? 'Claude is not connected, is switched off, or is unticked in the Ask engine list.' : engine === 'freellmapi' ? 'FreeLLMAPI is switched off, has no key, or its chat switch is off.' : engine === 'groq' ? (groqKey() ? 'Groq is switched off ("Use Groq in Ask" is unticked).' : 'No Groq key is saved yet.') : engine === 'horde' ? (hordeKey() && !hordeEnabled() ? 'Stable Horde is switched off.' : 'No Stable Horde key is saved yet.') : 'No Gemini key is saved yet.'; return out; }
   if (engine === 'gemini' && !geminiAskEnabled()) out.note = 'Gemini is switched off for Ask ("Allow Gemini for Ask"), so real questions never reach it. This test calls it anyway.';
   const mat = material(SAMPLE_Q, 'en');
   const ref = mat.map((m, i) => `[${i + 1}] ${m.title}: ${m.text}`).join('\n');
   const user = { id: null, name: 'Console test' };
-  const provider = engine === 'horde' ? 'stablehorde' : engine;
+  const provider = engine === 'horde' ? 'stablehorde' : engine === 'claude' ? 'anthropic' : engine;
   const before = ensureTable().prepare('SELECT COALESCE(MAX(id),0) n FROM ai_usage').get().n;
   const t0 = Date.now();
   try {
-    const r = engine === 'freellmapi' ? await viaFreellm(SAMPLE_Q, ref, [], user, null, 'en', false, false) : await (engine === 'groq' ? viaGroq : engine === 'gemini' ? viaGemini : viaHorde)(SAMPLE_Q, ref, [], user, null, 'en', false);
+    const r = engine === 'freellmapi' ? await viaFreellm(SAMPLE_Q, ref, [], user, null, 'en', false, false) : engine === 'claude' ? await viaClaude(SAMPLE_Q, ref, [], user, null, 'en', false) : await (engine === 'groq' ? viaGroq : engine === 'gemini' ? viaGemini : viaHorde)(SAMPLE_Q, ref, [], user, null, 'en', false);
     out.ms = Date.now() - t0;
     if (r?.bad) out.error = `It printed its reasoning instead of an answer: "${r.raw}"`;
     else if (r?.answer) { out.ok = true; out.answer = String(r.answer).slice(0, 1500); }

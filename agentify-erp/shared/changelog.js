@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.148', date: '2026-12-03', title: 'Ask shows you where things are and helps you set up',
+    items: [
+      { text: 'Ask now answers any question about how the system works in plain words, and a Show me button opens the right screen and highlights the buttons step by step.', where: 'Ask (bottom right, or the Ask button on your phone)', guide: 'ask-show-me-setup' },
+      { text: 'Ask can help you set up: ask "help me set up my workspace" for your next steps, or ask it to add a lead, a follow-up task, your company details or a team invitation. It fills in a card for you to check, and nothing is saved until you press Save.', where: 'Ask', guide: 'ask-show-me-setup' },
+      { text: 'Claude is now the first engine for Ask, with its own model setting (Sonnet by default, Haiku for lower cost) and an on/off tick in the Ask engine order. Its cost is counted under Ask assistant.', where: 'Console > AI > Technical details', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.147', date: '2026-12-03', title: 'Create a project right from Add property',
     items: [
       { text: 'The Project list on Add property now has "+ New project". Type the project name (and type and location if you like) and it is created and picked for you, so you never have to leave the property form.', where: 'Properties > Add Property > Project', guide: 'project-link' },

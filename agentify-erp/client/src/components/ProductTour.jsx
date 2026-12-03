@@ -42,7 +42,7 @@ export default function ProductTour() {
   };
 
   useEffect(() => {
-    const h = (e) => start(forPath(latest.current.pathname), !!e.detail?.manual);
+    const h = (e) => start(TOURS[e.detail?.id] ? e.detail.id : forPath(latest.current.pathname), !!e.detail?.manual); // Ask's Show me names the tour
     window.addEventListener('erp:tour', h);
     return () => { window.removeEventListener('erp:tour', h); live.current?.destroy(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
