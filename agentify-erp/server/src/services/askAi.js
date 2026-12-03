@@ -282,6 +282,8 @@ SHOW ME: when a tour or a menu screen fits, set "show_me" to {"tour": "<tour key
 DO IT FOR ME: when the person wants to create or set up something listed in ACTIONS (or asks you to do it), set "action" to {"key": "<action key>", "values": {...}} with only values the person gave in this conversation or that a tool showed (for example a property_id from find_records); leave the rest out and never invent names, phone numbers, emails or amounts. Nothing is saved until the person checks the card and presses Save, so say what you prepared and ask them to fill in anything missing and press Save. One action at most. If what they want is not in ACTIONS, explain the steps and use show_me.
 OUTPUT: after any tool calls, reply with one JSON object only, no other text: {"found": true or false, "answer": "<plain text, under 200 words; tables from data_report are shown below your answer, so summarise them instead of repeating every row>", "show_me": null or {...}, "action": null or {...}}.`;
 
+/** How Claude treats an attached screenshot. Problems on Agentify's side go to a support ticket; nothing about how Agentify is run is discussed. */
+const SCREENSHOT_RULES = 'Read it carefully. If it shows an error message or something not working: say in plain words what the message means, the most likely cause, and how to fix it in the system step by step with the menu path (use search_help, and find_records when a specific record is named). If it shows a record or report, answer the question about it and check figures with data_report where possible. If the problem looks like a fault on our side (a server error, "something went wrong", a page that will not load, a 500 or 502 error, a blank screen), say so plainly, suggest refreshing or trying again in a few minutes, and point them to Menu > Help & Support to raise a ticket with this screenshot. Never ask for passwords or codes; if the picture shows a password, a card number or a one-time code, tell them not to share it.';
 const TOOLS = [
   { name: 'data_report', description: 'Run a fixed report on this workspace\'s live data and get exact figures and tables. Input: the question in plain English, e.g. "inventory by status", "sales this month by agent", "receivables overdue", "leads this month by source", "balance sheet". Respects the person\'s permissions.', input_schema: { type: 'object', properties: { question: { type: 'string' } }, required: ['question'] } },
   { name: 'search_help', description: 'Search the help guides, screen notes, system notes (roles, permissions, settings) and release notes. Input: a few English keywords.', input_schema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
@@ -290,7 +292,7 @@ const TOOLS = [
 const clipTable = (t) => ({ ...t, rows: (t.rows || []).slice(0, 25) });
 
 /** Returns the Ask reply object, or throws (the caller then falls back to the old path). */
-export async function askClaudeAgent(question, history, user) {
+export async function askClaudeAgent(question, history, user, image = null) {
   const q = clip(question, 500);
   assertSafeRequest(q);
   if (limited(user.id)) return { intent: 'unknown', answer: 'You are asking quickly. Please wait a moment and try again.', tables: [], suggestions: [] };
@@ -324,7 +326,10 @@ export async function askClaudeAgent(question, history, user) {
   // the big unchanging part (rules, menu, tours) is cached between the rounds of one question and across questions
   const system = [{ type: 'text', text: `${AGENT_RULES}\n\nMENU MAP: ${pathMap()}\n\nTOURS: ${tourMap()}`, cache_control: { type: 'ephemeral' } }, { type: 'text', text: voice() }];
   const content = `${facts(user, true)}\n\n${setup ? `SETUP CHECKLIST: ${setup}\n\n` : ''}ACTIONS:\n${acts.length ? actionsText(acts) : '(none for this person)'}\n\nQUESTION: ${q}${langLine(lang, false)}`;
-  const { text } = await claudeWithTools({ ...meta(user), kind: 'ask', system, messages: [...turns, { role: 'user', content }], tools: TOOLS, runTool, maxRounds: 3, maxTokens: 4000 });
+  // a screenshot goes to Claude as a picture next to the question (data:image/...;base64,...; checked by the route)
+  const pic = image && String(image).match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+  const userContent = pic ? [{ type: 'image', source: { type: 'base64', media_type: pic[1], data: pic[2] } }, { type: 'text', text: `${content}\n\nThe person attached the picture above (a screenshot of their screen or a document). ${SCREENSHOT_RULES}` }] : content;
+  const { text } = await claudeWithTools({ ...meta(user), purpose: pic ? 'ask_image' : 'ask_assistant', kind: 'ask', system, messages: [...turns, { role: 'user', content: userContent }], tools: TOOLS, runTool, maxRounds: 3, maxTokens: 4000 });
   let d = null;
   try { d = JSON.parse(String(text).match(/\{[\s\S]*\}/)?.[0] || ''); } catch { d = null; }
   if (!d || typeof d.answer !== 'string') { const c = cleanAnswer(text); if (!c) throw bad('No usable answer', { code: 'no_answer' }); d = { found: true, answer: c }; }

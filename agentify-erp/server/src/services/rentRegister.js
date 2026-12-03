@@ -214,7 +214,8 @@ function cellValue(v) {
   return v;
 }
 
-export async function readSheet(buffer, filename = '') {
+/** Every row of the first non-empty sheet of an Excel (.xlsx) or CSV file, as plain cell values (dates stay Date objects). */
+export async function readGrid(buffer, filename = '') {
   const wb = new ExcelJS.Workbook();
   if (/\.csv$/i.test(filename)) {
     const { Readable } = await import('node:stream');
@@ -222,24 +223,40 @@ export async function readSheet(buffer, filename = '') {
   } else {
     try { await wb.xlsx.load(buffer); } catch { throw bad('This file could not be read. Save it as an Excel workbook (.xlsx) or CSV and try again.'); }
   }
-  const ws = wb.worksheets[0];
+  const ws = wb.worksheets.find((w) => w.actualRowCount > 0) || wb.worksheets[0];
   if (!ws) throw bad('The file has no sheet');
   const grid = [];
-  ws.eachRow({ includeEmpty: false }, (row) => { const vals = []; row.eachCell({ includeEmpty: true }, (c, col) => { vals[col - 1] = cellValue(c.value); }); grid.push(vals); });
+  ws.eachRow({ includeEmpty: false }, (row) => { const vals = []; row.eachCell({ includeEmpty: true }, (c, col) => { vals[col - 1] = cellValue(c.value); }); grid.push(Array.from(vals, (v) => v ?? '')); });
+  return grid;
+}
+
+/** Match column headers to fields by the usual names. fields: [[field, [normalised names...]], ...] in matching order. Returns { field: column }. */
+export function matchColumns(headers, fields) {
+  const hs = headers.map((h) => norm(h));
+  const map = {}, used = new Set();
+  for (const [field, aliases] of fields) {
+    let col = -1;
+    for (const a of aliases) { col = hs.findIndex((h, i) => !used.has(i) && h === a); if (col >= 0) break; }
+    if (col < 0) for (const a of aliases) { col = hs.findIndex((h, i) => !used.has(i) && h && h.includes(a)); if (col >= 0) break; }
+    if (col >= 0) { map[field] = col; used.add(col); }
+  }
+  return map;
+}
+
+/** Sheet rows under the header as { line, raw: { field: value } }, skipping empty rows and "Total" lines. */
+export function rowsFrom(grid, headerRow, map, mainField) {
+  return grid.slice(headerRow + 1).map((r, i) => ({ line: headerRow + 2 + i, raw: Object.fromEntries(Object.entries(map).map(([f, c]) => [f, r[c] ?? ''])) }))
+    .filter((r) => Object.values(r.raw).some((v) => String(v ?? '').trim()) && (!mainField || String(r.raw[mainField] ?? '').trim()) && !Object.values(r.raw).slice(0, 3).some((v) => /^\s*(grand\s+)?total\b/i.test(String(v))));
+}
+export const RENT_FIELDS = FIELDS;
+
+export async function readSheet(buffer, filename = '') {
+  const grid = await readGrid(buffer, filename);
   // the header row is the first one that names a tenant and the rent
   const hi = grid.findIndex((r) => r.some((v) => /tenant|renter/i.test(String(v))) && r.some((v) => /rent|amount/i.test(String(v))));
   if (hi < 0) throw bad('Could not find the header row. The sheet needs at least a "Name of Tenant" and a "Rent" column.');
-  const headers = grid[hi].map((h) => norm(h));
-  const map = {};
-  const used = new Set();
-  for (const [field, aliases] of FIELDS) {
-    let col = -1;
-    for (const a of aliases) { col = headers.findIndex((h, i) => !used.has(i) && h === a); if (col >= 0) break; }
-    if (col < 0) for (const a of aliases) { col = headers.findIndex((h, i) => !used.has(i) && h && h.includes(a)); if (col >= 0) break; }
-    if (col >= 0) { map[field] = col; used.add(col); }
-  }
-  const rows = grid.slice(hi + 1).map((r, i) => ({ line: hi + 2 + i, raw: Object.fromEntries(Object.entries(map).map(([f, c]) => [f, r[c] ?? ''])) }))
-    .filter((r) => String(r.raw.tenant || '').trim() && !/^total/i.test(String(r.raw.tenant)));
+  const map = matchColumns(grid[hi], FIELDS);
+  const rows = rowsFrom(grid, hi, map, 'tenant').filter((r) => !/^total/i.test(String(r.raw.tenant)));
   return { columns: Object.fromEntries(Object.entries(map).map(([f, c]) => [f, grid[hi][c]])), rows };
 }
 

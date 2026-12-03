@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.152', date: '2026-12-03', title: 'Attach a sheet or a screenshot in Ask',
+    items: [
+      { text: 'Attach an Excel or CSV sheet in Ask and it goes to the right place: leads and contacts, properties, or your rent register. Ask works out which column is which, even with unusual or Urdu column names, checks every row and shows the problems first. Nothing is saved until you press Import, and only with what your role may add.', where: 'Ask > attach button', guide: 'ask-attachments' },
+      { text: 'Attach a screenshot of an error or anything that is not working, and Ask explains what it means and how to fix it, step by step with the menu path. If it looks like a problem on our side, Ask tells you and points you to Help & Support.', where: 'Ask > attach button', guide: 'ask-attachments' },
+      { text: 'Ask now reads screenshots and the column names of attached sheets with Claude (purposes ask_image and ask_sheet in the AI ledger, inside the ask_assistant budget). Only headers and masked value shapes are sent for sheets; without Claude the usual column names are matched and Groq vision stays the picture backup.', where: 'Console > AI > Which model does what', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.151', date: '2026-12-03', title: 'Rent register, owner accounts and Excel import for rentals',
     items: [
       { text: 'New Rent register: one row per tenant for the month, like the sheet you keep today, with the rent, due date, received or pending, the balance, where the money went (which of your bank accounts, or paid straight to the owner), agreement expiry, the yearly raise month and anything added to or deducted from the owner. Rows are coloured by owner, with totals and an owner summary. Download it to Excel.', where: 'Rentals > Rent Register', guide: 'rent-register' },

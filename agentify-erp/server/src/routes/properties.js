@@ -164,21 +164,27 @@ r.get('/lookup', can('properties', 'view'), asyncH((req, res) => {
     sold_to: req.user.own_scope ? undefined : p.customer_name, sale_id: req.user.own_scope ? undefined : p.sale_id })));
 }));
 
-r.post('/', can('properties', 'create'), asyncH((req, res) => {
-  const d = prepare(req.body, null);
+r.post('/', can('properties', 'create'), asyncH((req, res) => res.status(201).json(present(get(`${BASE} WHERE p.id=?`, createProperty(req.body, req))))));
+
+/** Create one property (a draft) with the same checks as the Add property screen. Returns its id. Also used by Ask's sheet import. */
+export function createProperty(body, req) {
+  const d = prepare(body, null);
   required(d, 'title');
   checkProject(d, null);
   if (req.user.own_scope) d.agent_id = req.user.id; // the listing agent is the person who adds it
   checkPlotUnique(d, null);
-  const id = tx(() => {
+  return tx(() => {
     const code = nextNo('PR', 'PR');
     const pid = insert('properties', { ...d, registration_no: d.registration_no || nextNo('REG', 'REG', 4), code, status: 'draft', review_state: 'draft', published: 0, created_by: req.user.id, created_at: now() },
       [...COLS, 'code', 'status', 'review_state', 'published', 'created_by', 'created_at']);
     audit(req, 'Created property', 'property', pid, `${code} ${d.title}`);
     return pid;
   });
-  res.status(201).json(present(get(`${BASE} WHERE p.id=?`, id)));
-}));
+}
+/** Why one row would not become a property (null = it would), without saving anything. */
+export function checkPropertyRow(body) {
+  try { const d = prepare(body, null); if (!d.title) return 'No title'; checkProject(d, null); checkPlotUnique(d, null); return null; } catch (e) { return e.message; }
+}
 
 r.put('/:id(\\d+)', can('properties', 'edit'), asyncH((req, res) => {
   const p = get('SELECT * FROM properties WHERE id=?', req.params.id);
