@@ -203,12 +203,24 @@ export default function Assistant() {
   const recorder = useRef(null);
   const fileRef = useRef(null);
   useEffect(() => { if (open) api.get('/api/assistant/capabilities').then(setCaps).catch(() => {}); }, [open]);
-  const pickImage = async (e) => {
-    const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
-    if (SHEET_RE.test(f.name)) { if (f.size > 5 * 1024 * 1024) { toast('That sheet is over 5 MB. Split it into smaller sheets.', 'err'); return; } setSheet(f); setImage(null); return; }
-    if (!caps.image) { toast('Attach an Excel (.xlsx) or CSV sheet.', 'err'); return; }
+  // one way in for every attachment: the attach button, Ctrl+V / Cmd+V of a screenshot or copied image, and drag-and-drop
+  const attachFile = async (f) => {
+    if (!f) return;
+    if (SHEET_RE.test(f.name || '')) { if (f.size > 5 * 1024 * 1024) { toast('That sheet is over 5 MB. Split it into smaller sheets.', 'err'); return; } setSheet(f); setImage(null); return; }
+    if (!/^image\//.test(f.type || '') && !/\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name || '')) { toast('Attach a picture (PNG or JPG) or an Excel / CSV sheet.', 'err'); return; }
+    if (!caps.image) { toast('Reading pictures is not available right now. Please type your question.', 'err'); return; }
     try { setImage(await shrink(f)); setSheet(null); } catch (err) { toast(err.message, 'err'); }
   };
+  const pickImage = (e) => { const f = e.target.files?.[0]; e.target.value = ''; attachFile(f); };
+  const onPaste = (e) => {
+    const item = Array.from(e.clipboardData?.items || []).find((it) => it.kind === 'file');
+    if (!item) return; // ordinary text paste
+    e.preventDefault();
+    attachFile(item.getAsFile());
+  };
+  const [dragging, setDragging] = useState(false);
+  const onDrop = (e) => { e.preventDefault(); setDragging(false); attachFile(e.dataTransfer?.files?.[0]); };
+  const onDragOver = (e) => { if (Array.from(e.dataTransfer?.types || []).includes('Files')) { e.preventDefault(); setDragging(true); } };
   const updateMsg = (id, patch) => setLog((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x)));
   const sendSheet = async (text) => {
     const f = sheet, id = `sheet-${Date.now()}`; setSheet(null); setQ(''); setBusy(true);
@@ -306,7 +318,8 @@ export default function Assistant() {
       {!open && <button className={`assistant-fab no-print${compact ? ' compact' : ''}`} onClick={() => setOpen(true)} aria-label="Open data assistant" title="Ask the data assistant"><Icon name="bolt" size={20} /><span>Ask</span></button>}
       {open && <BackLayer onClose={() => setOpen(false)} />}
       {open && (
-        <div className="assistant-panel no-print" role="dialog" aria-label="Data assistant">
+        <div className="assistant-panel no-print" role="dialog" aria-label="Data assistant" onPaste={onPaste} onDragOver={onDragOver} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); }} onDrop={onDrop}
+          style={dragging ? { outline: '2px dashed var(--primary, #0e7c6b)', outlineOffset: -4 } : undefined}>
           <div className="assistant-head">
             <div className="row"><span className="avatar sm" style={{ background: '#2563eb', color: '#fff' }}><Icon name="bolt" size={13} /></span><div><b>Data assistant</b><div style={{ fontSize: 11, opacity: 0.8 }}>How-to help, setup and your live ERP data</div></div></div>
             <div className="row"><button className="btn sm ghost" style={{ color: '#fff' }} onClick={() => setLog([])}>Clear</button><button className="icon-btn" style={{ background: 'transparent', color: '#fff' }} onClick={() => setOpen(false)} aria-label="Close"><Icon name="x" /></button></div>
@@ -350,7 +363,7 @@ export default function Assistant() {
           {image && <div className="row" style={{ gap: 8, padding: '6px 10px', borderTop: '1px solid var(--border)' }}><img src={image} alt="Attached" style={{ height: 40, borderRadius: 4 }} /><span className="muted" style={{ fontSize: 12, flex: 1 }}>Screenshot attached. Ask what is wrong, or just press Send. Hide passwords and card numbers first.</span><button type="button" className="btn sm" onClick={() => setImage(null)}>Remove</button></div>}
           {sheet && <div className="row" style={{ gap: 8, padding: '6px 10px', borderTop: '1px solid var(--border)' }}><ClipIcon /><span className="muted" style={{ fontSize: 12, flex: 1 }}>{sheet.name} attached. Press Send to check it (nothing is saved yet), or say what it is, for example "my tenants for November".</span><button type="button" className="btn sm" onClick={() => setSheet(null)}>Remove</button></div>}
           <form className="assistant-input" onSubmit={(e) => { e.preventDefault(); send(); }}>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={transcribing ? 'Writing down what you said…' : listening ? 'Listening… tap the microphone to stop' : 'e.g. How many leads did we get this month?'} aria-label="Ask a question" autoFocus />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={transcribing ? 'Writing down what you said…' : listening ? 'Listening… tap the microphone to stop' : dragging ? 'Drop the picture or sheet here' : caps.image ? 'Ask a question, or paste a screenshot (Ctrl+V)' : 'e.g. How many leads did we get this month?'} aria-label="Ask a question" autoFocus />
             {(SR || (caps.stt && CAN_REC)) && <button type="button" disabled={transcribing} className={`btn${listening ? ' primary' : ''}`} onClick={listen} aria-label={listening ? 'Stop listening' : 'Speak your question'} aria-pressed={listening} title={listening ? 'Stop listening' : 'Speak your question'}><MicIcon on={listening} /></button>}
             {(caps.image || caps.sheet) && <><input ref={fileRef} type="file" accept={`${caps.image ? 'image/*,' : ''}.xlsx,.csv,.xls`} hidden onChange={pickImage} /><button type="button" className="btn" data-tour="ask-attach" onClick={() => fileRef.current?.click()} aria-label={caps.image ? 'Attach a screenshot or an Excel sheet' : 'Attach an Excel sheet'} title={caps.image ? 'Attach a screenshot or an Excel / CSV sheet' : 'Attach an Excel / CSV sheet'}>{caps.image ? <ImageIcon /> : <ClipIcon />}</button></>}
             <button className="btn primary" disabled={busy || (!q.trim() && !image && !sheet)} aria-label="Send">Send</button>
