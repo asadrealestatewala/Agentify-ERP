@@ -267,9 +267,9 @@ function SignIn({ onDone }) {
   };
   return (
     <div className="empty" style={{ paddingTop: 80 }}>
-      {change ? <div style={{ width: 340, maxWidth: '92vw', textAlign: 'left' }}><h2 style={{ textAlign: 'center' }}>Choose your own password</h2><FirstPassword token={change} onDone={onDone} onMfa={(t) => { setChange(null); setMfa(t); setCode(''); }} /></div> :
-      forgot ? <div style={{ width: 340, textAlign: 'left' }}><h2 style={{ textAlign: 'center' }}>Reset password</h2><ForgotPassword onBack={() => setForgot(false)} /></div> :
-      <form onSubmit={go} style={{ width: 340, textAlign: 'left' }}>
+      {change ? <div style={{ margin: '0 auto', width: 340, maxWidth: '92vw', textAlign: 'left' }}><h2 style={{ textAlign: 'center' }}>Choose your own password</h2><FirstPassword token={change} onDone={onDone} onMfa={(t) => { setChange(null); setMfa(t); setCode(''); }} /></div> :
+      forgot ? <div style={{ margin: '0 auto', width: 340, textAlign: 'left' }}><h2 style={{ textAlign: 'center' }}>Reset password</h2><ForgotPassword onBack={() => setForgot(false)} /></div> :
+      <form onSubmit={go} style={{ margin: '0 auto', width: 340, textAlign: 'left' }}>
         <h2 style={{ textAlign: 'center' }}>Platform console</h2>
         {err && <div className="alert err">{err}</div>}
         {mfa ? <Field label="Authenticator code" hint="Or one of your recovery codes."><TextInput autoComplete="one-time-code" value={code} onChange={setCode} autoFocus /></Field> : <>

@@ -238,3 +238,17 @@ th.pa-sortable { cursor: pointer; user-select: none; } th.pa-sortable:hover { co
 .pa-choice:focus-within { outline: 2px solid var(--pa-accent, #14b8a6); outline-offset: 1px; }
 .pa-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .pa-steps li { display: flex; gap: 10px; align-items: flex-start; } .pa-steps li small { display: block; color: var(--muted); font-size: 12.5px; }
+
+/* Console Today page (v1.154): to-do list beside a figures panel, then module table and activity table */
+.ph-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 16px; margin-bottom: 16px; align-items: start; }
+.ph-count { display: inline-block; min-width: 22px; padding: 0 7px; margin-left: 6px; border-radius: 6px; background: var(--primary); color: #fff; font-size: 12px; line-height: 20px; text-align: center; vertical-align: middle; }
+.ph-todo-list { list-style: none; margin: 0; padding: 0; counter-reset: todo; }
+.ph-todo-list li { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--border); }
+.ph-todo-list li:first-child { border-top: 0; }
+.ph-figs { margin: 0; padding: 4px 18px 10px; }
+.ph-fig { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px dashed var(--border); }
+.ph-fig:last-child { border-bottom: 0; } .ph-fig dt { color: var(--muted); font-size: 13px; } .ph-fig dd { margin: 0; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.ph-fig dd a { color: var(--text); text-decoration: none; } .ph-fig dd a:hover { color: var(--primary); }
+.ph-mods td { vertical-align: middle; } .ph-mods svg { vertical-align: -3px; color: var(--primary); }
+@media (max-width: 900px) { .ph-top { grid-template-columns: minmax(0, 1fr); } .ph-mods td.muted { display: none; } }
+.pa-content .ph-top > .card { margin: 0 !important; }
