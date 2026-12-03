@@ -6,6 +6,20 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.159', date: '2026-12-03', title: 'Email campaigns, templates and deliverability',
+    items: [
+      { text: 'Email campaigns: send one email to many contacts, such as a newsletter, a new launch or a price drop. Choose who gets it by smart list, stage, lead source, tags or assigned person, send yourself a test, then send now or schedule. Only contacts who agreed to marketing email receive it, and the unsubscribe link and your business address are added automatically.', where: 'Menu > Email > Campaigns', guide: 'email-campaigns' },
+      { text: 'Drag-and-drop email designer: build emails from headings, text, pictures, buttons and property cards, with your colours and a live desktop and phone preview. Save designs as templates to reuse.', where: 'Menu > Email > Templates', guide: 'email-campaigns' },
+      { text: 'Test two subject lines on a campaign (A/B) and see which one more people opened. Campaign results show delivered, opened, clicked, replied, bounced, spam reports and unsubscribes, and replies to a campaign land in your Email inbox.', where: 'Menu > Email > Campaigns > open a campaign', guide: 'email-campaigns' },
+      { text: 'Email reports by team member and by campaign.', where: 'Menu > Email > Email reports', guide: 'email-campaigns' },
+      { text: 'Your email signature, saved replies you can insert in one click (share them with the team if you are a manager), and Send later to schedule an email or reply. A scheduled email can be cancelled before it goes out.', where: 'Contact page > Send email, and Email > Inbox', guide: 'email-inbox' },
+      { text: 'An envelope in the top bar shows how many email conversations have unread replies and opens the inbox. Email Inbox now sits in the new Email menu.', where: 'Top bar', guide: 'email-inbox' },
+      { text: 'Count opens and link clicks per domain, warm-up for new domains (campaigns start small and grow each day), and a Check deliverability button that checks your SPF, DMARC and mail records and your bounce and spam rates, and says what to fix.', where: 'Settings > Email', guide: 'email-deliverability' },
+      { text: 'Follow-up sequences can now start when a lead moves to a stage, when a tag is added, or when a lead is assigned to an agent.', where: 'CRM > Follow-up Sequences > Starts when', guide: 'follow-up-sequences' },
+      { text: 'Opened and clicked email events are now requested from the email provider. Press Register webhook again in Tenant email so they arrive.', where: 'Console > Tenant email', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.158', date: '2026-12-03', title: 'Email your contacts from your own domain',
     items: [
       { text: 'Send an email to a lead or customer straight from their page: press Send email (or the envelope at the top), pick your From address and write. It goes out from your company address, for example ali@yourcompany.com, and shows on the contact with its delivery state.', where: 'Contact page > Communication', guide: 'email-inbox' },

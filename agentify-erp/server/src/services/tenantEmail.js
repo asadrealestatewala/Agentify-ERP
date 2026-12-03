@@ -43,7 +43,18 @@ CREATE TABLE IF NOT EXISTS email_topups(
   note TEXT, granted_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
 `;
 let ready = false;
-export const pdb = () => { const d = platformDb(); if (!ready || !d.__emailReady) { d.exec(EMAIL_PLATFORM_SCHEMA); d.exec(EMAIL_LOG_SCHEMA); d.__emailReady = true; ready = true; } return d; };
+export const pdb = () => {
+  const d = platformDb();
+  if (!ready || !d.__emailReady) {
+    d.exec(EMAIL_PLATFORM_SCHEMA); d.exec(EMAIL_LOG_SCHEMA);
+    // v1.159: open and click counts (only when the workspace switched tracking on for its domain)
+    const have = new Set(d.prepare('PRAGMA table_info(email_queue)').all().map((c) => c.name));
+    for (const [c, t] of [['opened_at', 'TEXT'], ['clicked_at', 'TEXT'], ['opens', 'INTEGER NOT NULL DEFAULT 0'], ['clicks', 'INTEGER NOT NULL DEFAULT 0']]) if (!have.has(c)) d.exec(`ALTER TABLE email_queue ADD COLUMN ${c} ${t}`);
+    d.exec('CREATE INDEX IF NOT EXISTS idx_eq_ref ON email_queue(tenant_id, ref_kind, ref_id)');
+    d.__emailReady = true; ready = true;
+  }
+  return d;
+};
 export const resetEmailSchemaFlag = () => { ready = false; };
 
 const iso = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
@@ -337,6 +348,13 @@ export function applyProviderEvent(providerId, type, at, { bounce_type } = {}) {
   }
   const ev = parse(row.events, []);
   if (ev.some((e) => e.type === type && e.at === at)) return row;
+  // engagement: counted, never a status (and never used to decide anything about the customer)
+  if (type === 'email.opened' || type === 'email.clicked') {
+    const k = type === 'email.opened' ? 'opened' : 'clicked';
+    pdb().prepare(`UPDATE email_queue SET ${k === 'opened' ? 'opens=opens+1' : 'clicks=clicks+1'}, ${k}_at=COALESCE(${k}_at, ?), events=?, updated_at=datetime('now') WHERE id=?`)
+      .run(iso(Date.parse(at) || Date.now()), addEvent(row, type, at), row.id);
+    return row;
+  }
   const next = EVENT_STATUS[type];
   const fields = { events: addEvent(row, type, at, bounce_type ? { bounce_type } : undefined) };
   if (next && RANK[next] >= RANK[row.status] && !(RANK[row.status] === 3 && next === 'delivered')) { fields.status = next; if (RANK[next] === 3) fields.final_at = iso(Date.now()); }
@@ -356,6 +374,14 @@ export function applyProviderEvent(providerId, type, at, { bounce_type } = {}) {
     }
   }
   return { ...row, ...fields };
+}
+
+/** Cancel one message that has not been handed to the provider yet (a scheduled send). Frees its reservation. */
+export function cancelById(tenantId, id, reason = 'cancelled by staff') {
+  const r = pdb().prepare("SELECT * FROM email_queue WHERE id=? AND tenant_id=? AND status='queued'").get(Number(id), tenantId);
+  if (!r) return false;
+  release(r, 'cancelled', reason);
+  return true;
 }
 
 /** Stop everything still waiting for an address in one workspace (opt-out, suppression); frees the reservations. */

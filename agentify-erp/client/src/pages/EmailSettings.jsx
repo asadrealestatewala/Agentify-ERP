@@ -26,6 +26,40 @@ function Allowance({ a }) {
   );
 }
 
+const HEALTH_TONE = { ok: 'green', warn: 'amber', fail: 'red', info: 'grey' };
+const HEALTH_LABEL = { ok: 'Good', warn: 'Check', fail: 'Fix this', info: 'Note' };
+/** Deliverability check for one verified domain: DNS, bounce and complaint rates, warm-up. Read-only. */
+function Health({ d }) {
+  const toast = useToast();
+  const [h, setH] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const check = async () => { setBusy(true); try { setH(await api.get(`/api/email/domains/${d.id}/health`)); } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); } };
+  return (
+    <div style={{ marginTop: 10 }} data-tour="email-deliverability">
+      <button className="btn sm" disabled={busy} onClick={check}>{busy ? 'Checking…' : h ? 'Check again' : 'Check deliverability'}</button>
+      {h && <div className="stack" style={{ gap: 6, marginTop: 8 }}>
+        {h.items.map((i) => (
+          <div key={i.key} className="row" style={{ gap: 10, alignItems: 'flex-start', borderBottom: '1px solid var(--line, #e5e7eb)', paddingBottom: 6 }}>
+            <StatusBadge tone={HEALTH_TONE[i.state]} label={HEALTH_LABEL[i.state]} />
+            <div style={{ minWidth: 0 }}><b>{i.label}</b><div className="muted" style={{ fontSize: 13 }}>{i.detail}</div>{i.fix && <div style={{ fontSize: 13, marginTop: 2, wordBreak: 'break-word' }}>What to do: {i.fix}</div>}</div>
+          </div>))}
+      </div>}
+    </div>
+  );
+}
+
+function DomainOptions({ d, can, run }) {
+  const set = (patch) => run(`o${d.id}`, () => api.put(`/api/email/domains/${d.id}/options`, { open_tracking: !!d.open_tracking, click_tracking: !!d.click_tracking, warmup: d.warmup !== false && d.warmup !== 0, ...patch }), 'Saved');
+  const w = d.warmup_state;
+  return (
+    <div className="row wrap" style={{ gap: 16, marginTop: 8 }} data-tour="email-domain-options">
+      <label className="row" style={{ gap: 6 }}><input type="checkbox" disabled={!can} checked={!!d.open_tracking} onChange={(e) => set({ open_tracking: e.target.checked })} /> Count opens</label>
+      <label className="row" style={{ gap: 6 }}><input type="checkbox" disabled={!can} checked={!!d.click_tracking} onChange={(e) => set({ click_tracking: e.target.checked })} /> Count link clicks</label>
+      <label className="row" style={{ gap: 6 }}><input type="checkbox" disabled={!can} checked={d.warmup !== false && d.warmup !== 0} onChange={(e) => set({ warmup: e.target.checked })} /> Warm up campaigns{w?.active ? ` (day ${w.day} of ${w.days}, up to ${w.daily_cap} today)` : ''}</label>
+    </div>
+  );
+}
+
 function Domains({ data, can, reload }) {
   const toast = useToast();
   const [domain, setDomain] = useState('');
@@ -47,6 +81,8 @@ function Domains({ data, can, reload }) {
               {can && <button className="btn sm danger" onClick={() => window.confirm(`Remove ${d.domain}? Its sender addresses stop working.`) && run(`r${d.id}`, () => api.del(`/api/email/domains/${d.id}`))}>Remove</button>}</span>
           </div>
           {d.error && !d.verified && <div className="alert warn" style={{ marginTop: 8 }}>{d.error}</div>}
+          {d.verified && <DomainOptions d={d} can={can} run={run} />}
+          {d.verified && <Health d={d} />}
           {!d.verified && <div className="table-wrap"><table className="t"><thead><tr><th>Type</th><th>Name</th><th>Value</th><th>Status</th></tr></thead><tbody>
             {d.records.map((r, i) => <tr key={i}><td>{r.type}</td><td className="mono">{r.name}</td><td className="mono" style={{ wordBreak: 'break-all' }}>{r.priority != null ? `${r.priority} ` : ''}{r.value}</td><td>{String(r.status).replace('_', ' ')}</td></tr>)}
           </tbody></table></div>}

@@ -24,6 +24,9 @@ const pdb = () => {
     d.exec(SENDER_SCHEMA);
     // v1.158: a sender can belong to one team member (their personal address); NULL = shared by the whole workspace
     if (!d.prepare('PRAGMA table_info(email_senders)').all().some((c) => c.name === 'user_id')) d.exec('ALTER TABLE email_senders ADD COLUMN user_id INTEGER');
+    // v1.159: open/click tracking and warm-up, per sending domain
+    const dc = new Set(d.prepare('PRAGMA table_info(email_sender_domains)').all().map((c) => c.name));
+    for (const [c, t] of [['open_tracking', 'INTEGER NOT NULL DEFAULT 0'], ['click_tracking', 'INTEGER NOT NULL DEFAULT 0'], ['warmup', 'INTEGER NOT NULL DEFAULT 1']]) if (!dc.has(c)) d.exec(`ALTER TABLE email_sender_domains ADD COLUMN ${c} ${t}`);
     ready = d;
   }
   return d;
@@ -42,7 +45,45 @@ export function normalizeSendingDomain(input) {
   return d;
 }
 
-const view = (r) => ({ id: r.id, domain: r.domain, status: r.status, verified: r.status === 'verified', records: JSON.parse(r.records || '[]'), error: r.last_error, checked_at: r.checked_at, verified_at: r.verified_at, created_at: r.created_at });
+const view = (r) => ({ id: r.id, domain: r.domain, status: r.status, verified: r.status === 'verified', records: JSON.parse(r.records || '[]'), error: r.last_error, checked_at: r.checked_at, verified_at: r.verified_at, created_at: r.created_at,
+  open_tracking: !!r.open_tracking, click_tracking: !!r.click_tracking, warmup: r.warmup !== 0, warmup_state: warmupState(r) });
+
+// ---------------------------------------------------------------- warm-up
+// A new sending domain has no reputation yet. Mailbox providers trust it gradually, so campaign mail from a domain verified
+// less than 30 days ago is spread over days with a rising daily cap. Personal one-to-one mail is never held back.
+export const WARMUP_SCHEDULE = [50, 100, 150, 250, 400, 600, 800, 1000, 1300, 1600, 2000, 2500, 3000, 3500, 4000, 5000, 6000, 7000, 8000, 10000];
+export const WARMUP_DAYS = 30;
+const dayIndex = (verifiedAt, nowMs) => Math.floor((nowMs - Date.parse(`${String(verifiedAt).replace(' ', 'T')}Z`)) / 86400000);
+/** Daily campaign cap for a domain on a given day (null = no cap). */
+export function warmupCap(dom, nowMs = Date.now()) {
+  if (!dom || dom.warmup === 0 || !dom.verified_at) return null;
+  const i = dayIndex(dom.verified_at, nowMs);
+  if (!(i >= 0) || i >= WARMUP_DAYS) return null;
+  return WARMUP_SCHEDULE[Math.min(i, WARMUP_SCHEDULE.length - 1)];
+}
+export function warmupState(dom, nowMs = Date.now()) {
+  if (!dom?.verified_at) return null;
+  const i = dayIndex(dom.verified_at, nowMs);
+  const cap = warmupCap(dom, nowMs);
+  return { day: Math.max(0, i) + 1, days: WARMUP_DAYS, active: cap != null, daily_cap: cap };
+}
+export function domainForSender(tenantId, senderId) {
+  return pdb().prepare('SELECT d.* FROM email_senders s JOIN email_sender_domains d ON d.id=s.domain_id WHERE s.id=? AND s.tenant_id=?').get(Number(senderId), tenantId) || null;
+}
+
+/** Switch open/click tracking or warm-up for one of the workspace's domains. Tracking is applied at the provider. */
+export async function setDomainOptions(tenant, id, { open_tracking, click_tracking, warmup }) {
+  const d = pdb();
+  const row = d.prepare('SELECT * FROM email_sender_domains WHERE id=? AND tenant_id=?').get(Number(id), tenant.id);
+  if (!row) throw new HttpError(404, 'Domain not found');
+  const open = open_tracking === undefined ? !!row.open_tracking : !!open_tracking, click = click_tracking === undefined ? !!row.click_tracking : !!click_tracking;
+  if ((open !== !!row.open_tracking || click !== !!row.click_tracking) && row.provider_domain_id) {
+    try { await emailProvider().updateDomain(row.provider_domain_id, { open_tracking: open, click_tracking: click }); }
+    catch (e) { throw new HttpError(502, `The e-mail provider could not change tracking: ${e.message}`); }
+  }
+  d.prepare('UPDATE email_sender_domains SET open_tracking=?, click_tracking=?, warmup=? WHERE id=?').run(open ? 1 : 0, click ? 1 : 0, warmup === undefined ? row.warmup : warmup ? 1 : 0, row.id);
+  return view(d.prepare('SELECT * FROM email_sender_domains WHERE id=?').get(row.id));
+}
 const STATUS = { verified: 'verified', failed: 'failed', temporary_failure: 'pending', pending: 'pending', not_started: 'pending', verifying: 'pending' };
 const mapRecords = (recs) => (Array.isArray(recs) ? recs : []).map((x) => ({ purpose: x.record || x.purpose || null, type: x.type, name: x.name, value: x.value, priority: x.priority ?? null, ttl: x.ttl ?? null, status: x.status || 'not_started' })).filter((x) => x.type && x.name);
 const explain = (domain, recs) => {

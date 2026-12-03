@@ -9,6 +9,9 @@ import Login from './pages/Login.jsx';
 const Billing = lazy(() => import('./pages/Billing.jsx'));
 import { AcceptInvite, ForgotPassword, ResetPassword, Signup } from './pages/AuthPages.jsx';
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
+const EmailCampaigns = lazy(() => import('./pages/EmailMarketing.jsx').then((m) => ({ default: m.EmailCampaigns })));
+const EmailTemplates = lazy(() => import('./pages/EmailMarketing.jsx').then((m) => ({ default: m.EmailTemplates })));
+const EmailReports = lazy(() => import('./pages/EmailMarketing.jsx').then((m) => ({ default: m.EmailReports })));
 const Contacts = lazy(() => import('./pages/Contacts.jsx'));
 const ContactWorkspace = lazy(() => import('./pages/ContactWorkspace.jsx'));
 const AgentDetail = lazy(() => import('./pages/CrmPages.jsx').then((m) => ({ default: m.AgentDetail })));
@@ -326,6 +329,11 @@ export default function App() {
         <Route path="settings/whatsapp" element={G('settings', <WhatsAppSettings />)} />
         <Route path="whatsapp" element={G('crm', <WhatsApp />)} />
         <Route path="inbox" element={G('crm', <EmailInbox />)} />
+        <Route path="email/campaigns" element={G('crm', <EmailCampaigns />)} />
+        <Route path="email/campaigns/:id" element={G('crm', <EmailCampaigns />)} />
+        <Route path="email/campaigns/:id/:mode" element={G('crm', <EmailCampaigns />)} />
+        <Route path="email/templates" element={G('crm', <EmailTemplates />)} />
+        <Route path="email/reports" element={G('crm', <EmailReports />)} />
         <Route path="support" element={<Suspense fallback={<Loading />}><Support /></Suspense>} />
         <Route path="settings/lead-routing" element={G('crm', <LeadRouting />)} />
         <Route path="sequences" element={G('crm', <Sequences />)} />

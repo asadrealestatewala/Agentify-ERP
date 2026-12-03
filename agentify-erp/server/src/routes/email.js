@@ -14,6 +14,9 @@ import { all } from '../db.js';
 import { activationStatus } from '../services/activation.js';
 import { platformDb } from '../platform.js';
 import * as C from '../services/emailConversations.js';
+import * as K from '../services/emailCampaigns.js';
+import { setDomainOptions } from '../services/emailSenders.js';
+import { checkDomainHealth } from '../services/emailDeliverability.js';
 
 const r = Router();
 r.use(requireStaff);
@@ -112,9 +115,56 @@ r.put('/threads/:id(\\d+)', can('crm', 'edit'), asyncH((req, res) => {
 }));
 r.post('/send', can('crm', 'edit'), asyncH((req, res) => {
   const b = req.body || {};
-  const out = C.sendEmail(req.user, { contactId: b.contact_id, threadId: b.thread_id, senderId: b.sender_id, subject: b.subject, body: b.body, mineOnly: ownerId(req) });
+  const out = C.sendEmail(req.user, { contactId: b.contact_id, threadId: b.thread_id, senderId: b.sender_id, subject: b.subject, body: b.body, mineOnly: ownerId(req), sendAt: b.send_at || null, addSignature: b.add_signature !== false });
   audit(req, 'Email sent to contact', 'email_thread', out.thread_id);
   res.status(201).json(out);
 }));
+
+// ---------------------------------------------------------------- v1.159: tracking, deliverability, signature, snippets, scheduling
+r.put('/domains/:id(\\d+)/options', can('settings', 'edit'), asyncH(async (req, res) => {
+  const out = await setDomainOptions(tenant(), req.params.id, req.body || {});
+  audit(req, 'Sending domain options changed', 'email', out.id, `opens ${out.open_tracking ? 'on' : 'off'}, clicks ${out.click_tracking ? 'on' : 'off'}, warm-up ${out.warmup ? 'on' : 'off'}`);
+  res.json(out);
+}));
+r.get('/domains/:id(\\d+)/health', can('settings', 'view'), asyncH(async (req, res) => {
+  const out = await checkDomainHealth(tenant(), req.params.id);
+  if (!out) throw new HttpError(404, 'Domain not found');
+  res.json(out);
+}));
+r.get('/unread', can('crm', 'view'), (req, res) => res.json({ unread: C.unreadCount(ownerId(req)) }));
+r.get('/prefs', can('crm', 'view'), (req, res) => res.json(C.getPrefs(req.user.id)));
+r.put('/prefs', can('crm', 'view'), asyncH((req, res) => res.json(C.savePrefs(req.user.id, req.body || {}))));
+const canShare = (req) => req.user.isSuper || req.user.perms?.has('settings:edit') || !req.user.own_scope;
+r.get('/snippets', can('crm', 'view'), (req, res) => res.json(C.listSnippets(req.user.id, canShare(req))));
+r.post('/snippets', can('crm', 'edit'), asyncH((req, res) => res.status(201).json({ id: C.saveSnippet(req.user, null, req.body || {}, canShare(req)) })));
+r.put('/snippets/:id(\\d+)', can('crm', 'edit'), asyncH((req, res) => res.json({ id: C.saveSnippet(req.user, req.params.id, req.body || {}, canShare(req)) })));
+r.delete('/snippets/:id(\\d+)', can('crm', 'edit'), asyncH((req, res) => { C.deleteSnippet(req.user, req.params.id, canShare(req)); res.json({ ok: true }); }));
+r.post('/messages/:id(\\d+)/cancel', can('crm', 'edit'), asyncH((req, res) => { C.cancelScheduled(req.user, req.params.id, ownerId(req)); audit(req, 'Scheduled email cancelled', 'email_message', Number(req.params.id)); res.json({ ok: true }); }));
+
+// ---------------------------------------------------------------- templates and campaigns (managers: CRM edit, not limited to own records)
+const manager = (req, _res, next) => (req.user.own_scope ? next(new HttpError(403, 'Campaigns are for managers. Ask your admin.')) : next());
+r.get('/templates', can('crm', 'view'), (_req, res) => res.json(K.listTemplates()));
+r.get('/templates/:id(\\d+)', can('crm', 'view'), asyncH((req, res) => res.json(K.getTemplate(req.params.id))));
+r.post('/templates', can('crm', 'edit'), manager, asyncH((req, res) => { const id = K.saveTemplate(req.user, null, req.body || {}); audit(req, 'Email template saved', 'email_template', id); res.status(201).json(K.getTemplate(id)); }));
+r.put('/templates/:id(\\d+)', can('crm', 'edit'), manager, asyncH((req, res) => { K.saveTemplate(req.user, req.params.id, req.body || {}); audit(req, 'Email template saved', 'email_template', Number(req.params.id)); res.json(K.getTemplate(req.params.id)); }));
+r.delete('/templates/:id(\\d+)', can('crm', 'edit'), manager, asyncH((req, res) => { K.deleteTemplate(req.params.id); audit(req, 'Email template deleted', 'email_template', Number(req.params.id)); res.json({ ok: true }); }));
+r.post('/templates/preview', can('crm', 'view'), asyncH((req, res) => { const b = req.body || {}; res.json(K.buildMessage({ blocks: b.blocks || [], settings: b.settings || {}, subject: b.subject || '', preheader: b.preheader || '' }, { full_name: req.user.name, email: 'preview@example.com' }, { base: 'https://example.com' })); }));
+
+r.get('/campaigns', can('crm', 'view'), manager, (_req, res) => res.json(K.listCampaigns()));
+r.get('/campaigns/:id(\\d+)', can('crm', 'view'), manager, asyncH((req, res) => res.json(K.getCampaign(req.params.id))));
+r.post('/campaigns', can('crm', 'edit'), manager, asyncH((req, res) => { const id = K.saveCampaign(req.user, null, req.body || {}); audit(req, 'Email campaign created', 'email_campaign', id); res.status(201).json(K.getCampaign(id)); }));
+r.put('/campaigns/:id(\\d+)', can('crm', 'edit'), manager, asyncH((req, res) => { K.saveCampaign(req.user, req.params.id, req.body || {}); res.json(K.getCampaign(req.params.id)); }));
+r.post('/campaigns/:id(\\d+)/duplicate', can('crm', 'edit'), manager, asyncH((req, res) => res.status(201).json(K.getCampaign(K.duplicateCampaign(req.user, req.params.id)))));
+r.delete('/campaigns/:id(\\d+)', can('crm', 'edit'), manager, asyncH((req, res) => { K.deleteCampaign(req.params.id); audit(req, 'Email campaign deleted', 'email_campaign', Number(req.params.id)); res.json({ ok: true }); }));
+r.post('/audience/preview', can('crm', 'view'), manager, asyncH((req, res) => res.json(K.previewAudience(req.body?.audience || {}, req.user))));
+r.post('/campaigns/:id(\\d+)/test', can('crm', 'edit'), manager, asyncH((req, res) => { K.sendTest(req.user, req.params.id); res.json({ ok: true }); }));
+r.post('/campaigns/:id(\\d+)/schedule', can('crm', 'edit'), manager, asyncH((req, res) => {
+  const out = K.scheduleCampaign(req.user, req.params.id, { at: req.body?.at || null });
+  audit(req, 'Email campaign scheduled', 'email_campaign', Number(req.params.id), `${out.eligible} recipients at ${out.scheduled_at} UTC`);
+  res.json(out);
+}));
+r.post('/campaigns/:id(\\d+)/cancel', can('crm', 'edit'), manager, asyncH((req, res) => { const out = K.cancelCampaign(req.params.id); audit(req, 'Email campaign stopped', 'email_campaign', Number(req.params.id)); res.json(out); }));
+r.get('/campaigns/:id(\\d+)/report', can('crm', 'view'), manager, asyncH((req, res) => res.json(K.campaignReport(req.params.id))));
+r.get('/reports', can('crm', 'view'), asyncH((req, res) => res.json({ agents: K.agentReport({ days: req.query.days, mineOnly: ownerId(req) }), campaigns: ownerId(req) ? [] : K.campaignsReport({ days: req.query.days }) })));
 
 export default r;

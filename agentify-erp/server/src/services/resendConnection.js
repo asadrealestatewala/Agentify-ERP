@@ -10,7 +10,7 @@ import { bad } from '../util.js';
 
 export const WEBHOOK_PATH = '/api/platform/webhooks/resend';
 /** Delivery events plus inbound mail. Opens and clicks are deliberately not subscribed: nothing here uses them. */
-export const WEBHOOK_EVENTS = ['email.sent', 'email.delivered', 'email.delivery_delayed', 'email.bounced', 'email.complained', 'email.failed', 'email.suppressed', 'email.received'];
+export const WEBHOOK_EVENTS = ['email.sent', 'email.delivered', 'email.delivery_delayed', 'email.bounced', 'email.complained', 'email.failed', 'email.suppressed', 'email.received', 'email.opened', 'email.clicked'];
 
 const json = (k) => { try { return JSON.parse(getSetting(k) || 'null'); } catch { return null; } };
 const stamp = (nowMs = Date.now()) => new Date(nowMs).toISOString();

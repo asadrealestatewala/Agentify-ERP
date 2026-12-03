@@ -23,7 +23,21 @@ CREATE INDEX IF NOT EXISTS idx_email_threads_last ON email_threads(last_message_
 CREATE INDEX IF NOT EXISTS idx_email_threads_contact ON email_threads(contact_id);
 CREATE TABLE IF NOT EXISTS email_messages(
   id INTEGER PRIMARY KEY, thread_id INTEGER NOT NULL, direction TEXT NOT NULL CHECK(direction IN ('in','out')), user_id INTEGER, queue_id INTEGER,
-  provider_email_id TEXT, message_id_header TEXT, from_addr TEXT, to_addr TEXT, subject TEXT, body TEXT, quoted TEXT, flag TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+  provider_email_id TEXT, message_id_header TEXT, from_addr TEXT, to_addr TEXT, subject TEXT, body TEXT, quoted TEXT, flag TEXT, send_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE INDEX IF NOT EXISTS idx_email_msg_thread ON email_messages(thread_id, id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_email_msg_provider ON email_messages(provider_email_id) WHERE provider_email_id IS NOT NULL;
+-- v1.159: signatures, snippets, templates, campaigns
+CREATE TABLE IF NOT EXISTS email_user_prefs(user_id INTEGER PRIMARY KEY, signature TEXT, add_signature INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS email_snippets(id INTEGER PRIMARY KEY, name TEXT NOT NULL, body TEXT NOT NULL, user_id INTEGER, created_by INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS email_templates(
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, subject TEXT, preheader TEXT, blocks TEXT NOT NULL DEFAULT '[]', settings TEXT NOT NULL DEFAULT '{}',
+  created_by INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS email_campaigns(
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','scheduled','sending','sent','paused','cancelled')),
+  sender_id INTEGER, subject TEXT, subject_b TEXT, preheader TEXT, blocks TEXT NOT NULL DEFAULT '[]', settings TEXT NOT NULL DEFAULT '{}', audience TEXT NOT NULL DEFAULT '{}',
+  scheduled_at TEXT, pause_reason TEXT, created_by INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')), started_at TEXT, finished_at TEXT);
+CREATE TABLE IF NOT EXISTS email_campaign_recipients(
+  id INTEGER PRIMARY KEY, campaign_id INTEGER NOT NULL, contact_id INTEGER NOT NULL, email TEXT NOT NULL, variant TEXT NOT NULL DEFAULT 'a',
+  state TEXT NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','queued','skipped')), skip_reason TEXT, queue_id INTEGER, send_after TEXT, UNIQUE(campaign_id, contact_id));
+CREATE INDEX IF NOT EXISTS idx_ecr_state ON email_campaign_recipients(campaign_id, state);
 `;

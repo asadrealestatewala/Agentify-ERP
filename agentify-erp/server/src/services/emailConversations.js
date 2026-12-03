@@ -14,7 +14,7 @@ import { all, get, run } from '../db.js';
 import { activity, notify } from '../audit.js';
 import { bad, notFound, forbidden } from '../util.js';
 import { currentTenant } from '../context.js';
-import { enqueue, warnThresholds, pdb, sendState, PAUSE_TEXT } from './tenantEmail.js';
+import { enqueue, warnThresholds, pdb, sendState, PAUSE_TEXT, cancelById } from './tenantEmail.js';
 import { sendersForUser } from './emailSenders.js';
 import { onInbound, inboundDomain } from './emailInbound.js';
 import { isAddress, lc } from './emailConsent.js';
@@ -87,13 +87,16 @@ export function visibleThread(id, mineOnly) {
 const QUEUE_STATUS = { queued: 'sending', sending: 'sending', ambiguous: 'sending', accepted: 'sent', delivered: 'delivered', bounced: 'bounced', complained: 'complained', failed: 'failed', suppressed: 'not sent', cancelled: 'not sent' };
 /** Messages of a thread, oldest first. Outgoing ones show the live delivery state from the queue (platform database). */
 export function messagesOf(threadId, tenantId, limit = 200) {
-  const rows = all(`SELECT m.id,m.direction,m.user_id,u.name user_name,m.queue_id,m.from_addr,m.to_addr,m.subject,m.body,m.quoted,m.flag,m.created_at
+  const rows = all(`SELECT m.id,m.direction,m.user_id,u.name user_name,m.queue_id,m.from_addr,m.to_addr,m.subject,m.body,m.quoted,m.flag,m.send_at,m.created_at
     FROM email_messages m LEFT JOIN users u ON u.id=m.user_id WHERE m.thread_id=? ORDER BY m.id DESC LIMIT ?`, threadId, limit).reverse();
   const ids = rows.filter((r) => r.queue_id).map((r) => r.queue_id);
-  const q = ids.length ? new Map(pdb().prepare(`SELECT id,status,last_error FROM email_queue WHERE tenant_id=? AND id IN (${ids.map(() => '?').join(',')})`).all(tenantId, ...ids).map((x) => [x.id, x])) : new Map();
+  const q = ids.length ? new Map(pdb().prepare(`SELECT id,status,last_error,next_attempt_at,opens,clicks,opened_at FROM email_queue WHERE tenant_id=? AND id IN (${ids.map(() => '?').join(',')})`).all(tenantId, ...ids).map((x) => [x.id, x])) : new Map();
+  const nowIso = utc();
   return rows.map((r) => {
     const x = r.queue_id ? q.get(r.queue_id) : null;
-    return { ...r, status: r.direction === 'in' ? 'received' : x ? QUEUE_STATUS[x.status] || x.status : 'sent', error: x && ['failed', 'bounced', 'suppressed', 'cancelled'].includes(x.status) ? x.last_error || x.status : null };
+    const scheduled = x && x.status === 'queued' && r.send_at && x.next_attempt_at > nowIso;
+    return { ...r, status: r.direction === 'in' ? 'received' : scheduled ? 'scheduled' : x ? QUEUE_STATUS[x.status] || x.status : 'sent', opens: x?.opens || 0, clicks: x?.clicks || 0,
+      error: x && ['failed', 'bounced', 'suppressed', 'cancelled', 'complained'].includes(x.status) ? (x.status === 'complained' ? 'marked as spam; this address gets no more campaigns' : x.status === 'bounced' ? 'bounced; this address is now blocked' : x.last_error || x.status) : null };
   });
 }
 
@@ -127,7 +130,7 @@ export function composeInfo(tenant, user) {
  * Send one personal email to a contact. With `threadId` it is a reply in that conversation (same contact). Runs inside the
  * workspace. `mineOnly` = the user's own-scope id (or null). Returns { thread_id, message_id, queue_id }.
  */
-export function sendEmail(user, { contactId, threadId, senderId, subject, body, mineOnly = null }) {
+export function sendEmail(user, { contactId, threadId, senderId, subject, body, mineOnly = null, sendAt = null, addSignature = true }) {
   const tenant = currentTenant();
   let thread = threadId ? visibleThread(threadId, mineOnly) : null;
   const cid = thread ? thread.contact_id : Number(contactId);
@@ -136,8 +139,17 @@ export function sendEmail(user, { contactId, threadId, senderId, subject, body, 
   if (!thread && mineOnly && c.agent_id !== mineOnly && c.created_by !== mineOnly) throw forbidden('This contact is not assigned to you');
   const to = lc(thread ? thread.contact_email : c.email);
   if (!to || !isAddress(to)) throw bad('This contact has no valid email address. Add one on the contact first.');
-  const text = String(body || '').replace(/\r\n/g, '\n').trim();
+  let text = String(body || '').replace(/\r\n/g, '\n').trim();
   if (!text) throw bad('Write a message first');
+  const sig = addSignature !== false ? getPrefs(user.id).signature : '';
+  if (sig) text = `${text}\n\n${sig}`;
+  let sendAfterMs = null;
+  if (sendAt) {
+    sendAfterMs = Date.parse(sendAt);
+    if (!Number.isFinite(sendAfterMs)) throw bad('Choose a valid date and time to send');
+    if (sendAfterMs < Date.now() + 60_000) sendAfterMs = null; // "now" or the past: send straight away
+    else if (sendAfterMs > Date.now() + 60 * 86400000) throw bad('You can schedule an email up to 60 days ahead');
+  }
   if (text.length > 20000) throw bad('The message is too long (20,000 characters at most)');
   let subj = String(subject || '').replace(/[\r\n]+/g, ' ').trim();
   if (!subj && thread?.subject) subj = /^re:/i.test(thread.subject) ? thread.subject : `Re: ${thread.subject}`;
@@ -160,26 +172,86 @@ export function sendEmail(user, { contactId, threadId, senderId, subject, body, 
   let out;
   try {
     out = enqueue({ tenant, category: 'operational', to, subject: subj, text, html: personalHtml(text), headers, senderId: sender.id, contactId: c.id,
-      idemKey: `conv:${thread.id}:${crypto.randomUUID()}`, refKind: 'conversation', refId: thread.id, trackReplies: true });
+      idemKey: `conv:${thread.id}:${crypto.randomUUID()}`, refKind: 'conversation', refId: thread.id, trackReplies: true, ...(sendAfterMs ? { sendAfterMs } : {}) });
   } catch (e) {
     // a brand-new thread that never got a message is not kept
     if (!get('SELECT 1 FROM email_messages WHERE thread_id=?', thread.id)) run('DELETE FROM email_threads WHERE id=?', thread.id);
     throw e;
   }
   const from = sender.display_name ? `${sender.display_name} <${sender.address}>` : sender.address;
-  const mId = Number(run('INSERT INTO email_messages(thread_id,direction,user_id,queue_id,from_addr,to_addr,subject,body,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
-    thread.id, 'out', user.id, out.id, from, to, subj, text, utc()).lastInsertRowid);
+  const sendAtUtc = sendAfterMs ? new Date(sendAfterMs).toISOString().slice(0, 19).replace('T', ' ') : null;
+  const mId = Number(run('INSERT INTO email_messages(thread_id,direction,user_id,queue_id,from_addr,to_addr,subject,body,send_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
+    thread.id, 'out', user.id, out.id, from, to, subj, text, sendAtUtc, utc()).lastInsertRowid);
   run("UPDATE email_threads SET last_message_at=?, last_direction='out', last_preview=?, sender_id=?, status='open', assigned_to=COALESCE(assigned_to, ?) WHERE id=?", utc(), preview(text), sender.id, user.id, thread.id);
-  activity(c.id, user, 'Email sent', { detail: `${subj} · from ${sender.address}`, entityType: 'email_thread', entityId: thread.id });
+  activity(c.id, user, sendAtUtc ? 'Email scheduled' : 'Email sent', { detail: `${subj} · from ${sender.address}${sendAtUtc ? ` · for ${sendAtUtc} UTC` : ''}`, entityType: 'email_thread', entityId: thread.id });
   try { warnThresholds(tenant, 'operational'); } catch { /* best effort */ }
-  return { thread_id: thread.id, message_id: mId, queue_id: out.id, reply_tracked: !!out.reply_tracked };
+  return { thread_id: thread.id, message_id: mId, queue_id: out.id, reply_tracked: !!out.reply_tracked, scheduled_for: sendAtUtc };
+}
+
+/** Cancel a scheduled email that has not gone out yet. */
+export function cancelScheduled(user, messageId, mineOnly = null) {
+  const m = get("SELECT * FROM email_messages WHERE id=? AND direction='out'", Number(messageId));
+  if (!m) throw notFound('Message not found');
+  visibleThread(m.thread_id, mineOnly);
+  if (mineOnly && m.user_id !== user.id) throw forbidden('Only the person who wrote it can cancel it');
+  if (!m.queue_id || !cancelById(currentTenant().id, m.queue_id)) throw bad('This email has already been sent');
+  run("UPDATE email_messages SET flag='cancelled' WHERE id=?", m.id);
+  return true;
+}
+
+// ---------------------------------------------------------------- signature and snippets
+export const getPrefs = (userId) => { const r = get('SELECT signature, add_signature FROM email_user_prefs WHERE user_id=?', userId); return { signature: r?.signature || '', add_signature: r ? !!r.add_signature : true }; };
+export function savePrefs(userId, { signature, add_signature }) {
+  const sig = String(signature ?? '').replace(/\r\n/g, '\n').trim();
+  if (sig.length > 1000) throw bad('The signature can be up to 1,000 characters');
+  run("INSERT INTO email_user_prefs(user_id,signature,add_signature,updated_at) VALUES(?,?,?,datetime('now')) ON CONFLICT(user_id) DO UPDATE SET signature=excluded.signature, add_signature=excluded.add_signature, updated_at=excluded.updated_at",
+    userId, sig || null, add_signature === false ? 0 : 1);
+  return getPrefs(userId);
+}
+/** Shared snippets (whole team) and the person's own. */
+export const listSnippets = (userId, canShare = false) => all('SELECT id,name,body,user_id,created_by FROM email_snippets WHERE user_id IS NULL OR user_id=? ORDER BY name COLLATE NOCASE', userId)
+  .map((x) => ({ ...x, shared: x.user_id == null, can_edit: x.user_id === userId || (x.user_id == null && !!canShare) }));
+export function saveSnippet(user, id, { name, body, shared }, canShare) {
+  const n = String(name || '').trim(), b = String(body || '').replace(/\r\n/g, '\n').trim();
+  if (!n || n.length > 80) throw bad('Give the snippet a name (up to 80 characters)');
+  if (!b || b.length > 5000) throw bad('Write the snippet text (up to 5,000 characters)');
+  const owner = shared && canShare ? null : user.id;
+  if (id) {
+    const x = get('SELECT * FROM email_snippets WHERE id=?', Number(id));
+    if (!x || (x.user_id != null && x.user_id !== user.id) || (x.user_id == null && !canShare)) throw notFound('Snippet not found');
+    run('UPDATE email_snippets SET name=?, body=?, user_id=? WHERE id=?', n, b, owner, x.id);
+    return x.id;
+  }
+  if (get('SELECT COUNT(*) n FROM email_snippets').n >= 300) throw bad('A workspace can keep up to 300 snippets');
+  return Number(run('INSERT INTO email_snippets(name,body,user_id,created_by) VALUES(?,?,?,?)', n, b, owner, user.id).lastInsertRowid);
+}
+export function deleteSnippet(user, id, canShare) {
+  const x = get('SELECT * FROM email_snippets WHERE id=?', Number(id));
+  if (!x || (x.user_id != null && x.user_id !== user.id) || (x.user_id == null && !canShare)) throw notFound('Snippet not found');
+  run('DELETE FROM email_snippets WHERE id=?', x.id);
+}
+
+/** Conversations with unread replies that this person can see (the badge in the top bar). */
+export function unreadCount(mineOnly = null) {
+  const m = mineWhere(mineOnly);
+  return get(`SELECT COUNT(*) n FROM email_threads t LEFT JOIN contacts c ON c.id=t.contact_id WHERE t.unread>0 AND t.status='open'${m ? ` AND ${m.sql}` : ''}`, ...(m ? m.params : [])).n;
 }
 
 // ---------------------------------------------------------------- receiving
 /** A message came back to a conversation's tracked address (called inside the workspace by emailInbound). */
 export function receiveReply({ row, kind, from, subject, text, html, messageId, emailId }) {
-  if (row.ref_kind !== 'conversation') return null;
-  const t = threadRow(Number(row.ref_id));
+  let t = null;
+  if (row.ref_kind === 'conversation') t = threadRow(Number(row.ref_id));
+  else if (row.ref_kind === 'campaign' && row.contact_id) {
+    // a reply to a campaign becomes (or joins) a one-to-one conversation with that contact
+    const c = get('SELECT id,email,agent_id FROM contacts WHERE id=?', row.contact_id);
+    if (!c) return null;
+    const camp = get('SELECT name FROM email_campaigns WHERE id=?', Number(row.ref_id));
+    const existing = get("SELECT id FROM email_threads WHERE contact_id=? AND subject=? AND status='open' ORDER BY id DESC LIMIT 1", c.id, row.subject);
+    const tid = existing?.id || Number(run('INSERT INTO email_threads(contact_id,contact_email,subject,assigned_to,sender_id,created_at) VALUES(?,?,?,?,?,?)', c.id, row.to_addr, row.subject, c.agent_id || null, row.sender_id || null, utc()).lastInsertRowid);
+    if (!existing) run("INSERT INTO email_messages(thread_id,direction,queue_id,from_addr,to_addr,subject,body,flag,created_at) VALUES(?,?,?,?,?,?,?,?,?)", tid, 'out', row.id, row.from_addr, row.to_addr, row.subject, `Campaign email: ${camp?.name || row.subject}`, 'campaign', String(row.created_at || utc()));
+    t = threadRow(tid);
+  }
   if (!t) return null;
   if (emailId && get('SELECT 1 FROM email_messages WHERE provider_email_id=?', emailId)) return null; // the same message twice
   const raw = text != null && String(text).trim() ? String(text) : htmlToText(html);

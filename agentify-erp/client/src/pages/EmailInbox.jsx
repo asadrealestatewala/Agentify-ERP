@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Card, Empty, Loading, PageHead } from '../components/ui.jsx';
-import { ComposeFields, NotReady } from '../components/EmailCompose.jsx';
+import { ComposeExtras, ComposeFields, NotReady, extraBody } from '../components/EmailCompose.jsx';
 import { api } from '../api.js';
 import { useAuth, useFetch, useToast } from '../context.jsx';
 import { dateTimeUtc } from '../format.js';
 
 const who = (t) => t.contact_name || t.contact_email;
-const STATUS_NOTE = { sending: 'sending', sent: 'sent', delivered: 'delivered', bounced: 'bounced', complained: 'marked as spam', failed: 'not sent', 'not sent': 'not sent' };
+const STATUS_NOTE = { scheduled: 'scheduled', sending: 'sending', sent: 'sent', delivered: 'delivered', bounced: 'bounced', complained: 'marked as spam', failed: 'not sent', 'not sent': 'not sent' };
 
 function ThreadList({ items, sel, onSelect, filter, setFilter, q, setQ, status, setStatus }) {
   return (
@@ -37,7 +37,7 @@ function ThreadList({ items, sel, onSelect, filter, setFilter, q, setQ, status, 
   );
 }
 
-function Message({ m }) {
+function Message({ m, onCancel }) {
   const [quote, setQuote] = useState(false);
   return (
     <div className={`wa-msg ${m.direction === 'out' ? 'out' : 'in'} ${['failed', 'bounced', 'not sent'].includes(m.status) ? 'failed' : ''}`} style={{ maxWidth: '86%' }}>
@@ -46,7 +46,8 @@ function Message({ m }) {
       <div className="wa-body" style={{ whiteSpace: 'pre-wrap' }}>{m.body}</div>
       {m.quoted && <button className="btn sm ghost" style={{ marginTop: 4 }} onClick={() => setQuote(!quote)}>{quote ? 'Hide earlier message' : 'Show earlier message'}</button>}
       {quote && <div className="muted" style={{ whiteSpace: 'pre-wrap', fontSize: 12.5, borderLeft: '2px solid var(--line, #ddd)', paddingLeft: 8, marginTop: 4 }}>{m.quoted}</div>}
-      <div className="wa-foot muted">{dateTimeUtc(m.created_at)}{m.direction === 'out' ? ` · ${STATUS_NOTE[m.status] || m.status}` : ''}{m.error ? ` · ${m.error}` : ''}</div>
+      <div className="wa-foot muted">{m.status === 'scheduled' ? `Goes out ${dateTimeUtc(m.send_at)}` : dateTimeUtc(m.created_at)}{m.direction === 'out' ? ` · ${STATUS_NOTE[m.status] || m.status}` : ''}{m.opens > 0 ? ' · opened' : ''}{m.clicks > 0 ? ' · link clicked' : ''}{m.error ? ` · ${m.error}` : ''}
+        {m.status === 'scheduled' && onCancel && <button className="btn sm ghost" style={{ marginInlineStart: 6 }} onClick={() => onCancel(m.id)}>Cancel sending</button>}</div>
     </div>
   );
 }
@@ -59,8 +60,9 @@ function Thread({ id, people, info, onBack, onChanged }) {
   const [senderId, setSenderId] = useState('');
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
+  const [opts, setOpts] = useState({});
   const end = useRef(null);
-  useEffect(() => { api.post(`/api/email/threads/${id}/read`).then(onChanged).catch(() => {}); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { api.post(`/api/email/threads/${id}/read`).then(() => { onChanged(); window.dispatchEvent(new Event('erp:email-read')); }).catch(() => {}); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const h = setInterval(reload, 15000); return () => clearInterval(h); }, [reload]);
   useEffect(() => { if (info?.senders?.length && !senderId) setSenderId(String((info.senders.find((s) => s.id === data?.thread?.sender_id) || info.senders[0]).id)); }, [info, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const count = data?.messages?.length || 0;
@@ -72,7 +74,7 @@ function Thread({ id, people, info, onBack, onChanged }) {
   const send = async () => {
     if (!body.trim() || busy) return;
     setBusy(true);
-    try { await api.post('/api/email/send', { thread_id: id, sender_id: Number(senderId), body }); setBody(''); toast('Reply is on its way', 'ok'); } catch (e) { toast(e.message, 'err'); }
+    try { const out = await api.post('/api/email/send', { thread_id: id, sender_id: Number(senderId), body, ...extraBody(opts) }); setBody(''); setOpts((o) => ({ ...o, schedule: false })); toast(out.scheduled_for ? 'Reply scheduled' : 'Reply is on its way', 'ok'); } catch (e) { toast(e.message, 'err'); }
     setBusy(false); reload(); onChanged();
   };
   const manager = edit && !user?.own_scope;
@@ -87,12 +89,13 @@ function Thread({ id, people, info, onBack, onChanged }) {
           {edit && <button className="btn sm" onClick={() => act(() => api.put(`/api/email/threads/${id}`, { status: t.status === 'open' ? 'closed' : 'open' }))}>{t.status === 'open' ? 'Close' : 'Reopen'}</button>}
         </div>
       </div>
-      <div className="wa-msgs" aria-live="polite">{messages.map((m) => <Message key={m.id} m={m} />)}<div ref={end} /></div>
+      <div className="wa-msgs" aria-live="polite">{messages.map((m) => <Message key={m.id} m={m} onCancel={edit ? (mid) => act(() => api.post(`/api/email/messages/${mid}/cancel`), 'Scheduled email cancelled') : null} />)}<div ref={end} /></div>
       {edit && (info?.can_send ? (
         <div className="wa-compose" data-tour="email-inbox-reply">
           <ComposeFields info={info} senderId={senderId} setSenderId={setSenderId} body={body} setBody={setBody} showSubject={false} />
+          <ComposeExtras opts={opts} setOpts={setOpts} onInsert={(x) => setBody((b) => (b ? `${b}\n\n${x}` : x))} />
           <div className="row" style={{ gap: 10 }}>
-            <button className="btn primary" disabled={busy || !body.trim() || !senderId} onClick={send}>{busy ? 'Sending…' : 'Send reply'}</button>
+            <button className="btn primary" disabled={busy || !body.trim() || !senderId} onClick={send}>{busy ? 'Sending…' : opts.schedule ? 'Schedule reply' : 'Send reply'}</button>
             {info.reply_tracking && <span className="muted" style={{ fontSize: 12.5 }}>{info.reply_note}</span>}
           </div>
         </div>) : info && <NotReady info={info} />)}
@@ -115,7 +118,7 @@ export default function EmailInbox() {
   const open = (id) => setSp(id ? { thread: String(id) } : {});
   return (
     <div className={`wa-page ${sel ? 'has-sel' : ''}`}>
-      <PageHead title="Email inbox" sub="Email your contacts from your company's own address and read their replies here. One person at a time; nobody is emailed in bulk from this page." />
+      <PageHead title="Email inbox" sub="Email your contacts from your company's own address and read their replies here, including replies to campaigns." />
       {info.data && !info.data.reply_tracking && <div className="alert info" style={{ marginBottom: 10 }}>{info.data.reply_note}</div>}
       <div className="wa-grid">
         <ThreadList items={items} sel={sel} onSelect={open} filter={filter} setFilter={setFilter} q={q} setQ={setQ} status={status} setStatus={setStatus} />
