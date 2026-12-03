@@ -58,7 +58,7 @@ function Detail({ cert, canEdit, onClose, reload }) {
         </div>)}
       {asking && (
         <ConfirmDialog title="Withdraw this certificate?" confirmLabel="Withdraw" danger onCancel={() => setAsking(false)} onConfirm={() => act(() => api.post(`${A}/partner-certificates/${cert.id}/revoke`, { reason }), 'Certificate withdrawn')}
-          message={<><p>The public check page will say it has been withdrawn and the workspace can no longer download it. You can reinstate it later.</p><Field label="Reason (kept in the audit log)"><TextInput value={reason} onChange={setReason} maxLength={300} /></Field></>} />)}
+          message={<><p>The public check page will say it has been withdrawn and the workspace can no longer download it. You can reinstate it later.</p><Field label="Why are you withdrawing it? (saved to the audit log)"><TextInput value={reason} onChange={setReason} maxLength={300} /></Field></>} />)}
     </Modal>
   );
 }

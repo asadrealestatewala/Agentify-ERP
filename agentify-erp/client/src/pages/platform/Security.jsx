@@ -178,7 +178,7 @@ export function AuditPage() {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value, page: 0 });
   return (
     <>
-      <PageTitle title="Audit log" sub="Every change made in this console, who made it, from where and why. Entries cannot be edited or deleted.">
+      <PageTitle title="Audit log" sub="A history of console activity: the action, the staff member, their IP address and the reason they gave. Nobody can change or remove a line once it is written.">
         <button className="btn sm" onClick={exportCsv} disabled={!d?.total}>Export CSV</button>
       </PageTitle>
       <Card flush title={d ? `${d.total} entr${d.total === 1 ? 'y' : 'ies'}` : 'Loading'} actions={<>

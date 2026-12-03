@@ -39,7 +39,7 @@ export default function FirstPassword({ token, onSession }) {
       {err && <div className="alert err" role="alert">{err}</div>}
       <Field label="New password" hint="At least 8 characters." required><PasswordInput autoFocus autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required /></Field>
       <Field label="Repeat new password" required><PasswordInput autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required /></Field>
-      <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save password and continue'}</button>
+      <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Set my password'}</button>
     </form>
   );
 }

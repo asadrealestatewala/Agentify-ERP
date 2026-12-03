@@ -243,7 +243,7 @@ Other blocks on the page can only be moved or removed.
 Reply with exactly this JSON shape (leave out anything you do not change):
 {"summary":"one or two plain sentences saying what you did",
  "notes":"anything the owner still needs to give you, or empty",
- "theme":{"primary":"#0f766e","accent":"#f59e0b","dark":"#0a3d3a","bg":"#ffffff","soft":"#f4f7f6","font_heading":"Poppins","font_body":"Inter","radius":12},
+ "theme":{"primary":"#0e7c6b","accent":"#f59e0b","dark":"#0a3d3a","bg":"#ffffff","soft":"#f4f7f6","font_heading":"Poppins","font_body":"Inter","radius":12},
  "brand":{"name":"","tagline":"","logo":"asset:12","favicon":"asset:13"},
  "seo":{"title":"up to 60 characters","description":"up to 150 characters"},
  "ops":[{"op":"update","id":"<block id>","props":{"headline":"..."}},

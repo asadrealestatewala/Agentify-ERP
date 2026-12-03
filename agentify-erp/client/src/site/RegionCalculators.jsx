@@ -71,10 +71,10 @@ export function MortgageCalculator({ initialPrice }) {
             </dl>
             {r.byYear.length > 0 && (
               <svg viewBox={`0 0 ${r.byYear.length * 14 + 10} 80`} role="img" aria-label="Interest and principal paid each year" style={{ width: '100%', maxHeight: 120 }}>
-                {r.byYear.map((b, i) => { const h1 = (b.principal / max) * 70, h2 = (b.interest / max) * 70; return <g key={b.y}><rect x={8 + i * 14} y={75 - h1} width="10" height={h1} fill="var(--s-primary,#0f766e)" /><rect x={8 + i * 14} y={75 - h1 - h2} width="10" height={h2} fill="var(--s-accent,#f59e0b)" /></g>; })}
+                {r.byYear.map((b, i) => { const h1 = (b.principal / max) * 70, h2 = (b.interest / max) * 70; return <g key={b.y}><rect x={8 + i * 14} y={75 - h1} width="10" height={h1} fill="var(--s-primary,#0e7c6b)" /><rect x={8 + i * 14} y={75 - h1 - h2} width="10" height={h2} fill="var(--s-accent,#f59e0b)" /></g>; })}
               </svg>
             )}
-            {r.byYear.length > 0 && <small className="money-words">Each bar is a year: <span style={{ color: 'var(--s-primary,#0f766e)' }}>principal</span> and <span style={{ color: 'var(--s-accent,#f59e0b)' }}>interest</span>.</small>}
+            {r.byYear.length > 0 && <small className="money-words">Each bar is a year: <span style={{ color: 'var(--s-primary,#0e7c6b)' }}>principal</span> and <span style={{ color: 'var(--s-accent,#f59e0b)' }}>interest</span>.</small>}
             <Estimate />
           </>
         ) : <div className="plan-err">Enter a price and a deposit smaller than the price.</div>}

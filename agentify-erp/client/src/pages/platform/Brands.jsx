@@ -129,7 +129,7 @@ export default function BrandsPage() {
         {canEdit && <button className="btn primary" onClick={() => setOpen('new')}>Add a brand</button>}
       </PageTitle>
       <ErrorBox error={err} />
-      {!rows ? (!err && <Loading />) : !rows.length ? <Empty title="No brands yet" hint="Add a brand when one owner runs several branches or franchise offices that should look the same." /> : (
+      {!rows ? (!err && <Loading />) : !rows.length ? <Empty title="You have not created a brand" hint="Create one to give a group of workspaces (for example a franchise or a chain of branches) the same logo, colours and name." /> : (
         <Card flush><div className="table-wrap"><table className="t"><thead><tr><th>Brand</th><th>Owner</th><th>Colours</th><th className="num">Workspaces</th><th>Main workspace</th><th /></tr></thead><tbody>
           {rows.map((b) => (
             <tr key={b.id}><td><b>{b.name}</b></td><td>{b.owner_email || '—'}</td><td><Swatch c={b.primary_color} /> <Swatch c={b.accent_color} /></td>

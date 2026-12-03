@@ -31,7 +31,7 @@ export default function PortalsCard({ propertyId, published }) {
           return (
             <div key={p.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
               <label className="check" style={{ flex: 1 }}>
-                {on ? <b style={{ color: 'var(--ok, #0f766e)' }}>✓</b> : <input type="checkbox" disabled={!published || p.missing.length > 0} checked={!!pick[p.id]} onChange={(e) => setPick({ ...pick, [p.id]: e.target.checked })} />} <b>{p.name}</b>
+                {on ? <b style={{ color: 'var(--ok, #0e7c6b)' }}>✓</b> : <input type="checkbox" disabled={!published || p.missing.length > 0} checked={!!pick[p.id]} onChange={(e) => setPick({ ...pick, [p.id]: e.target.checked })} />} <b>{p.name}</b>
                 {on && <span className="muted"> · on this portal's feed since {p.publication.published_at}</span>}
                 {!on && p.missing.length > 0 && <div className="muted">Needs {p.missing.join(', ')}</div>}
                 {p.publication?.status === 'failed' && <div className="muted">Last attempt failed: {p.publication.error}</div>}

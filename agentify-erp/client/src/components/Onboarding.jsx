@@ -19,7 +19,7 @@ export default function Onboarding() {
     if (user.own_scope) S.push({ id: 'lead', label: 'Add your first lead', to: '/contacts?new=1' }, { id: 'goals', label: 'Open your daily goals and streak', to: '/goals' }, { id: 'followup', label: 'Check today’s follow-ups', to: '/tasks' });
     if (can('payments', 'create')) S.push({ id: 'receipt', label: 'Record a payment and watch the live voucher preview', to: '/receipts/new' });
     if (can('accounting', 'create')) S.push({ id: 'expense', label: 'Create an expense voucher (try the asset option)', to: '/expenses/new' }, { id: 'assets', label: 'Look at the Asset Library', to: '/assets' });
-    if (can('hrm', 'create')) S.push({ id: 'attendance', label: 'Mark today’s attendance', to: '/hrm/attendance' }, { id: 'leave', label: 'Review leave requests', to: '/hrm/leave' });
+    if (can('hrm', 'create')) S.push({ id: 'attendance', label: 'Record who is in today', to: '/hrm/attendance' }, { id: 'leave', label: 'Review leave requests', to: '/hrm/leave' });
     if (can('properties', 'view') && !user.own_scope) S.push({ id: 'map', label: 'Explore the plot map', to: '/projects/map' });
     S.push({ id: 'space', label: 'Open My Space — your profile, attendance and tasks', to: '/my/profile' });
     return S;

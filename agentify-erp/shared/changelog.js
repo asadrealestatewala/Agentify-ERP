@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.154', date: '2026-12-03', title: 'New look for the sign-in pages',
+    items: [
+      { text: 'The sign-in pages for staff, customers, vendors and developers have a new layout: your logo and a short summary on a teal panel, with a simple sign-in form beside it. Password reset, sign-up and invitation pages use the same look.', where: 'Sign-in page' },
+      { text: 'Clearer wording on a few buttons and messages, for example "Set my password" on first sign-in and "Record who is in today" on the getting-started list.', where: 'First sign-in, Dashboard' },
+      { text: 'Console wording rewritten for the AI cost note, audit log, brands list and health caption. Leftover teal shades in the code now use the Agentify brand teal (#0e7c6b), including the default website theme.', where: 'Console', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.153', date: '2026-12-03', title: 'Paste or drop a screenshot into Ask',
     items: [
       { text: 'Paste a screenshot or a copied picture straight into Ask with Ctrl+V (Cmd+V on a Mac), or drag a picture or an Excel / CSV sheet onto the Ask window. The attach button works as before.', where: 'Ask', guide: 'ask-attachments' },

@@ -81,7 +81,7 @@ r.get('/config', can('website', 'view'), (req, res) => res.json(siteConfig()));
 r.put('/config', can('website', 'edit'), asyncH((req, res) => {
   const c = req.body;
   if (!c || typeof c !== 'object' || Array.isArray(c)) throw bad('Invalid configuration');
-  if (c.theme) for (const k of ['primary', 'accent', 'dark', 'bg', 'soft']) if (c.theme[k] && !/^#[0-9a-fA-F]{3,8}$/.test(c.theme[k])) throw bad(`Theme colour "${k}" must be a hex value like #0f766e`);
+  if (c.theme) for (const k of ['primary', 'accent', 'dark', 'bg', 'soft']) if (c.theme[k] && !/^#[0-9a-fA-F]{3,8}$/.test(c.theme[k])) throw bad(`Theme colour "${k}" must be a hex value like #0e7c6b`);
   validateSiteConfig(c);
   setSetting('site_config', JSON.stringify(c));
   audit(req, 'Updated website settings', 'website', null, Object.keys(c).join(', '));

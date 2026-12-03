@@ -159,7 +159,7 @@ function CountrySwitch({ compact }) {
     </div>
   );
 }
-const SITE_VARS = { '--s-primary': '#0f766e', '--s-accent': '#f59e0b', '--s-dark': '#17202e', '--s-bg': '#ffffff', '--s-soft': '#f4f7f6', '--s-radius': '12px', '--s-font-h': 'inherit', '--s-font-b': 'inherit' };
+const SITE_VARS = { '--s-primary': '#0e7c6b', '--s-accent': '#f59e0b', '--s-dark': '#17202e', '--s-bg': '#ffffff', '--s-soft': '#f4f7f6', '--s-radius': '12px', '--s-font-h': 'inherit', '--s-font-b': 'inherit' };
 /** Live calculators for the chosen country, so a visitor can try the numbers before signing up. */
 function CalcStrip() {
   const { country } = useCountry();

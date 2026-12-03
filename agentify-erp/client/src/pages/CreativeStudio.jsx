@@ -234,7 +234,7 @@ function Reels({ st, refresh, brandSaved }) {
         <Field label={f.voice_path === 'speech' ? 'What should be said (optional)' : 'Voice-over (optional)'} hint={st.voice_ready ? `Leave empty for no voice. Up to ${q?.max_chars || 600} characters.` : 'Voice-overs are not available yet.'}><textarea className="input" rows={3} value={f.script} onChange={(e) => setF({ ...f, script: e.target.value })} maxLength={q?.max_chars || 600} disabled={f.voice_path === 'script' && !st.voice_ready} dir={f.language === 'Urdu' ? 'rtl' : 'ltr'} /></Field>
         {f.voice_path === 'script' && f.script.trim() && (
           <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '4px 0 8px' }}>
-            <button type="button" className="btn sm" disabled={busy || !st.voice_ready} onClick={hear}>{busy === 'hear' ? 'Making the voice…' : 'Hear the voice'}</button>
+            <button type="button" className="btn sm" disabled={busy || !st.voice_ready} onClick={hear}>{busy === 'hear' ? 'Recording voice-over...' : 'Hear the voice'}</button>
             <span className="muted" style={{ fontSize: 12 }}>{heardInfo ? `About ${heardInfo.voice_seconds ?? '?'} seconds long${heardInfo.fits === false ? ', which is TOO LONG for this reel: shorten the script or choose a longer reel.' : ' and it fits.'}` : `Listening uses the voice credits (${q?.voice ?? 0}). If you then make the reel, you are not charged for the voice again.`}</span>
           </div>)}
         {f.script.trim() && <Field label="Voice language"><select className="input" style={{ maxWidth: 220 }} value={f.language} onChange={(e) => setF({ ...f, language: e.target.value })}>{st.languages.map((l) => <option key={l}>{l}</option>)}</select></Field>}

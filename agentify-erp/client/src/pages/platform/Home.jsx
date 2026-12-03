@@ -69,7 +69,7 @@ export default function Home() {
             {k.received
               ? <Stat label="Received this month" value={`${k.currency ? `${k.currency} ` : ""}${n0(k.received.value)}`} caption="after refunds, in the main currency" to={k.received.link || '/platform/transactions'} />
               : <Stat label="Received this month" value="—" caption="not included in your role" />}
-            <Stat label="Needs attention" value={n0(k.attention?.value)} caption={k.attention?.value ? 'open alerts, listed below' : 'nothing is stuck'} to="/platform/notifications" />
+            <Stat label="Needs attention" value={n0(k.attention?.value)} caption={k.attention?.value ? 'open alerts, listed below' : 'all clear'} to="/platform/notifications" />
           </div>
           <div className="pa-grid2 pa-modules">
             {modules.map((x) => (
