@@ -9,7 +9,7 @@ import { SCREENS } from '../../../shared/screens.generated.js';
 import { SCREEN_NOTES } from '../../../shared/screenNotes.js';
 import { today } from '../util.js';
 import { systemDocs } from './systemKnowledge.js';
-import { videoLinks } from './assistant.js';
+import { videoLinks, ask as reportAsk } from './assistant.js';
 import { geminiGenerate } from './aiGateway.js';
 import { hordeGenerate, hordeKey, hordeReady, hordeEnabled, geminiAskEnabled, scrubForHorde } from './hordeGateway.js';
 import { askOrder, noteEngine } from './askOrder.js';
@@ -23,7 +23,7 @@ import { bad } from '../util.js';
 import { detectLanguage, languageName, englishSearchText, answerMatchesLanguage } from '../../../shared/help/askTerms.js';
 import { TOURS } from '../../../shared/help/tours.js';
 import { actionsFor, cleanAction, actionsText } from '../../../shared/help/askActions.js';
-import { claudeMessage, claudeAskReady } from './anthropicGateway.js';
+import { claudeMessage, claudeAskReady, claudeWithTools } from './anthropicGateway.js';
 import { hasPerm } from '../rbac.js';
 import { activationStatus } from './activation.js';
 
@@ -261,13 +261,80 @@ async function viaClaude(q, ref, history, user, image, lang, strict) {
   const acts = actionsFor(canFor(user));
   const setup = setupText(user);
   const content = `${facts(user, true)}\n\nREFERENCE MATERIAL:\n${ref || '(nothing matched this question)'}\n\nMENU MAP: ${pathMap()}\n\nTOURS: ${tourMap()}\n\n${setup ? `SETUP CHECKLIST: ${setup}\n\n` : ''}ACTIONS:\n${acts.length ? actionsText(acts) : '(none for this person)'}\n\nQUESTION: ${q}${langLine(lang, strict)}`;
-  const { text } = await claudeMessage({ ...meta(user), kind: 'ask', system: `${CLAUDE_SYSTEM}\n${voice()} The answer text itself follows this voice.`, messages: [...turns, { role: 'user', content }], maxTokens: 1200, effort: 'low', timeout: 45_000 });
+  const { text } = await claudeMessage({ ...meta(user), kind: 'ask', system: `${CLAUDE_SYSTEM}\n${voice()} The answer text itself follows this voice.`, messages: [...turns, { role: 'user', content }], maxTokens: 3000, effort: 'low', timeout: 45_000 });
   let d = null;
   try { d = JSON.parse(String(text).match(/\{[\s\S]*\}/)?.[0] || ''); } catch { d = null; }
   if (!d || typeof d.answer !== 'string') { const clean = cleanAnswer(text); return clean ? { found: true, answer: clean } : { bad: true, raw: String(text).slice(0, 400) }; }
   if (d.found === false) return { ...notFound(lang), answer: clip(d.answer, 800) || notFound(lang).answer };
   return { found: true, answer: d.answer, show: cleanShow(d.show_me), action: cleanAction(d.action, canFor(user)) };
 }
+
+// ---------------------------------------------------------------- Claude as the whole of Ask (when connected)
+// Claude handles every typed question. The fixed reports, the help search and the record lookup are TOOLS it calls, so numbers still come
+// from the database (never from the model) and records still follow the asker's role. The same JSON reply (answer, show_me, action) as above.
+// If Claude fails, the route falls back to the old rules and the other engines.
+const AGENT_RULES = `You are Ask, the assistant built into Agentify ERP, a CRM and ERP for real estate and construction companies. You answer every question this person asks about their workspace and the system, and help them get things done, so they never need a trainer.
+TOOLS: use "data_report" for any figures, totals, counts, lists or reports from their data (leads, sales, receivables, inventory, budgets, staff, accounts and so on): quote its numbers exactly, never compute or invent figures yourself. Use "search_help" for how the system works (guides, screens, settings, roles, release notes). Use "find_records" to look up a specific customer, property, project, sale, payment, staff member or similar by name, code or phone. Call a tool whenever the answer depends on it; you may call several.
+Never invent screens, buttons, settings, prices, plans, steps or figures. If you cannot find it, set found to false and say so in one or two friendly sentences, pointing to Menu > Help & Support.
+Never discuss how Agentify itself is run: no platform console, staff tools, API keys, AI providers, models or costs. You only ever see this one workspace.
+For "how do I" questions give short numbered steps with the menu path. For setup or "what next" questions use the SETUP CHECKLIST.
+SHOW ME: when a tour or a menu screen fits, set "show_me" to {"tour": "<tour key>"} or {"path": "<address from the menu map>"}; otherwise null.
+DO IT FOR ME: when the person wants to create or set up something listed in ACTIONS (or asks you to do it), set "action" to {"key": "<action key>", "values": {...}} with only values the person gave in this conversation or that a tool showed (for example a property_id from find_records); leave the rest out and never invent names, phone numbers, emails or amounts. Nothing is saved until the person checks the card and presses Save, so say what you prepared and ask them to fill in anything missing and press Save. One action at most. If what they want is not in ACTIONS, explain the steps and use show_me.
+OUTPUT: after any tool calls, reply with one JSON object only, no other text: {"found": true or false, "answer": "<plain text, under 200 words; tables from data_report are shown below your answer, so summarise them instead of repeating every row>", "show_me": null or {...}, "action": null or {...}}.`;
+
+const TOOLS = [
+  { name: 'data_report', description: 'Run a fixed report on this workspace\'s live data and get exact figures and tables. Input: the question in plain English, e.g. "inventory by status", "sales this month by agent", "receivables overdue", "leads this month by source", "balance sheet". Respects the person\'s permissions.', input_schema: { type: 'object', properties: { question: { type: 'string' } }, required: ['question'] } },
+  { name: 'search_help', description: 'Search the help guides, screen notes, system notes (roles, permissions, settings) and release notes. Input: a few English keywords.', input_schema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
+  { name: 'find_records', description: 'Find specific records this person may see (contacts, properties with property_id, projects, sales, instalments, receipts, vendors, vouchers, employees, leaves, commissions, tasks, appointments, tenders, assets) by name, code, phone or other words.', input_schema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
+];
+const clipTable = (t) => ({ ...t, rows: (t.rows || []).slice(0, 25) });
+
+/** Returns the Ask reply object, or throws (the caller then falls back to the old path). */
+export async function askClaudeAgent(question, history, user) {
+  const q = clip(question, 500);
+  assertSafeRequest(q);
+  if (limited(user.id)) return { intent: 'unknown', answer: 'You are asking quickly. Please wait a moment and try again.', tables: [], suggestions: [] };
+  const lang = detectLanguage(q);
+  const reports = [], helpTitles = new Set();
+  const runTool = async (name, input) => {
+    const text = clip(input?.question || input?.query, 300);
+    if (!text) return { error: 'empty input' };
+    if (name === 'data_report') {
+      const r = reportAsk(text, user);
+      if (r.intent === 'unknown' || r.intent === 'empty') return { found: false, note: 'No fixed report matches. Reports cover leads, follow-ups, customers, sales, collections, receivables, expenses, project budgets and progress, inventory, cash and bank, balance sheet, profit and loss, vendors, commissions, leave, payroll and attendance.' };
+      if (r.intent === 'denied') return { found: false, note: plainText(r.answer) };
+      if (['help', 'howto'].includes(r.intent)) return { found: false, note: 'That is a how-to question: use search_help.' };
+      reports.push({ question: text, tables: (r.tables || []).map(clipTable) });
+      return { answer: plainText(r.answer), tables: (r.tables || []).map((t) => ({ title: t.title, columns: (t.columns || []).map((c) => c.label), rows: (t.rows || []).slice(0, 25).map((row) => (t.columns || []).map((c) => row[c.key])), totals: t.totals || null })) };
+    }
+    if (name === 'search_help') {
+      const m = material(text, 'en');
+      m.forEach((b) => helpTitles.add(b.title));
+      const co = companyMaterial(text, 'en');
+      return m.length || co.length ? [...m, ...co].map((b) => `${b.title}: ${b.text}`).join('\n') : 'Nothing found in the guides for these words.';
+    }
+    if (name === 'find_records') {
+      const r = recordMaterial(text, user);
+      return r.length ? r.map((b) => `${b.title}: ${b.text}`).join('\n') : 'No matching records this person may see.';
+    }
+    return { error: 'unknown tool' };
+  };
+  const turns = (Array.isArray(history) ? history : []).slice(-4).flatMap((h) => { const hq = clip(h?.q, 400), ha = clip(h?.a, 700); return hq && ha ? [{ role: 'user', content: hq }, { role: 'assistant', content: ha }] : []; });
+  const acts = actionsFor(canFor(user)), setup = setupText(user);
+  // the big unchanging part (rules, menu, tours) is cached between the rounds of one question and across questions
+  const system = [{ type: 'text', text: `${AGENT_RULES}\n\nMENU MAP: ${pathMap()}\n\nTOURS: ${tourMap()}`, cache_control: { type: 'ephemeral' } }, { type: 'text', text: voice() }];
+  const content = `${facts(user, true)}\n\n${setup ? `SETUP CHECKLIST: ${setup}\n\n` : ''}ACTIONS:\n${acts.length ? actionsText(acts) : '(none for this person)'}\n\nQUESTION: ${q}${langLine(lang, false)}`;
+  const { text } = await claudeWithTools({ ...meta(user), kind: 'ask', system, messages: [...turns, { role: 'user', content }], tools: TOOLS, runTool, maxRounds: 3, maxTokens: 4000 });
+  let d = null;
+  try { d = JSON.parse(String(text).match(/\{[\s\S]*\}/)?.[0] || ''); } catch { d = null; }
+  if (!d || typeof d.answer !== 'string') { const c = cleanAnswer(text); if (!c) throw bad('No usable answer', { code: 'no_answer' }); d = { found: true, answer: c }; }
+  noteEngine('claude', null);
+  const found = d.found !== false;
+  const last = reports.at(-1);
+  return { intent: found ? 'ai' : 'unknown', ai: true, engine: 'claude', answer: clip(d.answer, 3000) || notFound(lang).answer, tables: last?.tables || [], report_q: last?.question || null, suggestions: [],
+    show: found ? cleanShow(d.show_me) : null, action: found ? cleanAction(d.action, canFor(user)) : null, notes: [], links: found ? videoLinks(user, `${q} ${[...helpTitles][0] || ''}`) : [], sources: [...helpTitles].slice(0, 3) };
+}
+const plainText = (s) => String(s || '').replace(/\*\*/g, '');
 
 const NUM = /\d[\d,]*(?:\.\d+)?/g;
 const nums = (t) => new Set((String(t).match(NUM) || []).map((x) => x.replace(/,/g, '').replace(/\.0+$/, '')));
@@ -308,7 +375,7 @@ export const resetRateLimit = () => hits.clear();
 /** An engine's error as a workspace user may read it: anything about platform keys, budgets, the console or its staff becomes a plain "not available". */
 export const tenantSafe = (msg) => (/console|super admin|api key|\bkey\b|budget|switched off|platform/i.test(String(msg)) ? 'it is not available right now.' : String(msg).slice(0, 120));
 
-export async function askAi(question, history, user, image = null) {
+export async function askAi(question, history, user, image = null, { noClaude = false } = {}) {
   const q = clip(question, 500);
   try { assertSafeRequest(q); } catch (e) { return { refused: e.message }; }
   const lang = detectLanguage(q);
@@ -320,16 +387,16 @@ export async function askAi(question, history, user, image = null) {
     const kw = await rewriteForSearch(q, user);
     if (kw) mat = material(kw, 'en');
   }
-  const readyAny = claudeAskReady() || groqReady() || hordeReady() || freellmOn('chat') || (geminiAskEnabled() && !!geminiConfig().key);
+  const readyAny = (!noClaude && claudeAskReady()) || groqReady() || hordeReady() || freellmOn('chat') || (geminiAskEnabled() && !!geminiConfig().key);
   // nothing matched but the question is about this system (or in Urdu / Roman Urdu): the AI gets the menu map so it can still point to the right menu, or say it is not covered. Gibberish costs nothing.
   // Claude gets the whole menu, tours and setup list anyway, so it can answer any question about the system
-  if (!mat.length && !co.length && !image && claudeAskReady() && q.trim().length >= 3) mat = [{ title: 'Menu map (every screen in the menu)', text: menuMap(), map: true }];
+  if (!mat.length && !co.length && !image && !noClaude && claudeAskReady() && q.trim().length >= 3) mat = [{ title: 'Menu map (every screen in the menu)', text: menuMap(), map: true }];
   if (!mat.length && !co.length && !image && readyAny && (lang !== 'en' || fixTypos(q).toLowerCase().split(/[^a-z]+/).some((w) => w.length >= 5 && vocab().has(w)))) mat = [{ title: 'Menu map (every screen in the menu)', text: menuMap(), map: true }];
   if (!mat.length && !co.length && !image) return null;
   if (limited(user.id)) return { refused: 'You are asking quickly. Please wait a moment and try again.' };
   const refOf = (blocks) => blocks.map((m, i) => `[${i + 1}] ${m.title}: ${m.text}`).join('\n');
   const ref = refOf([...mat, ...co]), refPublic = refOf(mat); // company info never goes to the Stable Horde community network
-  const ready = { claude: claudeAskReady(), groq: groqReady(), horde: hordeReady(), gemini: geminiAskEnabled() && !!geminiConfig().key, freellmapi: freellmOn('chat') };
+  const ready = { claude: !noClaude && claudeAskReady(), groq: groqReady(), horde: hordeReady(), gemini: geminiAskEnabled() && !!geminiConfig().key, freellmapi: freellmOn('chat') };
   // FreeLLMAPI gets this workspace's own notes and records only when this workspace's switch is on (and the master is not pulled); otherwise public guide text only
   const freeWithData = co.length > 0 && tenantDataAllowed(currentTenant()?.id ?? null);
   // a picture can only be read by a Groq vision model

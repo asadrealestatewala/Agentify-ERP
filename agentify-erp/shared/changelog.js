@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.149', date: '2026-12-03', title: 'Ask understands what you want and does the task',
+    items: [
+      { text: 'Ask now reads every question itself and decides what you need: figures from your live data, steps for how to do something, or help doing it. Requests such as "let us make a rental agreement for my tenant" fill in a card for you instead of showing an unrelated report, and figures still come straight from your data.', where: 'Ask', guide: 'ask-show-me-setup' },
+      { text: 'Ask can now prepare a lease (rental agreement): tenant, property, rent, how often it is due, start date and deposit. Check it and press Save; rent is then raised automatically like any lease made in Rentals.', where: 'Ask, and Rentals', guide: 'ask-show-me-setup' },
+      { text: 'When Claude is connected it handles every Ask question and calls the fixed reports, help search and record lookup as tools (up to 4 calls per question, cached prompt). The keyword rules and the other engines are used only when Claude fails or is switched off. Cost per question is higher than before; set the Ask model to claude-haiku-5-5 to keep it low.', where: 'Console > AI > Technical details', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.148', date: '2026-12-03', title: 'Ask shows you where things are and helps you set up',
     items: [
       { text: 'Ask now answers any question about how the system works in plain words, and a Show me button opens the right screen and highlights the buttons step by step.', where: 'Ask (bottom right, or the Ask button on your phone)', guide: 'ask-show-me-setup' },

@@ -5,7 +5,8 @@ import { api, downloadPost } from '../api.js';
 import { useToast } from '../context.jsx';
 import { date, money } from '../format.js';
 import BackLayer from './BackLayer.jsx';
-import { ASK_ACTIONS } from '../../../shared/help/askActions.js';
+import { ASK_ACTIONS, startValues } from '../../../shared/help/askActions.js';
+import PropertyPicker from './PropertyPicker.jsx';
 
 const START = ['Help me set up my workspace', 'How many leads this month?', 'How many projects are going on?', 'Budget utilised by project', 'Sales this month by agent', 'Receivables and overdue', 'How many leaves and salaries paid this year?', 'Balance sheet'];
 const bold = (s) => String(s).split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith('**') ? <b key={i}>{p.slice(2, -2)}</b> : p));
@@ -57,14 +58,15 @@ function ActionCard({ action, onDone }) {
   const toast = useToast();
   const nav = useNavigate();
   const a = ASK_ACTIONS[action.key];
-  const [v, setV] = useState(() => ({ ...action.values }));
+  const [v, setV] = useState(() => startValues(action.key, action.values));
   const [roles, setRoles] = useState([]);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(null);
   const needsRoles = a?.fields.some((f) => f.type === 'role');
   useEffect(() => { if (needsRoles) api.get('/api/settings/roles').then((r) => setRoles((r || []).filter((x) => !x.portal && x.name !== 'Super Admin'))).catch(() => {}); }, [needsRoles]);
   if (!a) return null;
-  const missing = a.fields.some((f) => f.required && !String(v[f.key] ?? '').trim());
+  const filled = (k) => !!String(v[k] ?? '').trim();
+  const missing = a.fields.some((f) => f.required && !filled(f.key)) || (a.oneOf || []).some((keys) => !keys.some(filled));
   const save = async () => {
     setBusy(true);
     try {
@@ -78,12 +80,14 @@ function ActionCard({ action, onDone }) {
   return (
     <div className="card" style={{ marginTop: 8, padding: 10 }}>
       <div style={{ fontWeight: 600, marginBottom: 6 }}>{a.label}</div>
-      <div className="muted" style={{ fontSize: 11.5, marginBottom: 6 }}>Check the details, fill in anything missing, then press Save. Nothing is saved before that.</div>
+      <div className="muted" style={{ fontSize: 11.5, marginBottom: 6 }}>Check the details, fill in anything missing, then press Save. Nothing is saved before that.{(a.oneOf || []).length ? ` Fill at least one of: ${a.oneOf.map((keys) => keys.map((k) => a.fields.find((f) => f.key === k)?.label).join(' or ')).join('; ')}.` : ''}</div>
       {a.fields.map((f) => (
         <label key={f.key} style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>{f.label}{f.required ? ' *' : ''}
-          {f.type === 'role'
+          {f.type === 'property' ? <PropertyPicker value={v[f.key] || null} onChange={(id) => setV({ ...v, [f.key]: id || '' })} />
+            : f.type === 'select' ? <select value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} style={{ display: 'block', width: '100%' }}>{f.options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            : f.type === 'role'
             ? <select value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value ? Number(e.target.value) : '' })} style={{ display: 'block', width: '100%' }}><option value="">Choose a role</option>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
-            : <input type={f.type === 'email' ? 'email' : f.type === 'date' ? 'date' : 'text'} maxLength={f.max || 200} value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} style={{ display: 'block', width: '100%' }} />}
+            : <input type={f.type === 'email' ? 'email' : f.type === 'date' ? 'date' : f.type === 'number' ? 'number' : 'text'} maxLength={f.max || 200} value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} style={{ display: 'block', width: '100%' }} />}
         </label>
       ))}
       <button className="btn sm primary" disabled={busy || missing} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
@@ -216,7 +220,7 @@ export default function Assistant() {
               : (
                 <div key={i} className={`bubble bot ${m.error ? 'err' : ''}`}>
                   {!m.ai && m.tables?.length > 0 && m.intent !== 'denied' && <div className="muted" style={{ fontSize: 11, marginBottom: 4 }}>Live data report from your ERP (no AI used). For "how do I ..." questions, ask them with how / kaise.</div>}
-                  {m.ai && <div className="muted" style={{ fontSize: 11, marginBottom: 4 }}>{m.engine === 'guide' ? 'From our help guides.' : m.engine === 'claude' ? 'Answered by Claude from our help guides. Check important steps.' : 'Answer from our help guides. Check important steps.'}</div>}
+                  {m.ai && <div className="muted" style={{ fontSize: 11, marginBottom: 4 }}>{m.engine === 'guide' ? 'From our help guides.' : m.engine === 'claude' ? (m.tables?.length ? 'Answered by Claude. The figures below come straight from your data.' : 'Answered by Claude. Check important steps.') : 'Answer from our help guides. Check important steps.'}</div>}
                   {m.friendly && <div style={{ whiteSpace: 'pre-wrap', marginBottom: 8 }}>{m.friendly}</div>}
                   <div style={{ whiteSpace: 'pre-wrap' }}>{bold(m.answer)}</div>
                   {m.ai && m.sources?.length > 0 && <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>From: {m.sources.join(' · ')}</div>}
@@ -226,7 +230,7 @@ export default function Assistant() {
                   {m.tables?.map((t, j) => <AnswerTable key={j} t={t} />)}
                   {TTS && !m.error && <div style={{ marginTop: 8 }}><button className="btn sm" onClick={() => speak(m.answer, i)} aria-label={speaking === i ? 'Stop reading' : 'Read this answer aloud'}><SpeakerIcon />{speaking === i ? ' Stop' : ' Listen'}</button></div>}
                   {m.ai && <div style={{ marginTop: 8 }}><button className="btn sm" disabled={m.reported} onClick={() => report(m)}>{m.reported ? 'Reported' : 'Report'}</button></div>}
-                  {m.tables?.length > 0 && m.intent !== 'denied' && <div style={{ marginTop: 8 }}><button className="btn sm" onClick={() => pdf(m.question)}><Icon name="download" size={12} />Download PDF report</button></div>}
+                  {m.tables?.length > 0 && m.intent !== 'denied' && <div style={{ marginTop: 8 }}><button className="btn sm" onClick={() => pdf(m.report_q || m.question)}><Icon name="download" size={12} />Download PDF report</button></div>}
                   {i === log.length - 1 && m.suggestions?.length > 0 && <div className="row wrap" style={{ marginTop: 8 }}>{m.suggestions.map((s) => <button key={s} className="chip" style={{ fontSize: 11.5 }} onClick={() => send(s)}>{s}</button>)}</div>}
                 </div>
               )))}

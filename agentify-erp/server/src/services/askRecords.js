@@ -13,7 +13,7 @@ export const SOURCES = [
   { key: 'contacts', label: 'Contact / lead', mod: 'crm', from: 'contacts c', own: '(c.agent_id=? OR c.created_by=?)', search: ['c.full_name', 'c.phone', 'c.email', 'c.city', 'c.company', 'c.area'], order: 'c.id DESC',
     sel: `c.full_name AS name, c.phone, c.email, c.city, c.company, c.lead_source AS source, (SELECT value FROM lookups WHERE id=c.stage_id) AS stage, ${U('', 'c.agent_id')} AS agent, c.created_at AS created` },
   { key: 'properties', label: 'Property / listing', mod: 'properties', from: 'properties p', search: ['p.code', 'p.title', 'p.plot_no', 'p.city', 'p.area_name', 'p.block', 'p.sector', 'p.address'], order: 'p.id DESC',
-    sel: 'p.code, p.title, p.purpose, p.property_type AS type, p.city, p.area_name AS area, p.plot_no, p.area_size AS size, p.unit, p.net_price AS price, p.status' },
+    sel: 'p.id AS property_id, p.code, p.title, p.purpose, p.property_type AS type, p.city, p.area_name AS area, p.plot_no, p.area_size AS size, p.unit, p.net_price AS price, p.status' },
   { key: 'projects', label: 'Project', mod: 'projects', from: 'projects pr', search: ['pr.code', 'pr.name', 'pr.location', 'pr.developer'], order: 'pr.id DESC',
     sel: 'pr.code, pr.name, pr.location, pr.developer, pr.dev_status AS status, pr.total_units AS units, pr.total_value, pr.budget, pr.start_date, pr.expected_completion AS expected_completion' },
   { key: 'sales', label: 'Sale', mod: 'sales', from: 'sales s JOIN contacts c ON c.id=s.contact_id', own: 's.agent_id', search: ['s.sale_no', 's.title', 'c.full_name', 'c.phone'], order: 's.id DESC',

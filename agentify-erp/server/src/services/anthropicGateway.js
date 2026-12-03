@@ -85,3 +85,48 @@ export async function claudeMessage({ feature = 'website_ai', purpose = 'website
   if (!text) throw bad('No answer came back. Please try again.', { code: 'no_answer' });
   return { text, tokens, model };
 }
+
+/**
+ * Claude with tools (Ask): Claude may call the given tools (runTool(name, input) -> any JSON) for up to maxRounds rounds, then must answer.
+ * Each round is one metered call through the same gatekeeper and ledger as claudeMessage. `system` may be a list of blocks (for prompt
+ * caching of the large, unchanging part). Returns { text, calls: [{ name, input, out }], model }. Errors read like claudeMessage's.
+ */
+export async function claudeWithTools({ feature, purpose, kind = 'ask', system, messages, tools, runTool, maxRounds = 3, maxTokens = 1500, effort = 'low', tenantId = null, userId = null, timeout = 45_000 }) {
+  const key = anthropicKey();
+  if (!key || !anthropicEnabled()) throw bad('Claude is not available yet. Please try again later.', { code: 'provider_off' });
+  refreshIfStale();
+  const model = modelFor(kind), fx = getRate().rate, msgs = [...messages], calls = [];
+  for (let round = 0; round <= maxRounds; round += 1) {
+    assertPlatformAllowed({ feature, tenantId, credits: 0 });
+    let d;
+    try {
+      const res = await fetch(`${API}/messages`, { method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, signal: AbortSignal.timeout(timeout),
+        body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: msgs, tools, tool_choice: round === maxRounds ? { type: 'none' } : { type: 'auto' }, output_config: { effort } }) });
+      d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(res.status === 429 || res.status === 529 ? 'Claude is busy right now' : d?.error?.message || `Anthropic answered ${res.status}`);
+    } catch (e) {
+      record({ keyOwner: 'platform', provider: 'anthropic', model, purpose, ok: false, tenantId, userId, feature });
+      throw bad(`The AI could not answer right now (${String(e.message).slice(0, 160)}). Please try again in a moment.`, { code: 'provider_error' });
+    }
+    const tokens = tokensOf('anthropic', d);
+    const uses = (d.content || []).filter((b) => b.type === 'tool_use');
+    const text = (d.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
+    const ok = d.stop_reason !== 'refusal' && (uses.length > 0 || !!text);
+    record({ keyOwner: 'platform', provider: 'anthropic', model, purpose, ok, tenantId, userId, feature, tokens, unit: 'call', units: 1, usd: tokens ? tokenCostUsd(model, tokens) : null, usdPkr: fx, credits: null });
+    if (d.stop_reason === 'refusal') throw bad('The AI could not help with that request.', { code: 'blocked' });
+    if (d.stop_reason !== 'tool_use' || !uses.length) {
+      if (!text) throw bad('No answer came back. Please try again.', { code: 'no_answer' });
+      return { text, calls, model };
+    }
+    msgs.push({ role: 'assistant', content: d.content });
+    const results = [];
+    for (const u of uses) {
+      let out;
+      try { out = await runTool(u.name, u.input || {}); } catch (e) { out = { error: String(e.message || e).slice(0, 200) }; }
+      calls.push({ name: u.name, input: u.input || {}, out });
+      results.push({ type: 'tool_result', tool_use_id: u.id, content: JSON.stringify(out?.forModel ?? out ?? null).slice(0, 12_000) });
+    }
+    msgs.push({ role: 'user', content: results });
+  }
+  throw bad('No answer came back. Please try again.', { code: 'no_answer' });
+}

@@ -24,6 +24,23 @@ export const ASK_ACTIONS = {
       { key: 'lead_source', label: 'Where the lead came from', max: 80 },
     ],
   },
+  add_lease: {
+    label: 'Create a lease (rental agreement)', perm: ['payments', 'create'], method: 'post', url: '/api/rentals/leases', done: '/rentals',
+    about: 'A lease for a tenant renting a property: rent, how often it is due, start date and deposit. Rent is then raised automatically each period and the tenant can be reminded (Rentals > New lease). Needs the tenant phone or email, and a property from inventory or a typed house/unit.',
+    oneOf: [['property_id', 'unit'], ['renter_phone', 'renter_email']],
+    fields: [
+      { key: 'renter_name', label: 'Tenant name', required: true, max: 120 },
+      { key: 'renter_phone', label: 'Tenant phone', max: 30 },
+      { key: 'renter_email', label: 'Tenant email', type: 'email', max: 160 },
+      { key: 'property_id', label: 'Property (from your inventory)', type: 'property' },
+      { key: 'unit', label: 'House, flat or unit (if not in your inventory)', max: 80 },
+      { key: 'rent', label: 'Rent amount', type: 'number', required: true },
+      { key: 'frequency', label: 'Rent is due', type: 'select', options: [['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['half_yearly', 'Every 6 months'], ['yearly', 'Yearly']], required: true, default: 'monthly' },
+      { key: 'start_date', label: 'Start date', type: 'date', required: true },
+      { key: 'end_date', label: 'End date', type: 'date' },
+      { key: 'deposit', label: 'Security deposit', type: 'number' },
+    ],
+  },
   add_followup: {
     label: 'Add a follow-up task', perm: ['crm', 'create'], method: 'post', url: '/api/tasks', done: '/tasks',
     about: 'A to-do with a due date in Tasks (for example "Call new leads").',
@@ -46,6 +63,9 @@ export const ASK_ACTIONS = {
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Starting values for a card: a field's default unless the AI gave a value. */
+export const startValues = (key, values) => ({ ...Object.fromEntries((ASK_ACTIONS[key]?.fields || []).filter((f) => f.default != null).map((f) => [f.key, f.default])), ...values });
+
 /** Actions this person may use. `can(module, action)` is the same check the API applies. */
 export const actionsFor = (can) => Object.entries(ASK_ACTIONS).filter(([, a]) => can(...a.perm)).map(([key, a]) => ({ key, ...a }));
 
@@ -61,7 +81,9 @@ export function cleanAction(raw, can) {
   for (const f of a.fields) {
     const v = src[f.key];
     if (v == null || typeof v === 'object') continue;
-    if (f.type === 'role') { if (Number.isInteger(Number(v)) && Number(v) > 0) values[f.key] = Number(v); continue; }
+    if (f.type === 'role' || f.type === 'property') { if (Number.isInteger(Number(v)) && Number(v) > 0) values[f.key] = Number(v); continue; }
+    if (f.type === 'number') { const n = Number(String(v).replace(/[,\s]/g, '')); if (Number.isFinite(n) && n > 0) values[f.key] = Math.round(n); continue; }
+    if (f.type === 'select') { if (f.options.some(([k]) => k === v)) values[f.key] = v; continue; }
     const t = String(v).replace(/\s+/g, ' ').trim().slice(0, f.max || 200);
     if (!t || (f.type === 'email' && !EMAIL.test(t)) || (f.type === 'date' && !DATE.test(t))) continue;
     values[f.key] = t;
@@ -70,4 +92,4 @@ export function cleanAction(raw, can) {
 }
 
 /** The actions in words for the AI: key, what it does, and its fields. */
-export const actionsText = (list) => list.map((a) => `- ${a.key}: ${a.label}. ${a.about} Fields: ${a.fields.map((f) => `${f.key}${f.required ? ' (required)' : ''}${f.type === 'role' ? ' (leave empty, the person picks it)' : ''}`).join(', ')}.`).join('\n');
+export const actionsText = (list) => list.map((a) => `- ${a.key}: ${a.label}. ${a.about} Fields: ${a.fields.map((f) => `${f.key}${f.required ? ' (required)' : ''}${f.type === 'role' ? ' (leave empty, the person picks it)' : f.type === 'property' ? ' (a property id from a Workspace record, else leave empty)' : f.type === 'number' ? ' (a plain number)' : f.type === 'select' ? ` (one of: ${f.options.map(([k]) => k).join(', ')})` : f.type === 'date' ? ' (YYYY-MM-DD)' : ''}`).join(', ')}.`).join('\n');
