@@ -435,13 +435,31 @@ export const GUIDES = {
     faq: [],
     internal: [],
   },
+  'project-link': {
+    title: 'Link properties to projects', since: 'v1.147', module: 'Properties, Projects',
+    who: 'Staff whose role can add properties; creating a project from the property form also needs permission to create projects',
+    keywords: ['project', 'add project', 'new project', 'create project', 'project code', 'society', 'housing scheme', 'link property', 'project required', 'no project', 'standalone', 'resale'],
+    steps: [
+      'To add a project on its own, open Projects > All Projects and press Add project. Only the name is needed; leave the code empty and one is made from the name.',
+      'While adding a property, open the Project list and choose "+ New project". Type the name, pick the type and location, and press Create project. The new project is selected on the property.',
+      'Housing societies and developers: every property must have a project, so plot numbers, the plot map and allotment letters stay correct.',
+      'Agencies: the project is optional. Leave it as "No project" for a standalone resale or rental home, or pick a project or society (for example DHA Phase 2) to group listings.',
+      'To change the rule, open Settings > System settings and set "Every property needs a project" to Automatic, Yes, always, or No, it is optional.',
+    ],
+    limits: ['Automatic asks for a project once the workspace has a development project with numbered plots.', 'A project with units or sales cannot be deleted.'],
+    faq: [
+      { q: 'Why can I not save a property without a project?', a: 'Your workspace runs a housing scheme, so every unit must belong to a project. Choose "+ New project" in the Project list, or ask an admin to change "Every property needs a project" in Settings > System settings.' },
+      { q: 'Can I change the project code later?', a: 'Yes. Open the project, press Edit and type a new code. Codes must be unique.' },
+    ],
+    internal: ['Setting project_required: auto | on | off (services/projectLink.js projectRequired; auto uses the same test as allotment letters). Enforced in POST/PUT /api/properties when project_id is sent. GET /api/billing/status returns project_required. Projects: code optional, autoProjectCode() from name initials, numbered -2, -3 when taken.'],
+  },
   'basics-add-property': {
     title: 'Add a property', since: 'v1.0', module: 'Properties',
     who: 'Property managers and administrators',
     keywords: ['add property', 'new property', 'create property', 'add listing', 'new listing', 'add unit', 'add plot', 'add house', 'add flat'],
     steps: [
       'Open Properties > Inventory and press Add property, or open Properties > Add Property directly.',
-      'Fill in the title, project, type, size, price and location. Add photos and documents if you have them.',
+      'Fill in the title, project, type, size, price and location. If the project is not in the list yet, choose "+ New project" to add it without leaving the form. Add photos and documents if you have them.',
       'Press Save as draft to keep working later, or Save & publish if your role may approve listings. Otherwise it goes to Listing Approvals.',
     ],
     limits: ['Draft properties are not shown on your website until they are published.'],

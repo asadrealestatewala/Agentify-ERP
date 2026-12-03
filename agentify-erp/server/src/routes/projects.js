@@ -9,6 +9,7 @@ import { scheduleFor, progressSql } from '../services/schedule.js';
 import { publish } from '../services/events.js';
 import { projectKinds } from '../services/projectKinds.js';
 import { billingState } from '../services/plans.js';
+import { autoProjectCode } from '../services/projectLink.js';
 
 const r = Router();
 
@@ -28,7 +29,7 @@ pc.use((req, res, next) => {
 });
 crud(pc, {
   table: 'projects', module: 'projects', cols: PCOLS, search: ['projects.name', 'projects.code', 'projects.location'], filters: ['is_development', 'dev_status', 'kind'], label: 'project',
-  required: ['code', 'name'], orderBy: 'projects.name',
+  required: ['name'], orderBy: 'projects.name',
   select: `SELECT projects.*, u.name manager_name,
     (SELECT COUNT(*) FROM properties WHERE project_id=projects.id AND status<>'cancelled') units,
     (SELECT COUNT(*) FROM properties WHERE project_id=projects.id AND status='sold') units_sold,
@@ -37,6 +38,8 @@ crud(pc, {
     (SELECT COUNT(*) FROM sales WHERE project_id=projects.id AND kind='construction' AND status='confirmed') contracts
     FROM projects LEFT JOIN users u ON u.id=projects.manager_id`,
   before: (d, req, existing) => {
+    if (typeof d.code === 'string') d.code = d.code.trim();
+    if (!d.code) { if (existing) delete d.code; else d.code = autoProjectCode(d.name); } // left blank: made from the name
     if (d.code && get('SELECT 1 FROM projects WHERE code=? AND id<>?', d.code, existing?.id ?? 0)) throw bad('Project code already exists');
     for (const k of ['total_units', 'total_value', 'budget']) if (d[k] === '') d[k] = null;
     if (d.manager_id === '') d.manager_id = null;

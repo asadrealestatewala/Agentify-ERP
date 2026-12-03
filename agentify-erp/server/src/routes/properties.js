@@ -17,6 +17,7 @@ import { writeListingText, LANGUAGES, TONES, REWRITE_GOALS, RTL_LANGUAGES } from
 import { activeProvider } from '../integrations/ai.js';
 import { currentTenant } from '../context.js';
 import { geocodeParts } from '../services/geocode.js';
+import { projectRequired } from '../services/projectLink.js';
 
 const r = Router();
 r.use(requireStaff);
@@ -78,6 +79,13 @@ function prepare(body, existing) {
   if (d.inventory_source === 'own') { d.rebate_type = null; d.rebate_value = null; }
   d.updated_at = now();
   return d;
+}
+
+/** Housing workspaces (or Settings > System settings > "Every property needs a project") must link each property to a project. */
+function checkProject(d, existing) {
+  if (existing && d.project_id === undefined) return; // an edit that does not touch the project
+  if (d.project_id && !get('SELECT 1 FROM projects WHERE id=?', d.project_id)) throw bad('That project no longer exists. Choose another project.');
+  if (!d.project_id && projectRequired()) throw bad('Choose a project for this property. Every unit in a housing scheme must belong to a project.');
 }
 
 function checkPlotUnique(d, existing) {
@@ -158,6 +166,7 @@ r.get('/lookup', can('properties', 'view'), asyncH((req, res) => {
 r.post('/', can('properties', 'create'), asyncH((req, res) => {
   const d = prepare(req.body, null);
   required(d, 'title');
+  checkProject(d, null);
   if (req.user.own_scope) d.agent_id = req.user.id; // the listing agent is the person who adds it
   checkPlotUnique(d, null);
   const id = tx(() => {
@@ -177,6 +186,7 @@ r.put('/:id(\\d+)', can('properties', 'edit'), asyncH((req, res) => {
   if (req.user.own_scope) delete req.body.agent_id;
   if (p.status === 'sold' && (req.body.total_price !== undefined || req.body.discount !== undefined)) throw bad('The price of a sold property is locked — it is held by the sale record');
   const d = prepare(req.body, p);
+  checkProject(d, p);
   checkPlotUnique(d, p);
   update('properties', p.id, d, COLS);
   audit(req, 'Edited property', 'property', p.id, `${p.code} ${d.title || p.title}`);
