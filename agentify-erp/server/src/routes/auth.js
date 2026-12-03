@@ -13,6 +13,7 @@ import { encrypt, decrypt } from '../services/platformConfig.js';
 import { newSecret, verifyCode, otpauthUrl, qrDataUrl, newRecoveryCodes, useRecoveryCode } from '../services/totp.js';
 import { audit } from '../audit.js';
 import { TOURS } from '../../../shared/help/tours.js';
+import { cleanMenu, parseMenu } from '../../../shared/menuPrefs.js';
 import { asyncH, bad, HttpError, now } from '../util.js';
 import { clientConfig } from '../regions/runtime.js';
 import { PROVIDERS as OAUTH, authorizeUrl, redirectUri, signState, configuredProviders } from '../services/oauthApps.js';
@@ -31,7 +32,7 @@ const tourSeen = (u) => { try { const o = JSON.parse(u.tour_seen || '{}'); retur
 
 export const sessionPayload = (u) => ({
   id: u.id, name: u.name, email: u.email, role: u.role, portal: !!u.portal, own_scope: !!u.own_scope, isSuper: u.isSuper,
-  contact_id: u.contact_id, vendor_id: u.vendor_id || null, developer_id: u.developer_id || null, email_verified: u.email_verified !== 0, totp_enabled: !!u.totp_enabled, tour_seen: tourSeen(u), perms: u.isSuper ? ['*'] : [...u.perms],
+  contact_id: u.contact_id, vendor_id: u.vendor_id || null, developer_id: u.developer_id || null, email_verified: u.email_verified !== 0, totp_enabled: !!u.totp_enabled, tour_seen: tourSeen(u), menu: { mine: parseMenu(u.menu_prefs), role: parseMenu(u.menu_default) }, perms: u.isSuper ? ['*'] : [...u.perms],
 });
 
 // ---- guessing protection: the per-IP limiter above, plus a per-account lock after repeated wrong passwords or 2FA codes
@@ -269,6 +270,16 @@ r.put('/tour', requireAuth, asyncH((req, res) => {
   if (req.body?.seen === false) delete seen[id]; else seen[id] = TOURS[id].version;
   run('UPDATE users SET tour_seen=? WHERE id=?', JSON.stringify(seen), req.user.id);
   res.json({ tour_seen: seen });
+}));
+
+/** Save this person's own menu (order, hidden, pinned, quick actions), or reset it to the role's default. Looks only; permissions are unchanged. */
+r.put('/menu', requireAuth, asyncH((req, res) => {
+  if (req.user.portal) throw bad('The customer portal has no menu to arrange');
+  const menu = req.body?.reset ? null : cleanMenu(req.body?.menu);
+  if (!req.body?.reset && !menu) throw bad('Send a menu to save, or reset');
+  run('UPDATE users SET menu_prefs=? WHERE id=?', menu ? JSON.stringify(menu) : null, req.user.id);
+  const role = get('SELECT r.menu_default FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=?', req.user.id);
+  res.json({ menu: { mine: menu, role: parseMenu(role?.menu_default) } });
 }));
 
 r.post('/logout', requireAuth, asyncH((req, res) => {

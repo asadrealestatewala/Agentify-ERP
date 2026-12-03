@@ -12,7 +12,11 @@ import CommandPalette from './CommandPalette.jsx';
 import OfflineBar from './OfflineBar.jsx';
 import { NotificationBell } from './Notifications.jsx';
 import { api, fileUrl } from '../api.js';
-import { useAuth, useFetch, useMeta } from '../context.jsx';
+import { useAuth, useFetch, useMeta, useToast } from '../context.jsx';
+import MenuCustomiser from './MenuCustomiser.jsx';
+import '../menu.css';
+import { applyMenu } from '../menuLayout.js';
+import { effectiveMenu } from '../../../shared/menuPrefs.js';
 import { useBrand } from '../brand.js';
 import { BillingBanner, VerifyBanner } from '../pages/Billing.jsx';
 import Announcements from './Announcements.jsx';
@@ -95,13 +99,8 @@ function useAllowed() {
   return ok;
 }
 
-function Sidebar({ collapsed, setCollapsed, mobileOpen, closeMobile }) {
-  const { user, logout } = useAuth();
-  const brand = useBrand();
-  const ok = useAllowed();
-  const loc = useLocation();
-  const [open, setOpen] = useState(() => { try { return JSON.parse(localStorage.getItem('nav-open')) || {}; } catch { return {}; } });
-  const { meta } = useMeta();
+/** The menu groups this person may see (role permissions, plan, product, region). `ok` can be swapped to preview another role's menu. */
+export function useNavGroups(ok) {
   const ent = useFetch('/api/billing/status').data;
   const creativeSt = useFetch('/api/creative/status').data; // the menu item always shows when this loads; the page itself says why Creative Studio is unavailable
   const fieldMe = useFetch('/api/field/me').data; // missing (error) when the plan has no field module: both links stay hidden
@@ -112,12 +111,6 @@ function Sidebar({ collapsed, setCollapsed, mobileOpen, closeMobile }) {
   const hasKind = (k) => !k || !kinds || kinds[k] !== false;
   const planFlags = ent?.limits?.flags || null; // null (older plans, trials) = nothing switched off
   const featOk = (f) => !f || !planFlags || planFlags[f] !== false;
-  useEffect(() => {
-    const g = NAV.find((n) => n.children?.some((c) => loc.pathname === c[1] || loc.pathname.startsWith(c[1] + '/')));
-    if (g && !open[g.label]) setOpen((o) => ({ ...o, [g.label]: true }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loc.pathname]);
-  useEffect(() => { try { localStorage.setItem('nav-open', JSON.stringify(open)); } catch { /* ignore */ } }, [open]);
 
   // a free website account sees the website builder and its settings only (the server refuses everything else too)
   const siteOnly = ent?.product === 'website';
@@ -136,8 +129,29 @@ function Sidebar({ collapsed, setCollapsed, mobileOpen, closeMobile }) {
   // upgrade path: the product a workspace does not have yet, for people who manage billing
   const missing = products && !siteOnly && ok('settings') ? ['construction', 'real_estate'].filter((pr) => !products.includes(pr)) : [];
   if (missing.length && !ent?.legacy && !inNativeApp()) groups.push({ label: missing[0] === 'construction' ? 'Add Construction' : 'Add Real Estate', icon: 'plus', to: '/settings/billing' });
+  return groups;
+}
+
+function Sidebar({ collapsed, setCollapsed, mobileOpen, closeMobile }) {
+  const { user, logout, saveMenu } = useAuth();
+  const toast = useToast();
+  const brand = useBrand();
+  const ok = useAllowed();
+  const loc = useLocation();
+  const [open, setOpen] = useState(() => { try { return JSON.parse(localStorage.getItem('nav-open')) || {}; } catch { return {}; } });
+  const [arranging, setArranging] = useState(false);
+  const { meta } = useMeta();
+  const allowedGroups = useNavGroups(ok);
+  const menu = effectiveMenu(user.menu?.mine, user.menu?.role);
+  const { groups, pinned } = applyMenu(allowedGroups, menu);
+  useEffect(() => {
+    const g = NAV.find((n) => n.children?.some((c) => loc.pathname === c[1] || loc.pathname.startsWith(c[1] + '/')));
+    if (g && !open[g.label]) setOpen((o) => ({ ...o, [g.label]: true }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loc.pathname]);
+  useEffect(() => { try { localStorage.setItem('nav-open', JSON.stringify(open)); } catch { /* ignore */ } }, [open]);
   // longest-prefix match so /properties/new does not also light up /properties
-  const allPaths = groups.flatMap((g) => g.children?.map((c) => c[1]) || []);
+  const allPaths = [...groups.flatMap((g) => g.children?.map((c) => c[1]) || []), ...pinned.map((p) => p.key)];
   const activePath = allPaths.filter((p) => loc.pathname === p || loc.pathname.startsWith(p + '/')).sort((a, b) => b.length - a.length)[0];
 
   return (
@@ -150,6 +164,13 @@ function Sidebar({ collapsed, setCollapsed, mobileOpen, closeMobile }) {
       </div>
       <button className="collapse-btn" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}><Icon name={collapsed ? 'chevR' : 'chevL'} size={12} stroke={3} /></button>
       <nav className="nav" aria-label="Main" data-tour="nav">
+        {pinned.length > 0 && (
+          <div className="nav-pinned" aria-label="Pinned pages">
+            {!collapsed && <div className="nav-section-label">Pinned</div>}
+            {pinned.map((p) => <Link key={p.key} to={p.key} className={`nav-item ${(p.key === '/' ? loc.pathname === '/' : activePath === p.key) ? 'active' : ''}`} title={p.label}><Icon name={p.icon} /><span className="nav-label">{getRegion().localize(p.label)}</span></Link>)}
+            {!collapsed && <div className="nav-section-label">Menu</div>}
+          </div>
+        )}
         {groups.map((g) => (
           <div className="nav-group" key={g.label}>
             {g.children ? (
@@ -167,6 +188,13 @@ function Sidebar({ collapsed, setCollapsed, mobileOpen, closeMobile }) {
           </div>
         ))}
       </nav>
+      <button className="nav-item nav-arrange" data-tour="arrange-menu" onClick={() => { if (collapsed) setCollapsed(false); setArranging(true); }} title="Arrange my menu"><Icon name="edit" size={15} /><span className="nav-label">Arrange my menu</span></button>
+      {arranging && (
+        <MenuCustomiser groups={allowedGroups} menu={menu} onClose={() => setArranging(false)}
+          resetLabel={user.menu?.role?.custom ? 'Back to my team\'s menu' : 'Show the full menu'}
+          onReset={user.menu?.mine ? async () => { try { await saveMenu({ reset: true }); toast('Your menu is back to the default', 'ok'); setArranging(false); } catch (e) { toast(e.message, 'err'); } } : null}
+          onSave={async (m) => { try { await saveMenu({ menu: { ...m, ...(user.menu?.mine?.quick ? { quick: user.menu.mine.quick } : {}) } }); toast('Menu saved. It follows you to every device.', 'ok'); setArranging(false); } catch (e) { toast(e.message, 'err'); } }} />
+      )}
       <div className="side-foot">
         <Avatar name={user.name} />
         <div className="side-user-meta grow" style={{ minWidth: 0 }}>

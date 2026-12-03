@@ -239,7 +239,7 @@ th.pa-sortable { cursor: pointer; user-select: none; } th.pa-sortable:hover { co
 .pa-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .pa-steps li { display: flex; gap: 10px; align-items: flex-start; } .pa-steps li small { display: block; color: var(--muted); font-size: 12.5px; }
 
-/* Console Today page (v1.154): to-do list beside a figures panel, then module table and activity table */
+/* Console Today page (v1.156): to-do list beside a figures panel, then module table and activity table */
 .ph-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 16px; margin-bottom: 16px; align-items: start; }
 .ph-count { display: inline-block; min-width: 22px; padding: 0 7px; margin-left: 6px; border-radius: 6px; background: var(--primary); color: #fff; font-size: 12px; line-height: 20px; text-align: center; vertical-align: middle; }
 .ph-todo-list { list-style: none; margin: 0; padding: 0; counter-reset: todo; }

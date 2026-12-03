@@ -160,7 +160,7 @@ a.hero-stat:hover { background: rgba(255,255,255,.26); transform: translateY(-2p
 }
 
 /* ---------- Sign-in ---------- */
-/* Sign-in and account pages: brand panel on the left, plain form on the right (v1.154) */
+/* Sign-in and account pages: brand panel on the left, plain form on the right (v1.156) */
 .auth2 { min-height: 100vh; display: grid; grid-template-columns: minmax(340px, 5fr) minmax(0, 7fr); background: var(--bg); }
 .auth2-copy { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 18px; padding: 44px clamp(28px, 4vw, 56px); color: #fff; background: linear-gradient(165deg, var(--primary) 0%, var(--primary-d) 100%); }
 .auth2-copy::after { content: ''; position: absolute; right: -120px; bottom: -120px; width: 360px; height: 360px; border-radius: 50%; border: 56px solid rgba(255,255,255,.06); pointer-events: none; }

@@ -9,6 +9,7 @@ export const TOURS = {
     steps: [
       { target: 'search', title: 'Search everything', text: 'Type a name, phone number, property or invoice to jump straight to it.' },
       { target: 'nav', title: 'Your menu', text: 'Everything you are allowed to use is here. Groups such as CRM or Accounting open to show their pages.' },
+      { target: 'arrange-menu', title: 'Make the menu yours', text: 'Press Arrange my menu to drag groups into your order, hide what you do not use and pin the pages you open every day.' },
       { target: 'menu-button', title: 'Open the menu', text: 'On a phone, tap here to open the full menu.' },
       { target: 'mobile-tabs', title: 'Quick tabs', text: 'The bottom bar takes you to the pages you use most.' },
       { target: 'ask', title: 'Ask for help or numbers', text: 'Ask a question in your own words, such as "how many leads this month?" or "how do I add a payment?".' },

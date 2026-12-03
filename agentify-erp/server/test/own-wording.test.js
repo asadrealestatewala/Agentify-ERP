@@ -1,4 +1,4 @@
-// Guard: wording and a colour that were too close to another product were rewritten in v1.154.
+// Guard: wording and a colour that were too close to another product were rewritten in v1.156.
 // This test fails if any of them come back into shipped code (client, server or shared).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
