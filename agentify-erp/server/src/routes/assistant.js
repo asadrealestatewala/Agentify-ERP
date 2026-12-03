@@ -3,7 +3,8 @@ import { all, run } from '../db.js';
 import { can, requireStaff } from '../rbac.js';
 import { audit } from '../audit.js';
 import { ask } from '../services/assistant.js';
-import { askAi, askClaudeAgent, limited, friendlyLead } from '../services/askAi.js';
+import { askAi, askClaudeAgent, limited, friendlyLead, tenantSafe } from '../services/askAi.js';
+import { noteEngine } from '../services/askOrder.js';
 import { groqReady, groqTranscribe } from '../services/groqGateway.js';
 import { claudeAskReady } from '../services/anthropicGateway.js';
 import { createReport } from '../services/aiReports.js';
@@ -25,10 +26,11 @@ r.post('/ask', asyncH(async (req, res) => {
   if (image && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 1_400_000)) throw bad('That picture is not usable. Use a JPEG, PNG or WebP under 1 MB.');
   // Claude connected: Claude handles the whole question and calls the reports, help search and record lookup as tools.
   // If Claude fails (busy, switched off, limit reached), the old path below answers instead: fixed reports first, then the other engines.
-  let out = null, triedClaude = false;
+  let out = null, triedClaude = false, claudeErr = null;
   if (!image && claudeAskReady()) {
     triedClaude = true;
-    try { out = await askClaudeAgent(q, req.body.history, req.user); } catch { out = null; }
+    // a failure is never silent: the console's AI page shows it ("Last Claude problem") and the server log has it
+    try { out = await askClaudeAgent(q, req.body.history, req.user); } catch (e) { out = null; claudeErr = e; noteEngine('claude', e); console.warn(`[ask] Claude failed, using the fallback: ${String(e.message || e).slice(0, 300)}`); }
   }
   if (!out) {
     out = image ? { intent: 'unknown', tables: [], suggestions: [], answer: 'I could not read that picture.' } : ask(q, req.user);
@@ -39,6 +41,8 @@ r.post('/ask', asyncH(async (req, res) => {
     }
     // a live-data answer: add a friendly lead-in; the exact answer and tables stay unchanged below it
     if (!image && out.intent !== 'unknown' && !out.ai) { const lead = await friendlyLead(q, out, req.user); if (lead) out = { ...out, friendly: lead }; }
+    // tell the person why this is not Claude's answer (in words a workspace user may read: no keys, budgets or console)
+    if (claudeErr && !out.ai) out = { ...out, notes: [...(out.notes || []), `The AI assistant could not answer this time (${tenantSafe(claudeErr.message)}), so this answer comes from the built-in reports and guides. Please try again in a moment.`] };
   }
   run('INSERT INTO chat_log(user_id,question,intent,ok,created_at) VALUES(?,?,?,?,?)', req.user.id, q, out.intent, out.intent === 'unknown' ? 0 : 1, now());
   res.json(out);
