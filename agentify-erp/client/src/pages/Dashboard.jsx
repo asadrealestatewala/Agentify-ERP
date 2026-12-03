@@ -7,7 +7,9 @@ import Onboarding from '../components/Onboarding.jsx';
 import TrainingForYou from '../components/TrainingForYou.jsx';
 import TodayCards, { NeedsAttention, useToday } from '../components/TodayFeed.jsx';
 import { Card, DateRangeFilter, Loading, ProgressBar, Stat, StatusBadge } from '../components/ui.jsx';
-import { useAuth, useFetch } from '../context.jsx';
+import { useAuth, useFetch, useToast } from '../context.jsx';
+import { useSortable } from '../useSortable.js';
+import { effectiveMenu } from '../../../shared/menuPrefs.js';
 import { date, money, moneyShort, getRegion } from '../format.js';
 import { Ring } from './Goals.jsx';
 
@@ -56,21 +58,58 @@ function Hero({ user, d, range, setRange, today }) {
 }
 
 function QuickActions() {
-  const { can } = useAuth();
+  const { can, user, saveMenu } = useAuth();
+  const toast = useToast();
   const nav = useNavigate();
   const products = useFetch('/api/billing/status').data?.products;
   const re = !products || products.includes('real_estate'), con = !!products?.includes('construction');
-  const items = [
-    ['New lead', 'plus', 'blue', '/contacts?new=1', can('crm', 'create')], ['Receive payment', 'receipt', 'green', '/receipts/new', can('payments', 'create')],
-    ['New voucher', 'wallet', 'teal', '/expenses/new', can('accounting', 'create')], [getRegion().config.region === 'PK' ? 'Book a plot' : 'New sale', 'badge', 'violet', '/sales/new', re && can('sales', 'create')], ['Construction projects', 'hardhat', 'violet', '/construction', con && can('construction', 'view')],
-    ['Site report', 'file', 'blue', '/construction', con && can('construction', 'create')],
-    ['Mark attendance', 'clock', 'orange', '/hrm/attendance', can('hrm', 'create')], ['Leave requests', 'calendar', 'violet', '/hrm/leave', can('hrm', 'edit')],
-    ['Plot map', 'grid', 'orange', '/projects/map', re && getRegion().config.region === 'PK' && can('properties', 'view')], ['Asset library', 'layers', 'slate', '/assets', can('hrm', 'view') || can('accounting', 'view')], ['My tasks', 'check', 'rose', '/my/tasks', true],
-  ].filter((x) => x[4]);
+  // [id, label, icon, tone, link, allowed]; the id is what a saved arrangement keeps (shared/menuPrefs.js `quick`)
+  const all = [
+    ['lead', 'New lead', 'plus', 'blue', '/contacts?new=1', can('crm', 'create')], ['payment', 'Receive payment', 'receipt', 'green', '/receipts/new', can('payments', 'create')],
+    ['voucher', 'New voucher', 'wallet', 'teal', '/expenses/new', can('accounting', 'create')], ['sale', getRegion().config.region === 'PK' ? 'Book a plot' : 'New sale', 'badge', 'violet', '/sales/new', re && can('sales', 'create')], ['construction', 'Construction projects', 'hardhat', 'violet', '/construction', con && can('construction', 'view')],
+    ['site-report', 'Site report', 'file', 'blue', '/construction', con && can('construction', 'create')],
+    ['attendance', 'Mark attendance', 'clock', 'orange', '/hrm/attendance', can('hrm', 'create')], ['leave', 'Leave requests', 'calendar', 'violet', '/hrm/leave', can('hrm', 'edit')],
+    ['plot-map', 'Plot map', 'grid', 'orange', '/projects/map', re && getRegion().config.region === 'PK' && can('properties', 'view')], ['assets', 'Asset library', 'layers', 'slate', '/assets', can('hrm', 'view') || can('accounting', 'view')], ['my-tasks', 'My tasks', 'check', 'rose', '/my/tasks', true],
+    ['ask', 'Ask the assistant', 'chat', 'slate', null, true],
+  ].filter((x) => x[5]);
+  const byId = new Map(all.map((x) => [x[0], x]));
+  const saved = effectiveMenu(user.menu?.mine, user.menu?.role)?.quick;
+  const shownIds = saved ? saved.filter((id) => byId.has(id)) : all.map((x) => x[0]);
+  const [editing, setEditing] = useState(null); // the list of ids being arranged, or null
+  const sort = useSortable(editing || [], setEditing, 'quick');
+  const go = (x) => (x[4] ? nav(x[4]) : window.dispatchEvent(new Event('erp:assistant')));
+  const save = async (ids) => {
+    try {
+      const mine = user.menu?.mine;
+      await saveMenu({ menu: ids ? { ...(mine || { custom: false, order: [], hidden: [], pinned: [] }), quick: ids } : { ...(mine || { custom: false }), quick: undefined } });
+      toast(ids ? 'Quick actions saved' : 'Quick actions are back to the default', 'ok'); setEditing(null);
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  if (editing) {
+    const spare = all.filter((x) => !editing.includes(x[0]));
+    return (
+      <div className="quick editing" aria-label="Arrange quick actions" data-tour="quick-actions">
+        {editing.map((id) => { const x = byId.get(id); return (
+          <span key={id} className="quick-chip" {...sort.rowProps(id)}>
+            <button {...sort.handleProps(id, x[1])}><Icon name="grip" size={14} stroke={3.2} /></button>
+            <span className={`ic-tile sm ic-${x[3]}`}><Icon name={x[2]} size={14} /></span>{x[1]}
+            <button className="icon-btn" onClick={() => setEditing((l) => l.filter((k) => k !== id))} aria-label={`Remove ${x[1]}`} title="Remove"><Icon name="x" size={13} /></button>
+          </span>
+        ); })}
+        {spare.map((x) => <button key={x[0]} className="quick-add" onClick={() => setEditing((l) => [...l, x[0]])}><span className={`ic-tile sm ic-${x[3]}`}><Icon name="plus" size={14} /></span>{x[1]}</button>)}
+        <div className="quick-edit-bar">
+          <span className="muted small grow">Drag to change the order, press × to remove, or press a dashed button to add it back.</span>
+          {user.menu?.mine?.quick && <button className="btn sm ghost" onClick={() => save(null)}>Use the default</button>}
+          <button className="btn sm" onClick={() => setEditing(null)}>Cancel</button>
+          <button className="btn sm primary" onClick={() => save(editing)}>Save quick actions</button>
+        </div>
+      </div>
+    );
+  }
   return (
-    <div className="quick" aria-label="Quick actions">
-      {items.map(([l, ic, tone, to]) => <button key={l} onClick={() => nav(to)}><span className={`ic-tile sm ic-${tone}`}><Icon name={ic} size={14} /></span>{l}</button>)}
-      <button onClick={() => window.dispatchEvent(new Event('erp:assistant'))}><span className="ic-tile sm ic-slate"><Icon name="chat" size={14} /></span>Ask the assistant</button>
+    <div className="quick" aria-label="Quick actions" data-tour="quick-actions">
+      {shownIds.map((id) => { const x = byId.get(id); return <button key={id} onClick={() => go(x)}><span className={`ic-tile sm ic-${x[3]}`}><Icon name={x[2]} size={14} /></span>{x[1]}</button>; })}
+      <button className="quick-add" onClick={() => setEditing(shownIds)} title="Choose and reorder these buttons"><span className="ic-tile sm ic-slate"><Icon name="edit" size={14} /></span>Arrange</button>
     </div>
   );
 }

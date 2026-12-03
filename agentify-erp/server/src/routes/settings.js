@@ -13,6 +13,7 @@ import { PROJECT_TYPE_CHOICES } from '../services/projectKinds.js';
 import { ALLOTMENT_CHOICES } from '../services/allotment.js';
 import { PROJECT_REQUIRED_CHOICES } from '../services/projectLink.js';
 import { crud, uploader } from './helpers.js';
+import { cleanMenu, parseMenu } from '../../../shared/menuPrefs.js';
 import { asyncH, bad, notFound, jparse, now } from '../util.js';
 import { tempPassword, welcomeMessage, APK_URL } from '../services/welcome.js';
 import { sendMail, layout } from '../services/mailer.js';
@@ -265,7 +266,8 @@ r.delete('/users/:id', can('settings', 'delete'), asyncH((req, res) => {
 r.get('/roles', can('settings', 'view'), (req, res) => {
   res.json(all('SELECT * FROM roles WHERE portal=0 ORDER BY id').map((role) => {
     const perms = all('SELECT module,action FROM role_permissions WHERE role_id=?', role.id).map((p) => `${p.module}:${p.action}`);
-    const out = { ...role, perms, user_count: get('SELECT COUNT(*) n FROM users WHERE role_id=?', role.id).n };
+    const out = { ...role, menu_default: parseMenu(role.menu_default), perms, user_count: get('SELECT COUNT(*) n FROM users WHERE role_id=?', role.id).n,
+      custom_menus: get('SELECT COUNT(*) n FROM users WHERE role_id=? AND menu_prefs IS NOT NULL AND active=1', role.id).n };
     const def = role.is_system && role.name !== 'Super Admin' ? defaultRole(role.name) : null;
     if (def) {
       const have = new Set(perms), want = new Set(def.perms);
@@ -293,6 +295,20 @@ r.post('/roles/:id/restore-defaults', can('settings', 'edit'), asyncH((req, res)
   });
   audit(req, 'Restored role defaults', 'role', role.id, `${role.name}: ${added} permission(s) restored, ${removed} removed, now ${def.perms.length}`);
   res.json({ ok: true, added, removed, total: def.perms.length });
+}));
+/** The simple menu everyone in this role starts with. Looks only: it never changes what the role may open. */
+r.put('/roles/:id/menu', can('settings', 'edit'), asyncH((req, res) => {
+  const role = get('SELECT * FROM roles WHERE id=? AND portal=0', req.params.id);
+  if (!role) throw notFound();
+  const menu = req.body?.menu === null ? null : cleanMenu(req.body?.menu);
+  if (req.body?.menu !== null && !menu) throw bad('Send a menu to save, or null to clear it');
+  let reset = 0;
+  tx(() => {
+    run('UPDATE roles SET menu_default=? WHERE id=?', menu ? JSON.stringify(menu) : null, role.id);
+    if (req.body?.reset_people) reset = run('UPDATE users SET menu_prefs=NULL WHERE role_id=? AND menu_prefs IS NOT NULL', role.id).changes;
+  });
+  audit(req, menu ? 'Set role default menu' : 'Cleared role default menu', 'role', role.id, `${role.name}${menu ? `: ${menu.hidden.length} hidden, ${menu.pinned.length} pinned` : ''}${reset ? `; ${reset} personal menu(s) reset` : ''}`);
+  res.json({ ok: true, menu, reset });
 }));
 function saveRole(id, body, req) {
   const perms = (body.perms || []).filter((p) => { const [m, a] = p.split(':'); return MODULES.includes(m) && ACTIONS.includes(a); });

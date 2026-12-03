@@ -251,6 +251,27 @@ export const GUIDES = {
     ],
     internal: ['Engine: Claude (anthropicGateway, kind "ask", default claude-sonnet-5-5, console Ask model field) first in the Ask engine order, ticked by ask_claude_enabled. With Claude ready, Claude handles EVERY question (askClaudeAgent): data_report (the rule reports in assistant.js), search_help and find_records are its tools; rules + other engines only when Claude fails. Actions: shared/help/askActions.js, validated by cleanAction and posted from the client with the user\'s own session.'],
   },
+  'arrange-menu': {
+    title: 'Arrange your menu and quick actions', since: 'v1.155', module: 'Menu',
+    who: 'Everyone in the workspace for their own menu. Admins with Settings edit set the default menu for each role.',
+    keywords: ['menu', 'arrange', 'customise', 'customize', 'reorder', 'drag', 'hide', 'pin', 'favourite', 'favorite', 'simple menu', 'too many screens', 'confusing', 'sidebar', 'quick actions', 'shortcuts', 'default menu', 'role menu'],
+    steps: [
+      'Press Arrange my menu at the bottom of the menu (on a phone, open the menu first).',
+      'Drag a group by its dotted handle to move it up or down. With a keyboard, focus the handle and press the up or down arrow.',
+      'Press the eye next to a group to hide it. Open a group to hide single pages inside it.',
+      'Press the star next to a page to pin it. Pinned pages show at the very top of the menu, and you can drag them into order too.',
+      'Press Save my menu. It is saved on your account, so it is the same on your phone and computer. Press Show the full menu (or Back to my team\'s menu) to undo it all.',
+      'On the Dashboard, press Arrange next to the quick action buttons to remove, add back or drag them into order, then Save quick actions.',
+      'Admins: open Settings > Roles & Permissions, pick a role and press Set default menu. Start from a simple sales menu or build your own, then save. Tick "Also replace menus that people in this role arranged themselves" to push it to everyone now.',
+    ],
+    limits: ['Hiding only tidies the menu. It never removes access: hidden pages still open from search, Ask and links. To stop someone opening a page, change the role permissions.', 'Up to 12 pinned pages.', 'A role default applies to people who have not arranged their own menu. They can still arrange it after.'],
+    faq: [
+      { q: 'A page disappeared from my menu.', a: 'You or your admin may have hidden it. Press Arrange my menu and press the eye next to it, or press Show everything.' },
+      { q: 'My staff find the system confusing. Can I show them less?', a: 'Yes. In Settings > Roles & Permissions pick their role, press Set default menu and press Start from a simple sales menu, then save.' },
+      { q: 'Does hiding a menu item stop someone using it?', a: 'No, it only changes the menu. Use the role permissions to stop access.' },
+    ],
+    internal: ['Own menu: users.menu_prefs JSON, PUT /api/auth/menu ({ menu } or { reset: true }); session payload menu: { mine, role }. Role default: roles.menu_default, PUT /api/settings/roles/:id/menu ({ menu | null, reset_people }), audited. Shape and cleaning: shared/menuPrefs.js (custom flag = sidebar arranged; quick = Dashboard quick action ids). Client: client/src/menuLayout.js applyMenu(), components/MenuCustomiser.jsx, useSortable.js (pointer events, works on touch). Looks only: never touches role_permissions.'],
+  },
   'ask-attachments': {
     title: 'Ask: import a sheet or explain a screenshot', since: 'v1.152', module: 'Ask',
     who: 'Everyone who can use Ask. Sheets only go where your role may add records (leads need CRM create, properties need Properties create, the rent register needs Payments create).',
