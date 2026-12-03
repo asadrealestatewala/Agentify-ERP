@@ -15,11 +15,15 @@ const STATUS_COLORS = { available: '#14b8a6', featured: '#38bdf8', reserved: '#f
 const TAB_KEY = 'dash-tab';
 
 function Hero({ user, d, range, setRange, today }) {
+  const { can } = useAuth();
   const f = d?.finance, crm = d?.crm, ag = d?.agent, pr = d?.properties;
   const stats = [];
   if (ag) stats.push(['My leads', ag.total_leads, `${ag.active_leads} active`, '/contacts'], ['Follow-ups due', ag.followups, 'call these first', '/tasks'], ['Sales', ag.sales_count, money(ag.sales_value), '/sales']);
   else {
-    if (f) stats.push([f.rebate_income ? 'Total revenue' : 'Collected', moneyShort(f.collected + (f.rebate_income || 0)), f.rebate_income ? `collected + ${money(f.rebate_income)} developer rebate` : 'this period', f.rebate_income ? `/reports/Financial?r=revenue-by-source&${new URLSearchParams(Object.entries(range || {}).filter(([, v]) => v)).toString()}` : '/receipts'], ['Overdue', f.overdue_installments.n, money(f.overdue_installments.v), '/payments/installments?status=overdue']);
+    if (f) {
+      const qs = new URLSearchParams(Object.entries(range || {}).filter(([, v]) => v)).toString();
+      stats.push(['Total revenue', moneyShort(f.collected + (f.rebate_income || 0)), f.rebate_income ? `collected + ${money(f.rebate_income)} developer rebate` : 'this period', can('accounting', 'view') ? `/reports/Financial?r=revenue-by-source${qs ? `&${qs}` : ''}` : '/receipts'], ['Overdue', f.overdue_installments.n, money(f.overdue_installments.v), '/payments/installments?status=overdue']);
+    }
     if (crm) stats.push(['New leads', crm.new_leads, `${crm.total_leads} in total`, '/leads'], ['Follow-ups', crm.followups, `${crm.followups_today} today`, '/tasks'], ['Closed sales', crm.closed, 'this period', '/sales']);
     if (f) stats.push(['Cash & bank', moneyShort(f.cash_and_bank), 'available now', '/accounting/treasury']);
     if (pr) stats.push([getRegion().config.region === 'PK' ? 'Plots available' : 'Listings available', pr.available, `${pr.reserved} reserved`, '/projects/map'], ['Sold', pr.sold, `of ${pr.total}`, '/properties/sold']);
@@ -71,19 +75,19 @@ function QuickActions() {
   );
 }
 
-/** Collected vs spent, merged by month — the reference's twin-bar chart. */
+/** Revenue vs spent, merged by month — the reference's twin-bar chart. */
 function CashChart({ d }) {
   const data = useMemo(() => {
     const m = new Map();
-    for (const r of d.charts?.revenue_by_month || []) m.set(r.month, { month: r.month, collected: r.value, spent: 0 });
-    for (const r of d.charts?.expenses_by_month || []) m.set(r.month, { ...(m.get(r.month) || { month: r.month, collected: 0 }), spent: r.value });
+    for (const r of d.charts?.revenue_by_month || []) m.set(r.month, { month: r.month, revenue: r.value, spent: 0 });
+    for (const r of d.charts?.expenses_by_month || []) m.set(r.month, { ...(m.get(r.month) || { month: r.month, revenue: 0 }), spent: r.value });
     return [...m.values()].sort((a, b) => a.month.localeCompare(b.month)).slice(-6);
   }, [d]);
-  const inn = data.reduce((s, r) => s + r.collected, 0), out = data.reduce((s, r) => s + r.spent, 0);
+  const inn = data.reduce((s, r) => s + r.revenue, 0), out = data.reduce((s, r) => s + r.spent, 0);
   return (
     <Card>
-      <div className="chart-head"><h3 style={{ fontSize: 15 }}>Collected and spent</h3><span className="badge">{moneyShort(inn)} in · {moneyShort(out)} out</span></div>
-      <BarsChart data={data} series={[{ key: 'collected', label: 'Collected', color: '#14b8a6' }, { key: 'spent', label: 'Spent', color: '#fb7185' }]} height={230} />
+      <div className="chart-head"><h3 style={{ fontSize: 15 }}>Revenue and spent</h3><span className="badge">{moneyShort(inn)} in · {moneyShort(out)} out</span></div>
+      <BarsChart data={data} series={[{ key: 'revenue', label: 'Revenue', color: '#14b8a6' }, { key: 'spent', label: 'Spent', color: '#fb7185' }]} height={230} />
     </Card>
   );
 }
@@ -111,8 +115,8 @@ export default function Dashboard() {
         <div style={{ opacity: loading ? 0.7 : 1, transition: 'opacity .15s' }}>
           <Hero user={user} d={d} range={range} setRange={setRange} today={today} />
           <QuickActions />
-          <Onboarding />
-          {can('settings', 'edit') && !user.own_scope && <ActivationChecklist />}
+          {/* One setup card: admins get the data-driven checklist, everyone else the short role tour. */}
+          {can('settings', 'edit') && !user.own_scope ? <ActivationChecklist /> : <Onboarding />}
           <TrainingForYou />
           <div className="dtabs" role="tablist" aria-label="Dashboard sections">
             {tabs.map(([k, l, ic, tone]) => <button key={k} role="tab" aria-selected={active === k} className={`dtab ${active === k ? 'on' : ''}`} onClick={() => setTab(k)}><span className={`ic-tile ic-${tone}`}><Icon name={ic} size={13} /></span>{l}</button>)}
@@ -218,7 +222,7 @@ export default function Dashboard() {
               </div>
               <div className="section-title">Performance</div>
               <div className="grid g2">
-                {d.charts?.revenue_by_month && <Card title="Revenue (collections and rebate) by month"><LinesChart data={d.charts.revenue_by_month} series={[{ key: 'value', label: 'Collected', color: '#14b8a6' }]} /></Card>}
+                {d.charts?.revenue_by_month && <Card title="Revenue (collections and rebate) by month"><LinesChart data={d.charts.revenue_by_month} series={[{ key: 'value', label: 'Revenue', color: '#14b8a6' }]} /></Card>}
                 {d.charts?.expenses_by_month && <Card title="Expenses by month"><BarsChart data={d.charts.expenses_by_month} series={[{ key: 'value', label: 'Expenses', color: '#fb7185' }]} /></Card>}
                 {d.charts?.collection_vs_receivable && <Card title="Collection vs receivables (by due month)"><BarsChart data={d.charts.collection_vs_receivable} stacked series={[{ key: 'collected', label: 'Collected', color: '#14b8a6' }, { key: 'receivable', label: 'Receivable', color: '#f59e0b' }]} /></Card>}
                 {d.charts?.project_revenue && <Card title="Project-wise revenue"><BarsChart isMonth={false} data={d.charts.project_revenue} x="name" series={[{ key: 'revenue', label: 'Sales' }, { key: 'collected', label: 'Collected', color: '#34d399' }]} /></Card>}

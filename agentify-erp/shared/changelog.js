@@ -6,6 +6,13 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.146', date: '2026-12-03', title: 'Dashboard shows Total revenue and one setup checklist',
+    items: [
+      { text: 'The first card at the top of the dashboard now always reads "Total revenue" instead of "Collected". It is the customer payments the company keeps plus any developer rebate in the selected period, and clicking it opens Reports > Financial > Revenue by source for that period. The monthly chart on the Overview tab is labelled Revenue as well.', where: 'Dashboard' },
+      { text: 'The dashboard no longer shows two setup checklists. Admins see only "Get set up", which ticks itself off from your real data; other staff keep the short "Getting started" tour.', where: 'Dashboard' },
+    ],
+  },
+  {
     version: 'v1.145', date: '2026-12-03', title: 'Blog agent: bulk review and a daily publishing drip',
     items: [
       { text: 'The Blog agent now lists every draft (not just the latest 300), filters them by checks passed or failed, and can publish or reject many at once. A new setting publishes a few of the oldest clean drafts (all checks passed, with a photo) each day, so a big batch reaches the blog gradually. Claude can also be chosen as the writing engine.', where: 'Console > Blog agent > Articles and Settings', audience: 'platform' },
