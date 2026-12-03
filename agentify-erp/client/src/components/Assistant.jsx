@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Icon from './Icon.jsx';
 import { api, downloadPost } from '../api.js';
 import { useToast } from '../context.jsx';
 import { date, money } from '../format.js';
 import BackLayer from './BackLayer.jsx';
+import { ASK_ACTIONS } from '../../../shared/help/askActions.js';
 
-const START = ['How many leads this month?', 'How many projects are going on?', 'Budget utilised by project', 'Sales this month by agent', 'Receivables and overdue', 'How many leaves and salaries paid this year?', 'Balance sheet'];
+const START = ['Help me set up my workspace', 'How many leads this month?', 'How many projects are going on?', 'Budget utilised by project', 'Sales this month by agent', 'Receivables and overdue', 'How many leaves and salaries paid this year?', 'Balance sheet'];
 const bold = (s) => String(s).split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith('**') ? <b key={i}>{p.slice(2, -2)}</b> : p));
 const cell = (c, v) => (v == null || v === '' ? '—' : c.type === 'money' ? money(v) : typeof v === 'number' ? v.toLocaleString('en-PK') : /^\d{4}-\d\d-\d\d$/.test(v) ? date(v) : String(v));
 
@@ -46,9 +48,53 @@ const shrink = (file) => new Promise((resolve, reject) => {
 const toBase64 = (blob) => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(',')[1] || ''); r.onerror = reject; r.readAsDataURL(blob); });
 const SpeakerIcon = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>;
 
+
+/**
+ * "Do it for me": Ask filled in a setup task. Nothing is saved until the person checks the values and presses Save; the card then calls
+ * the same API the normal screen uses, with their own login, so permissions and duplicate checks still apply.
+ */
+function ActionCard({ action, onDone }) {
+  const toast = useToast();
+  const nav = useNavigate();
+  const a = ASK_ACTIONS[action.key];
+  const [v, setV] = useState(() => ({ ...action.values }));
+  const [roles, setRoles] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(null);
+  const needsRoles = a?.fields.some((f) => f.type === 'role');
+  useEffect(() => { if (needsRoles) api.get('/api/settings/roles').then((r) => setRoles((r || []).filter((x) => !x.portal && x.name !== 'Super Admin'))).catch(() => {}); }, [needsRoles]);
+  if (!a) return null;
+  const missing = a.fields.some((f) => f.required && !String(v[f.key] ?? '').trim());
+  const save = async () => {
+    setBusy(true);
+    try {
+      const body = Object.fromEntries(Object.entries(v).filter(([, x]) => String(x ?? '').trim() !== ''));
+      const r = await api[a.method](a.url, body);
+      const to = typeof a.done === 'function' ? a.done(r) : a.done;
+      setSaved(to); onDone?.(); toast(`${a.label}: done`);
+    } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
+  };
+  if (saved) return <div className="card" style={{ marginTop: 8, padding: 10 }}><b>Saved.</b> <button className="btn sm" onClick={() => nav(saved)}>Open it</button></div>;
+  return (
+    <div className="card" style={{ marginTop: 8, padding: 10 }}>
+      <div style={{ fontWeight: 600, marginBottom: 6 }}>{a.label}</div>
+      <div className="muted" style={{ fontSize: 11.5, marginBottom: 6 }}>Check the details, fill in anything missing, then press Save. Nothing is saved before that.</div>
+      {a.fields.map((f) => (
+        <label key={f.key} style={{ display: 'block', fontSize: 12, marginBottom: 6 }}>{f.label}{f.required ? ' *' : ''}
+          {f.type === 'role'
+            ? <select value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value ? Number(e.target.value) : '' })} style={{ display: 'block', width: '100%' }}><option value="">Choose a role</option>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+            : <input type={f.type === 'email' ? 'email' : f.type === 'date' ? 'date' : 'text'} maxLength={f.max || 200} value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} style={{ display: 'block', width: '100%' }} />}
+        </label>
+      ))}
+      <button className="btn sm primary" disabled={busy || missing} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+    </div>
+  );
+}
+
 /** Floating data assistant: answers from the live ERP database and exports any answer as a PDF report. */
 export default function Assistant() {
   const toast = useToast();
+  const nav = useNavigate();
   const [open, setOpen] = useState(false);
   // the phone top bar has its own Ask button (the floating one is hidden there so it never covers content)
   useEffect(() => { const show = () => setOpen(true); window.addEventListener('erp:assistant', show); return () => window.removeEventListener('erp:assistant', show); }, []);
@@ -126,6 +172,12 @@ export default function Assistant() {
     if (note === null) return;
     try { await api.post('/api/assistant/report', { question: m.question, answer: m.answer, note }); setLog((l) => l.map((x) => (x === m ? { ...x, reported: true } : x))); toast('Thank you. We will review it.'); } catch (e) { toast(e.message, 'err'); }
   };
+  // Show me: open the screen, close Ask so nothing covers it, then play the guided tour that points at the buttons
+  const showMe = (sh) => {
+    if (sh.path) nav(sh.path);
+    setOpen(false);
+    if (sh.tour) setTimeout(() => window.dispatchEvent(new CustomEvent('erp:tour', { detail: { id: sh.tour, manual: true } })), sh.path ? 900 : 200);
+  };
   const pdf = async (question) => { try { await downloadPost('/api/assistant/pdf', { question }, 'assistant-report.pdf'); } catch (e) { toast(e.message, 'err'); } };
   const send = async (text) => {
     const question = (text ?? q).trim();
@@ -149,13 +201,13 @@ export default function Assistant() {
       {open && (
         <div className="assistant-panel no-print" role="dialog" aria-label="Data assistant">
           <div className="assistant-head">
-            <div className="row"><span className="avatar sm" style={{ background: '#2563eb', color: '#fff' }}><Icon name="bolt" size={13} /></span><div><b>Data assistant</b><div style={{ fontSize: 11, opacity: 0.8 }}>Answers from your live ERP data</div></div></div>
+            <div className="row"><span className="avatar sm" style={{ background: '#2563eb', color: '#fff' }}><Icon name="bolt" size={13} /></span><div><b>Data assistant</b><div style={{ fontSize: 11, opacity: 0.8 }}>How-to help, setup and your live ERP data</div></div></div>
             <div className="row"><button className="btn sm ghost" style={{ color: '#fff' }} onClick={() => setLog([])}>Clear</button><button className="icon-btn" style={{ background: 'transparent', color: '#fff' }} onClick={() => setOpen(false)} aria-label="Close"><Icon name="x" /></button></div>
           </div>
           <div className="assistant-body">
             {!log.length && (
               <div className="stack" style={{ gap: 8 }}>
-                <div className="bubble bot">Hi! Ask me about leads, projects, budgets, sales, receivables, staff leave and salaries, or the balance sheet. Add “pdf” or press the PDF button for a downloadable report.</div>
+                <div className="bubble bot">Hi! Ask me how to do anything in the system, or about your leads, projects, sales, receivables, staff and accounts. I can show you where things are and help you set up, for example “help me set up my company” or “add a lead for Ali 0300 1234567”.</div>
                 <div className="row wrap">{START.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div>
               </div>
             )}
@@ -164,10 +216,12 @@ export default function Assistant() {
               : (
                 <div key={i} className={`bubble bot ${m.error ? 'err' : ''}`}>
                   {!m.ai && m.tables?.length > 0 && m.intent !== 'denied' && <div className="muted" style={{ fontSize: 11, marginBottom: 4 }}>Live data report from your ERP (no AI used). For "how do I ..." questions, ask them with how / kaise.</div>}
-                  {m.ai && <div className="muted" style={{ fontSize: 11, marginBottom: 4 }}>{m.engine === 'guide' ? 'From our help guides.' : 'Answer from our help guides. Check important steps.'}</div>}
+                  {m.ai && <div className="muted" style={{ fontSize: 11, marginBottom: 4 }}>{m.engine === 'guide' ? 'From our help guides.' : m.engine === 'claude' ? 'Answered by Claude from our help guides. Check important steps.' : 'Answer from our help guides. Check important steps.'}</div>}
                   {m.friendly && <div style={{ whiteSpace: 'pre-wrap', marginBottom: 8 }}>{m.friendly}</div>}
                   <div style={{ whiteSpace: 'pre-wrap' }}>{bold(m.answer)}</div>
                   {m.ai && m.sources?.length > 0 && <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>From: {m.sources.join(' · ')}</div>}
+                  {m.show && <div style={{ marginTop: 8 }}><button className="btn sm primary" onClick={() => showMe(m.show)} title={m.show.label}><Icon name="eye" size={12} /> Show me{m.show.tour ? '' : `: ${m.show.label}`}</button></div>}
+                  {m.action && <ActionCard action={m.action} />}
                   {m.links?.length > 0 && <div className="row wrap" style={{ marginTop: 8 }}>{m.links.map((l) => <a key={l.url} className="btn sm" href={l.url} {...(l.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{l.label}</a>)}</div>}
                   {m.tables?.map((t, j) => <AnswerTable key={j} t={t} />)}
                   {TTS && !m.error && <div style={{ marginTop: 8 }}><button className="btn sm" onClick={() => speak(m.answer, i)} aria-label={speaking === i ? 'Stop reading' : 'Read this answer aloud'}><SpeakerIcon />{speaking === i ? ' Stop' : ' Listen'}</button></div>}

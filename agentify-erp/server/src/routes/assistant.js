@@ -5,6 +5,7 @@ import { audit } from '../audit.js';
 import { ask } from '../services/assistant.js';
 import { askAi, limited, friendlyLead } from '../services/askAi.js';
 import { groqReady, groqTranscribe } from '../services/groqGateway.js';
+import { claudeAskReady } from '../services/anthropicGateway.js';
 import { createReport } from '../services/aiReports.js';
 import { currentTenant } from '../context.js';
 import { tenantDataStatus } from '../services/freellmGateway.js';
@@ -15,6 +16,8 @@ const r = Router();
 r.use(requireStaff);
 
 const plain = (s) => String(s).replace(/\*\*/g, '');
+/** "add a lead for Ali", "help me set up", "invite sara@...", "lead bana do": a request to DO something, not a numbers question. */
+export const DO_RE = /^\s*(please\s+|pls\s+|can you\s+|could you\s+)?(add|create|make|invite|save|set ?up|register|enter)\b|\bhelp me (to )?(set|get started|start)|\b(for me|kar ?do|karo|bana ?do|banao)\b/i;
 
 r.post('/ask', asyncH(async (req, res) => {
   const q = String(req.body.question || '').slice(0, 500);
@@ -24,10 +27,14 @@ r.post('/ask', asyncH(async (req, res) => {
   if (image && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 1_400_000)) throw bad('That picture is not usable. Use a JPEG, PNG or WebP under 1 MB.');
   let out = image ? { intent: 'unknown', tables: [], suggestions: [], answer: 'I could not read that picture.' } : ask(q, req.user);
   // the fast rules found nothing: let the AI answer from the help guides (follow-ups use the last few turns the browser sends)
-  if (out.intent === 'unknown') {
+  // with Claude connected, "how do I..." questions and requests to do something ("add a lead for ...") also go to the AI: it explains in plain words, can show the screen and can offer to fill in a setup task.
+  // The rule-based guide answer stays as the fallback if the AI cannot answer. Live-data reports never go to the AI.
+  const howTo = !image && out.intent !== 'unknown' && (['howto', 'help'].includes(out.intent) || DO_RE.test(q)) && claudeAskReady();
+  if (out.intent === 'unknown' || howTo) {
     const ai = await askAi(q, req.body.history, req.user, image);
-    if (ai?.refused) out = { ...out, answer: `${out.answer}\n\n_${ai.refused}_` };
-    else if (ai) out = { intent: ai.found ? 'ai' : 'unknown', ai: true, tables: [], suggestions: out.suggestions, answer: ai.answer, engine: ai.engine, notes: ai.notes || [], links: ai.links, sources: ai.sources };
+    if (howTo && (!ai || ai.refused || ai.found === false)) { /* keep the guide answer */ }
+    else if (ai?.refused) out = { ...out, answer: `${out.answer}\n\n_${ai.refused}_` };
+    else if (ai) out = { intent: ai.found ? 'ai' : 'unknown', ai: true, tables: [], suggestions: out.suggestions, answer: ai.answer, engine: ai.engine, notes: ai.notes || [], links: ai.links?.length ? ai.links : out.links || [], sources: ai.sources, show: ai.show || null, action: ai.action || null };
   }
   // a live-data answer: add a friendly lead-in; the exact answer and tables stay unchanged below it
   if (!image && out.intent !== 'unknown') { const lead = await friendlyLead(q, out, req.user); if (lead) out = { ...out, friendly: lead }; }

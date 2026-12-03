@@ -10,7 +10,7 @@ import { bad } from '../util.js';
 
 const API = 'https://api.anthropic.com/v1';
 /** Quick edits use the faster model; a full redesign uses the stronger one. The console can pin other model ids. */
-export const DEFAULT_MODELS = { edit: 'claude-sonnet-5-5', redesign: 'claude-opus-5-5' };
+export const DEFAULT_MODELS = { edit: 'claude-sonnet-5-5', redesign: 'claude-opus-5-5', ask: 'claude-sonnet-5-5' };
 /** US dollars per million tokens (published prices, 2026-11). Unknown models are billed at the stronger model's price so cost is never under-counted. */
 export const PRICES = { 'claude-sonnet-5-5': { in: 2, out: 10 }, 'claude-opus-5-5': { in: 4, out: 20 }, 'claude-haiku-5-5': { in: 0.1, out: 0.5 } };
 const MODEL_RE = /^claude-[a-z0-9.-]{2,60}$/;
@@ -18,10 +18,12 @@ const MODEL_RE = /^claude-[a-z0-9.-]{2,60}$/;
 export const anthropicKey = () => getSetting('anthropic_api_key');
 export const anthropicEnabled = () => getSetting('anthropic_enabled') !== '0'; // on once a key is added; the console can switch it off
 export const anthropicReady = () => !!anthropicKey() && anthropicEnabled();
+/** Claude as Ask's engine: on whenever Claude is connected, unless the console unticks it in the Ask engine list (ask_claude_enabled = '0'). */
+export const claudeAskReady = () => anthropicReady() && getSetting('ask_claude_enabled') !== '0';
 export const modelFor = (kind) => { const v = getSetting(`anthropic_${kind}_model`); return v && MODEL_RE.test(v) ? v : DEFAULT_MODELS[kind]; };
 export const tokenCostUsd = (model, t) => { const p = PRICES[model] || PRICES['claude-opus-5-5']; return ((t?.input || 0) / 1e6) * p.in + ((t?.output || 0) / 1e6) * p.out; };
 
-export const anthropicStatus = () => ({ key_added: !!anthropicKey(), key_hint: anthropicKey() ? `…${anthropicKey().slice(-4)}` : null, enabled: anthropicEnabled(), edit_model: modelFor('edit'), redesign_model: modelFor('redesign'), defaults: DEFAULT_MODELS });
+export const anthropicStatus = () => ({ key_added: !!anthropicKey(), key_hint: anthropicKey() ? `…${anthropicKey().slice(-4)}` : null, enabled: anthropicEnabled(), edit_model: modelFor('edit'), redesign_model: modelFor('redesign'), ask_model: modelFor('ask'), ask_enabled: getSetting('ask_claude_enabled') !== '0', defaults: DEFAULT_MODELS });
 
 export function saveAnthropic(b, by) {
   if (b.key && !/^•/.test(b.key)) {
@@ -30,7 +32,7 @@ export function saveAnthropic(b, by) {
     setSetting('anthropic_api_key', key, { secret: true, by });
   }
   if ('enabled' in b) setSetting('anthropic_enabled', b.enabled === false ? '0' : '1', { by });
-  for (const k of ['edit', 'redesign']) if (`${k}_model` in b) {
+  for (const k of ['edit', 'redesign', 'ask']) if (`${k}_model` in b) {
     const v = String(b[`${k}_model`] || '').trim();
     if (v && !MODEL_RE.test(v)) throw bad('A Claude model id looks like claude-sonnet-5-5');
     setSetting(`anthropic_${k}_model`, v || null, { by });
@@ -59,7 +61,7 @@ export async function anthropicTest() {
  */
 export async function claudeMessage({ feature = 'website_ai', purpose = 'website_ai', kind = 'edit', system, messages, maxTokens = 6000, effort = 'low', tenantId = null, userId = null, credits = 0, timeout = 150_000 }) {
   const key = anthropicKey();
-  if (!key || !anthropicEnabled()) throw bad('The AI website editor is not available yet. Please try again later.', { code: 'provider_off' });
+  if (!key || !anthropicEnabled()) throw bad('Claude is not available yet. Please try again later.', { code: 'provider_off' });
   assertPlatformAllowed({ feature, tenantId, credits });
   refreshIfStale();
   const model = modelFor(kind), fx = getRate().rate;
