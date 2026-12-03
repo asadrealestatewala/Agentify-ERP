@@ -6,6 +6,12 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.153', date: '2026-12-03', title: 'Paste or drop a screenshot into Ask',
+    items: [
+      { text: 'Paste a screenshot or a copied picture straight into Ask with Ctrl+V (Cmd+V on a Mac), or drag a picture or an Excel / CSV sheet onto the Ask window. The attach button works as before.', where: 'Ask', guide: 'ask-attachments' },
+    ],
+  },
+  {
     version: 'v1.152', date: '2026-12-03', title: 'Attach a sheet or a screenshot in Ask',
     items: [
       { text: 'Attach an Excel or CSV sheet in Ask and it goes to the right place: leads and contacts, properties, or your rent register. Ask works out which column is which, even with unusual or Urdu column names, checks every row and shows the problems first. Nothing is saved until you press Import, and only with what your role may add.', where: 'Ask > attach button', guide: 'ask-attachments' },

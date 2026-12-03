@@ -254,9 +254,9 @@ export const GUIDES = {
   'ask-attachments': {
     title: 'Ask: import a sheet or explain a screenshot', since: 'v1.152', module: 'Ask',
     who: 'Everyone who can use Ask. Sheets only go where your role may add records (leads need CRM create, properties need Properties create, the rent register needs Payments create).',
-    keywords: ['ask', 'attach', 'sheet', 'excel', 'xlsx', 'csv', 'import', 'upload', 'spreadsheet', 'bulk', 'screenshot', 'picture', 'error', 'problem', 'not working', 'tenants sheet', 'leads sheet', 'inventory sheet'],
+    keywords: ['ask', 'attach', 'paste', 'ctrl+v', 'drag', 'drop', 'sheet', 'excel', 'xlsx', 'csv', 'import', 'upload', 'spreadsheet', 'bulk', 'screenshot', 'picture', 'error', 'problem', 'not working', 'tenants sheet', 'leads sheet', 'inventory sheet'],
     steps: [
-      'Open Ask and press the attach button next to the microphone. Choose an Excel (.xlsx) or CSV sheet, or a screenshot.',
+      'Open Ask and press the attach button next to the microphone and choose an Excel (.xlsx) or CSV sheet or a screenshot. You can also paste a screenshot or copied picture with Ctrl+V (Cmd+V on a Mac), or drag a picture or sheet onto the Ask window.',
       'For a sheet, you can type what it is (for example "my tenants for November") or just press Send. Nothing is saved yet.',
       'Ask says what the sheet holds (leads and contacts, properties, or the rent register) and which column goes to which field, even when your column names are unusual or in Urdu. Change the type or any column if it is wrong.',
       'Every row is checked like the normal screens do: rows that are ready, and rows with a problem (no name, a duplicate phone, a project that does not exist yet) and why.',
