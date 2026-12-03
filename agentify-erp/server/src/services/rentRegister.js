@@ -3,6 +3,7 @@ import { all, get, run } from '../db.js';
 import { addDays, addMonths, bad, int, notFound, now, today, moneyText } from '../util.js';
 import { audit } from '../audit.js';
 import { currentRegion } from '../regions/runtime.js';
+import { portionFrom } from '../../../shared/rentPortions.js';
 import {
   OWNER_DEDUCTIONS, OWNER_ENTRY_KINDS, addOwnerEntry, createLease, creditAccount, leaseTitle, pct, recordRentPayment, rentSettings,
 } from './rentals.js';
@@ -32,7 +33,7 @@ function transferText(chargeId) {
 export function register(month) {
   const m = isMonth(month) ? month : today().slice(0, 7);
   const first = `${m}-01`, last = monthEnd(m), t = today();
-  const leases = all(`SELECT l.*, c.full_name renter, c.phone, c.cnic, p.title property_title, o.full_name owner_name FROM leases l JOIN contacts c ON c.id=l.contact_id
+  const leases = all(`SELECT l.*, c.full_name renter, c.phone, c.cnic, p.title property_title, p.portion property_portion, o.full_name owner_name FROM leases l JOIN contacts c ON c.id=l.contact_id
       LEFT JOIN properties p ON p.id=l.property_id LEFT JOIN contacts o ON o.id=l.owner_contact_id
     WHERE l.start_date<=? AND (l.status='active' OR COALESCE(l.end_date, l.ended_at)>=?) ORDER BY COALESCE(o.full_name, 'zzz'), l.id`, last, first);
   const entries = all("SELECT * FROM owner_entries WHERE month=? AND status='active'", m);
@@ -317,10 +318,12 @@ export function planImport(sheet, { account_id = null, month = null } = {}) {
     if (received && !direct) { account = (transfer && findAccount(transfer)) || fallback; if (!account) problems.push('Marked received: choose the account the rent went into'); }
     if (received && direct && !ownerName) problems.push('Paid directly to the owner, but no owner name');
     const remarks = [txt(x.remarks, 300), x.expiry && !expiry ? txt(x.expiry, 60) : ''].filter(Boolean).join(' · ');
+    let cnic = txt(x.cnic, 20);
+    if (cnic && !/^\d{5}-?\d{7}-?\d$/.test(cnic)) { notes.push(`CNIC "${cnic}" is not in the 12345-1234567-1 format; left out`); cnic = ''; }
     const dupe = tenant && address && get("SELECT l.lease_no FROM leases l JOIN contacts c ON c.id=l.contact_id WHERE l.status='active' AND lower(c.full_name)=lower(?) AND lower(COALESCE(l.unit,''))=lower(?)", tenant, address);
     if (dupe) problems.push(`Already in Agentify as ${dupe.lease_no}`);
     return {
-      line: r.line, tenant, phone: txt(x.phone, 30), cnic: txt(x.cnic, 20), email: txt(x.email, 160).toLowerCase(), address, owner: ownerName, owner_phone: txt(x.owner_phone, 30), rent, rent_month: rentMonth, start,
+      line: r.line, tenant, phone: txt(x.phone, 30), cnic, portion: portionFrom(address), email: txt(x.email, 160).toLowerCase(), address, owner: ownerName, owner_phone: txt(x.owner_phone, 30), rent, rent_month: rentMonth, start,
       due_day: dueDay, due_next_month: dueNext, due_date: due, expiry, raise_month: raiseMonth, raise_percent: raisePct, deposit: num(x.deposit), opening: num(x.balance),
       received, direct, account_id: account?.id || null, account_name: direct ? 'Paid directly to the owner' : account?.name || '', additional: num(x.additional), deduction: num(x.deduction), remarks,
       problems, notes, ok: !problems.length,
@@ -343,7 +346,7 @@ export function commitImport(plan, req, { add_account_id = null } = {}) {
     try {
       const ownerId = p.owner ? ownerFor(p.owner, p.owner_phone, req) : null;
       const l = createLease({
-        renter_name: p.tenant, renter_phone: p.phone || null, renter_email: p.email || null, renter_cnic: p.cnic || null, unit: p.address, rent: p.rent, frequency: 'monthly', start_date: p.start,
+        renter_name: p.tenant, renter_phone: p.phone || null, renter_email: p.email || null, renter_cnic: p.cnic || null, unit: p.address, unit_details: p.portion ? { portion: p.portion } : null, rent: p.rent, frequency: 'monthly', start_date: p.start,
         collect_for: ownerId ? 'owner' : 'agency', owner_contact_id: ownerId, due_day: p.due_day, due_next_month: p.due_next_month, raise_percent: p.raise_percent, next_raise: p.raise_month,
         agreement_expiry: p.expiry, deposit: p.deposit, opening_balance: p.opening, grace_days: rentSettings().default_grace_days, notes: p.remarks || null,
         email_reminders: !!p.email, whatsapp_reminders: false, pay_route: p.direct ? 'owner_direct' : 'agency', default_account_id: p.account_id,

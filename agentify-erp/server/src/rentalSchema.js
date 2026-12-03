@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS leases(
   created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT,
   due_day INTEGER, due_next_month INTEGER NOT NULL DEFAULT 0, raise_percent REAL NOT NULL DEFAULT 0, next_raise TEXT, agreement_expiry TEXT,
   mgmt_fee_pct REAL NOT NULL DEFAULT 0, commission_tenant INTEGER NOT NULL DEFAULT 0, commission_owner INTEGER NOT NULL DEFAULT 0,
-  pay_route TEXT NOT NULL DEFAULT 'agency', default_account_id INTEGER);
+  pay_route TEXT NOT NULL DEFAULT 'agency', default_account_id INTEGER,
+  occupation TEXT, family_members TEXT, emergency_name TEXT, emergency_phone TEXT, unit_details TEXT);
 CREATE INDEX IF NOT EXISTS idx_leases_contact ON leases(contact_id);
 CREATE INDEX IF NOT EXISTS idx_leases_status ON leases(status);
 CREATE TABLE IF NOT EXISTS rent_charges(

@@ -83,8 +83,10 @@ function migrate() {
   const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all();
   const addCol = (t, name, def) => { if (cols(t).length && !cols(t).some((c) => c.name === name)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${name} ${def}`); };
   for (const [c, d] of [['due_day', 'INTEGER'], ['due_next_month', 'INTEGER NOT NULL DEFAULT 0'], ['raise_percent', 'REAL NOT NULL DEFAULT 0'], ['next_raise', 'TEXT'], ['agreement_expiry', 'TEXT'], ['mgmt_fee_pct', 'REAL NOT NULL DEFAULT 0'],
-    ['commission_tenant', 'INTEGER NOT NULL DEFAULT 0'], ['commission_owner', 'INTEGER NOT NULL DEFAULT 0'], ['pay_route', "TEXT NOT NULL DEFAULT 'agency'"], ['default_account_id', 'INTEGER']]) addCol('leases', c, d); // rent register (v1.151)
+    ['commission_tenant', 'INTEGER NOT NULL DEFAULT 0'], ['commission_owner', 'INTEGER NOT NULL DEFAULT 0'], ['pay_route', "TEXT NOT NULL DEFAULT 'agency'"], ['default_account_id', 'INTEGER'],
+    ['occupation', 'TEXT'], ['family_members', 'TEXT'], ['emergency_name', 'TEXT'], ['emergency_phone', 'TEXT'], ['unit_details', 'TEXT']]) addCol('leases', c, d); // rent register (v1.151)
   addCol('rent_payments', 'direct_to_owner', 'INTEGER NOT NULL DEFAULT 0');
+  addCol('properties', 'portion', 'TEXT'); // the rented part of a building, for properties to rent (v1.151)
   addCol('pay_checkouts', 'lease_id', 'INTEGER'); addCol('pay_checkouts', 'rent_charge_ids', 'TEXT'); // online rent payments (v1.143)
   // register of private files kept in object storage (path columns hold "s3:<file_key>"); legacy files on disk have no row
   db.exec(`CREATE TABLE IF NOT EXISTS stored_files(

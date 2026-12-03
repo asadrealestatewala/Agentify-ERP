@@ -7,6 +7,7 @@ import { ensurePortalUser } from './sales.js';
 import { normTxn, systemActor, depositAccount } from './claims.js';
 import { currentTenant } from '../context.js';
 import { currentRegion } from '../regions/runtime.js';
+import { portionFrom } from '../../../shared/rentPortions.js';
 
 /**
  * Rent collection. In this code base "tenant" means a workspace, so the people who rent are "renters" here (the screens say tenants).
@@ -84,11 +85,26 @@ export function saveRentSettings(body, req) {
 }
 
 // ---------------------------------------------------------------- leases
-const LEASE_SELECT = `SELECT l.*, c.full_name renter, c.phone, c.whatsapp, c.email, c.customer_code, p.title property_title, p.code property_code, o.full_name owner_name, u.name agent_name,
+const LEASE_SELECT = `SELECT l.*, c.full_name renter, c.phone, c.whatsapp, c.email, c.customer_code, c.cnic, p.title property_title, p.code property_code, p.portion property_portion, o.full_name owner_name, u.name agent_name,
     (SELECT COUNT(*) FROM users x WHERE x.contact_id=l.contact_id AND x.active=1) has_portal
   FROM leases l JOIN contacts c ON c.id=l.contact_id LEFT JOIN properties p ON p.id=l.property_id LEFT JOIN contacts o ON o.id=l.owner_contact_id LEFT JOIN users u ON u.id=l.agent_id`;
-export const leaseTitle = (l) => [l.property_title, l.unit].filter(Boolean).join(' · ') || l.lease_no;
+/** "H.No 1255, St 92, I-10/1 · First floor / upper portion" — the property, the portion rented (unless the unit already says it) and the unit. */
+export function leaseTitle(l) {
+  const ud = typeof l.unit_details === 'string' ? jparse(l.unit_details, {}) : l.unit_details || {};
+  const portion = ud.portion || l.property_portion || '';
+  const unit = l.unit || '';
+  const showPortion = portion && !portionFrom(unit) && portion !== 'Other';
+  return [l.property_title, showPortion ? portion : '', unit].filter(Boolean).join(' · ') || l.lease_no;
+}
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+/** What was rented: portion, size, furnishing, meter numbers, keys handed over (all optional, kept on the lease as JSON). */
+export const UNIT_DETAIL_FIELDS = ['portion', 'size', 'bedrooms', 'furnished', 'electricity_meter', 'gas_meter', 'water_meter', 'keys', 'parking', 'other'];
+function cleanUnitDetails(v) {
+  const o = typeof v === 'string' ? jparse(v, {}) : v && typeof v === 'object' ? v : {};
+  const out = {};
+  for (const k of UNIT_DETAIL_FIELDS) { const x = String(o[k] ?? '').trim().slice(0, k === 'other' ? 500 : 80); if (x) out[k] = x; }
+  return Object.keys(out).length ? JSON.stringify(out) : null;
+}
 const isMonth = (s) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(s || ''));
 /** A percentage between 0 and 100 with up to two decimals. */
 export function pct(v) { const x = Number(v); return Number.isFinite(x) ? Math.min(100, Math.max(0, Math.round(x * 100) / 100)) : 0; }
@@ -129,6 +145,11 @@ function cleanLease(b, old = {}) {
   out.pay_route = out.collect_for === 'owner' && pick('pay_route') === 'owner_direct' ? 'owner_direct' : 'agency';
   out.default_account_id = int(pick('default_account_id')) || null;
   if (out.default_account_id && !get("SELECT id FROM accounts WHERE id=? AND subtype IN ('cash','bank','custody','online')", out.default_account_id)) throw bad('Choose a cash or bank account for this lease');
+  out.unit_details = cleanUnitDetails(pick('unit_details'));
+  out.occupation = String(pick('occupation') || '').trim().slice(0, 120) || null;
+  out.family_members = String(pick('family_members') || '').trim().slice(0, 1000) || null;
+  out.emergency_name = String(pick('emergency_name') || '').trim().slice(0, 120) || null;
+  out.emergency_phone = String(pick('emergency_phone') || '').trim().slice(0, 30) || null;
   if ((out.mgmt_fee_pct || out.commission_owner) && !out.owner_contact_id) throw bad('Choose the owner to charge the management fee or commission to');
   if (!out.property_id && !out.unit) throw bad('Choose the property or type the unit (for example Flat 3B, Gulberg Heights)');
   return out;
@@ -155,16 +176,18 @@ function renterFor(b, req, { allowNoContact = false } = {}) {
 export function createLease(b, req, { allowNoContact = false } = {}) {
   const f = cleanLease(b);
   const opening = Math.max(0, int(b.opening_balance));
+  if (b.renter_cnic) setRenterCnic(0, b.renter_cnic); // validates the format before anything is saved (contact 0 does not exist)
   return tx(() => {
     ensureRentAccounts();
     const contactId = renterFor(b, req, { allowNoContact });
     const consent = b.whatsapp_consent ? now() : null;
     const no = nextNo('LEASE', 'LS');
     const id = Number(run(`INSERT INTO leases(lease_no,contact_id,property_id,unit,owner_contact_id,agent_id,rent,frequency,start_date,end_date,deposit,late_fee,grace_days,collect_for,email_reminders,whatsapp_reminders,whatsapp_consent_at,status,notes,created_by,created_at,
-        due_day,due_next_month,raise_percent,next_raise,agreement_expiry,mgmt_fee_pct,commission_tenant,commission_owner,pay_route,default_account_id)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?,?,?,?,?,?,?,?,?,?,?,?)`, no, contactId, f.property_id, f.unit, f.owner_contact_id, f.agent_id ?? req.user?.id ?? null, f.rent, f.frequency, f.start_date, f.end_date,
+        due_day,due_next_month,raise_percent,next_raise,agreement_expiry,mgmt_fee_pct,commission_tenant,commission_owner,pay_route,default_account_id,occupation,family_members,emergency_name,emergency_phone,unit_details)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, no, contactId, f.property_id, f.unit, f.owner_contact_id, f.agent_id ?? req.user?.id ?? null, f.rent, f.frequency, f.start_date, f.end_date,
     f.deposit, f.late_fee, f.grace_days, f.collect_for, f.email_reminders, f.whatsapp_reminders, consent, f.notes, req.user?.id ?? null, now(),
-    f.due_day, f.due_next_month, f.raise_percent, f.next_raise, f.agreement_expiry, f.mgmt_fee_pct, f.commission_tenant, f.commission_owner, f.pay_route, f.default_account_id).lastInsertRowid);
+    f.due_day, f.due_next_month, f.raise_percent, f.next_raise, f.agreement_expiry, f.mgmt_fee_pct, f.commission_tenant, f.commission_owner, f.pay_route, f.default_account_id, f.occupation, f.family_members, f.emergency_name, f.emergency_phone, f.unit_details).lastInsertRowid);
+    setRenterCnic(contactId, b.renter_cnic);
     if (opening > 0) run("INSERT INTO rent_charges(lease_id,kind,gen_key,due_date,amount,note,created_by,created_at) VALUES(?,'opening','opening',?,?,?,?,?)", id, isDate(b.opening_date) ? b.opening_date : today(), opening, `Owed before ${f.start_date}`, req.user?.id ?? null, now());
     if (f.commission_tenant > 0) run("INSERT INTO rent_charges(lease_id,kind,gen_key,due_date,amount,note,created_by,created_at) VALUES(?,'commission','commission',?,?,?,?,?)", id, f.start_date, f.commission_tenant, 'Letting commission', req.user?.id ?? null, now());
     if (f.commission_owner > 0) addOwnerEntry({ owner_contact_id: f.owner_contact_id, lease_id: id, kind: 'commission', amount: f.commission_owner, date: f.start_date, note: `Letting commission for ${no}` }, req);
@@ -177,6 +200,17 @@ export function createLease(b, req, { allowNoContact = false } = {}) {
   });
 }
 
+/** The tenant's CNIC / ID number lives on their contact; a lease can set or correct it. */
+function setRenterCnic(contactId, v) {
+  if (v === undefined || v === null) return;
+  const cnic = String(v).trim().slice(0, 20);
+  if (!cnic) return;
+  let pk = true;
+  try { pk = currentRegion().config.region === 'PK'; } catch { /* Pakistan by default */ }
+  if (pk && !/^\d{5}-?\d{7}-?\d$/.test(cnic)) throw bad('CNIC must look like 12345-1234567-1');
+  run('UPDATE contacts SET cnic=? WHERE id=?', cnic, contactId);
+}
+
 export function updateLease(id, b, req) {
   const old = lease(id);
   if (old.status !== 'active') throw bad('This lease has ended');
@@ -184,9 +218,10 @@ export function updateLease(id, b, req) {
   if (f.start_date !== old.start_date && get("SELECT 1 FROM rent_charges WHERE lease_id=? AND kind='rent'", id)) throw bad('Rent has already been raised from the old start date; end this lease and create a new one to change it');
   const consent = b.whatsapp_consent === undefined ? old.whatsapp_consent_at : b.whatsapp_consent ? (old.whatsapp_consent_at || now()) : null;
   run(`UPDATE leases SET rent=?,frequency=?,end_date=?,deposit=?,late_fee=?,grace_days=?,collect_for=?,unit=?,notes=?,property_id=?,owner_contact_id=?,agent_id=?,email_reminders=?,whatsapp_reminders=?,whatsapp_consent_at=?,updated_at=?,
-      due_day=?,due_next_month=?,raise_percent=?,next_raise=?,agreement_expiry=?,mgmt_fee_pct=?,pay_route=?,default_account_id=? WHERE id=?`,
+      due_day=?,due_next_month=?,raise_percent=?,next_raise=?,agreement_expiry=?,mgmt_fee_pct=?,pay_route=?,default_account_id=?,occupation=?,family_members=?,emergency_name=?,emergency_phone=?,unit_details=? WHERE id=?`,
     f.rent, f.frequency, f.end_date, f.deposit, f.late_fee, f.grace_days, f.collect_for, f.unit, f.notes, f.property_id, f.owner_contact_id, f.agent_id ?? old.agent_id, f.email_reminders, f.whatsapp_reminders, consent, now(),
-    f.due_day, f.due_next_month, f.raise_percent, f.next_raise, f.agreement_expiry, f.mgmt_fee_pct, f.pay_route, f.default_account_id, id);
+    f.due_day, f.due_next_month, f.raise_percent, f.next_raise, f.agreement_expiry, f.mgmt_fee_pct, f.pay_route, f.default_account_id, f.occupation, f.family_members, f.emergency_name, f.emergency_phone, f.unit_details, id);
+  setRenterCnic(old.contact_id, b.renter_cnic);
   // a changed deposit adjusts the open deposit charge (never below what was already paid)
   const dep = get("SELECT * FROM rent_charges WHERE lease_id=? AND kind='deposit' AND gen_key='deposit'", id);
   if (dep && f.deposit !== dep.amount) {
@@ -214,7 +249,7 @@ export function endLease(id, b, req) {
 export function lease(id) {
   const l = get(`${LEASE_SELECT} WHERE l.id=?`, id);
   if (!l) throw notFound('Lease not found');
-  return { ...l, title: leaseTitle(l), has_portal: !!l.has_portal, ...balances(l.id) };
+  return { ...l, unit_details: jparse(l.unit_details, {}), title: leaseTitle(l), has_portal: !!l.has_portal, ...balances(l.id) };
 }
 
 export function balances(leaseId) {

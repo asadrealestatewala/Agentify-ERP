@@ -3,7 +3,7 @@ import multer from 'multer';
 import path from 'node:path';
 import { can, requireStaff } from '../rbac.js';
 import { asyncH, bad } from '../util.js';
-import { get } from '../db.js';
+import { all, get } from '../db.js';
 import { sendPdf } from '../services/pdf.js';
 import { sendStored, isStoredRef } from '../services/storage.js';
 import {
@@ -24,7 +24,8 @@ r.get('/leases', can('payments', 'view'), asyncH((req, res) => res.json(listLeas
 r.post('/leases', can('payments', 'create'), asyncH((req, res) => res.status(201).json(createLease(req.body || {}, req))));
 r.get('/leases/:id(\\d+)', can('payments', 'view'), asyncH((req, res) => {
   generateCharges(id(req));
-  res.json({ lease: lease(id(req)), charges: openCharges(id(req)), ledger: leaseLedger(id(req)), payments: listPayments({ status: 'all', leaseId: id(req) }), followups: followups(id(req)), whatsapp_ready: !!rentSettings().whatsapp_template });
+  res.json({ lease: lease(id(req)), charges: openCharges(id(req)), ledger: leaseLedger(id(req)), payments: listPayments({ status: 'all', leaseId: id(req) }), followups: followups(id(req)), whatsapp_ready: !!rentSettings().whatsapp_template,
+    documents: all("SELECT category, COUNT(*) n FROM documents WHERE entity_type='lease' AND entity_id=? GROUP BY category", id(req)) });
 }));
 r.put('/leases/:id(\\d+)', can('payments', 'edit'), asyncH((req, res) => res.json(updateLease(id(req), req.body || {}, req))));
 r.post('/leases/:id(\\d+)/end', can('payments', 'edit'), asyncH((req, res) => res.json(endLease(id(req), req.body || {}, req))));

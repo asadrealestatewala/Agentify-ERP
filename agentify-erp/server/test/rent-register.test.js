@@ -139,6 +139,8 @@ test('an existing rent register imports from Excel: preview first, then the leas
   assert.equal(a.raise_percent, 10);
   assert.equal(b.received, true);
   assert.equal(b.direct, true);
+  assert.equal(b.portion, 'First floor / upper portion');
+  assert.equal(c.portion, 'Ground floor / lower portion');
   assert.equal(c.direct, false);
   assert.equal(c.account_id, acct.id);
   assert.equal(c.opening, 15000);
@@ -163,4 +165,31 @@ test('an existing rent register imports from Excel: preview first, then the leas
   const f2 = form(); f2.set('commit', '1');
   const again = await call('POST', '/api/rentals/import', null, { form: f2 });
   assert.equal(again.data.created, 0);
+});
+
+test('tenant details and lease documents: CNIC, emergency contact, family, and uploaded records', async () => {
+  const badCnic = await call('POST', '/api/rentals/leases', { renter_name: 'Test Tenant Docs', renter_phone: '03001110009', unit: 'Flat 1, G-11', rent: 30000, start_date: today(), renter_cnic: '123' });
+  assert.equal(badCnic.status, 400);
+  const r = await call('POST', '/api/rentals/leases', { renter_name: 'Test Tenant Docs', renter_phone: '03001110009', unit: 'Flat 1, G-11', rent: 30000, start_date: today(),
+    renter_cnic: '61101-1234567-1', occupation: 'Teacher', emergency_name: 'Brother', emergency_phone: '03001110010', family_members: 'Wife, 61101-1234567-2' });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  assert.equal(r.data.cnic, '61101-1234567-1');
+  assert.equal(r.data.emergency_phone, '03001110010');
+  const f = new FormData();
+  f.set('entity_type', 'lease'); f.set('entity_id', String(r.data.id)); f.set('category', 'Tenancy agreement (signed)');
+  f.append('files', new Blob([Buffer.from('%PDF-1.4 test')], { type: 'application/pdf' }), 'agreement.pdf');
+  const up = await call('POST', '/api/documents', null, { form: f });
+  assert.equal(up.status, 201, JSON.stringify(up.data));
+  const l = (await call('GET', `/api/rentals/leases/${r.data.id}`)).data;
+  assert.deepEqual(l.documents, [{ category: 'Tenancy agreement (signed)', n: 1 }]);
+  assert.equal(l.lease.family_members, 'Wife, 61101-1234567-2');
+  // what was rented: optional details kept on the lease
+  const u = await call('PUT', `/api/rentals/leases/${r.data.id}`, { unit_details: { portion: 'Upper portion', size: '10 Marla', furnished: 'Unfurnished', electricity_meter: '14 12345 6789012', keys: '3 keys', junk: 'x' } });
+  assert.equal(u.status, 200, JSON.stringify(u.data));
+  assert.deepEqual(u.data.unit_details, { portion: 'Upper portion', size: '10 Marla', furnished: 'Unfurnished', electricity_meter: '14 12345 6789012', keys: '3 keys' });
+  // a rental property can be added to the inventory without a project
+  const prop = await call('POST', '/api/properties', { title: 'H.No 1255, St 92, I-10/1', purpose: 'Rent', property_type: 'Houses', portion: 'Basement' });
+  assert.equal(prop.status, 201, JSON.stringify(prop.data));
+  assert.equal(prop.data.portion, 'Basement');
+  assert.equal((await call('POST', '/api/properties', { title: 'Plot 9', purpose: 'Sell', property_type: 'Plots' })).status, 400, 'a plot for sale in a housing scheme still needs its project');
 });

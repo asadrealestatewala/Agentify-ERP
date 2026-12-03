@@ -9,6 +9,7 @@ import { FormModal } from '../components/ResourcePage.jsx';
 import { money, getRegion } from '../format.js';
 import ListingAiWriter from '../components/ListingAiWriter.jsx';
 import NavigateButton from '../components/NavigateButton.jsx';
+import { PORTIONS } from '../../../shared/rentPortions.js';
 const PropertyMap = lazy(() => import('../components/PropertyMap.jsx'));
 
 const PK_UNITS = ['Marla', 'Kanal', 'Sq Ft', 'Sq Yards', 'Sq Meter'];
@@ -130,6 +131,7 @@ export default function PropertyForm() {
   }, [geoKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const feat = (k, v) => setF((x) => ({ ...x, features: { ...x.features, [k]: v } }));
   const pk = getRegion().config.region === 'PK';
+  const rental = f.purpose === 'Rent' && !['Plots', 'Files'].includes(f.property_type);
   // Pakistan joint-venture plots: the source decides whose plot it is (own or a partner developer's)
   const devList = useFetch(pk && can('developers', 'view') ? '/api/developers' : null);
   const devOne = useFetch(f.inventory_source === 'developer' && f.developer_id ? `/api/developers/${f.developer_id}` : null);
@@ -147,7 +149,7 @@ export default function PropertyForm() {
     const e = {};
     if (!f.title?.trim()) e.title = 'Title is required';
     if (!f.property_type) e.property_type = 'Select a property type';
-    if (!f.project_id && projectRequired) e.project_id = 'Every unit must belong to a project';
+    if (!f.project_id && projectRequired && f.purpose !== 'Rent') e.project_id = 'Every unit must belong to a project';
     if (!f.total_price) e.total_price = 'Enter the total price';
     if (Number(f.discount) > Number(f.total_price)) e.discount = 'Discount cannot exceed the price';
     if (f.lat && Math.abs(f.lat) > 90) e.lat = 'Latitude must be within ±90';
@@ -188,22 +190,24 @@ export default function PropertyForm() {
       <div className="page-head"><div className="grow"><h1>{editing ? `Edit ${existing.data.code}` : 'Add property'}</h1><div className="sub-title">{editing ? <StatusBadge status={existing.data.status} /> : 'New listings are saved as drafts until published.'}</div></div></div>
       {locked && <div className="alert warn" style={{ marginBottom: 12 }}>This property is sold — price fields are locked because the sale record holds them.</div>}
       <div className="card">
+        {/* a property to rent: show the portion, hide the plot-file fields that only apply to sales */}
         <Section icon="map" title="Location & purpose" hint="Where is the property and what is it for?">
           <Field label="Select purpose"><ChipSelect value={f.purpose} onChange={(v) => set('purpose', v || 'Sell')} options={['Sell', 'Rent']} /></Field>
           <Field label="Property type" required error={err('property_type')}><ChipSelect value={f.property_type} onChange={(v) => set('property_type', v)} options={list('property_type')} /></Field>
           <div className="form-grid">
-            <Field label={pk ? 'Project / society' : 'Project'} required={projectRequired} error={err('project_id')}
-              hint={projectRequired ? (projects.length ? undefined : 'Add your first project with "+ New project".') : 'Optional. Leave empty for a standalone resale or rental.'}>
-              <Select value={f.project_id} placeholder={projectRequired ? 'Select a project…' : 'No project'}
+            <Field label={pk ? 'Project / society' : 'Project'} required={projectRequired && f.purpose !== 'Rent'} error={err('project_id')}
+              hint={projectRequired && f.purpose !== 'Rent' ? (projects.length ? undefined : 'Add your first project with "+ New project".') : 'Optional. Leave empty for a standalone resale or rental.'}>
+              <Select value={f.project_id} placeholder={projectRequired && f.purpose !== 'Rent' ? 'Select a project…' : 'No project'}
                 onChange={(v) => (v === 'new' ? setNewProject(true) : set('project_id', v ? Number(v) : null))}
                 options={[...projects.map((p) => ({ value: p.id, label: p.name })), ...(can('projects', 'create') ? [{ value: 'new', label: '+ New project' }] : [])]} />
             </Field>
             {pk && <Field label="Block"><input className="input" value={f.block ?? ''} onChange={(e) => set('block', e.target.value)} /></Field>}
             {pk && <Field label="Sector"><input className="input" value={f.sector ?? ''} onChange={(e) => set('sector', e.target.value)} /></Field>}
-            <Field label="Plot / unit number"><input className="input" value={f.plot_no ?? ''} onChange={(e) => set('plot_no', e.target.value)} placeholder="e.g. 2B" /></Field>
-            {pk && <Field label="File number"><input className="input" value={f.file_no ?? ''} onChange={(e) => set('file_no', e.target.value)} placeholder="e.g. FL-12B" /></Field>}
+            {rental && <Field label="Portion" hint="The part of the building that is rented; add one property per portion"><Select value={f.portion ?? ''} onChange={(v) => set('portion', v || null)} placeholder="Whole property" options={PORTIONS} /></Field>}
+            <Field label={rental ? 'House / unit number' : 'Plot / unit number'}><input className="input" value={f.plot_no ?? ''} onChange={(e) => set('plot_no', e.target.value)} placeholder={rental ? 'e.g. H.No 1255 or Flat 4B' : 'e.g. 2B'} /></Field>
+            {pk && !rental && <Field label="File number"><input className="input" value={f.file_no ?? ''} onChange={(e) => set('file_no', e.target.value)} placeholder="e.g. FL-12B" /></Field>}
             <Field label="Registration number"><input className="input" value={f.registration_no ?? ''} onChange={(e) => set('registration_no', e.target.value)} placeholder="e.g. REG-2026-0412" /></Field>
-            {pk && can('developers', 'view') && (
+            {pk && !rental && can('developers', 'view') && (
               <Field label="Plot source" hint="Own plots are sold by the company as usual. Developer plots belong to a partner developer, who receives the customer's money.">
                 <Select value={f.inventory_source || 'own'} onChange={(v) => setF((x) => ({ ...x, inventory_source: v || 'own', ...(v === 'developer' ? {} : { developer_id: null, agreement_id: null }) }))} allowEmpty={false}
                   options={[{ value: 'own', label: 'Own (company)' }, { value: 'developer', label: 'Developer (joint venture)' }]} disabled={locked} />
@@ -222,8 +226,8 @@ export default function PropertyForm() {
                   {f.rebate_type && <input className="input" type="number" min="0" step="any" value={f.rebate_value ?? ''} onChange={(e) => set('rebate_value', e.target.value)} placeholder={f.rebate_type === 'percent' ? '%' : 'Amount'} disabled={locked} />}
                 </div>
               </Field>)}
-            {pk && <Field label="File status" hint="Is the file against this plot still running?"><Select value={f.file_status ?? ''} onChange={(v) => set('file_status', v)} placeholder="Not set" options={['Active', 'Inactive', 'Paused', 'Defaulted', 'Suspended']} /></Field>}
-            {pk && <Field label="File notes"><input className="input" value={f.file_notes ?? ''} onChange={(e) => set('file_notes', e.target.value)} placeholder="e.g. Suspended by the authority until NOC" /></Field>}
+            {pk && !rental && <Field label="File status" hint="Is the file against this plot still running?"><Select value={f.file_status ?? ''} onChange={(v) => set('file_status', v)} placeholder="Not set" options={['Active', 'Inactive', 'Paused', 'Defaulted', 'Suspended']} /></Field>}
+            {pk && !rental && <Field label="File notes"><input className="input" value={f.file_notes ?? ''} onChange={(e) => set('file_notes', e.target.value)} placeholder="e.g. Suspended by the authority until NOC" /></Field>}
             <Field label="City"><input className="input" value={f.city ?? ''} onChange={(e) => set('city', e.target.value)} /></Field>
             <Field label="Area / society"><input className="input" value={f.area_name ?? ''} onChange={(e) => set('area_name', e.target.value)} /></Field>
             <Field label="Location" className="full"><input className="input" value={f.location ?? ''} onChange={(e) => set('location', e.target.value)} placeholder="Search or type a location" /></Field>

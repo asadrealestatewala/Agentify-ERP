@@ -128,7 +128,7 @@ function ImportDialog({ month, onClose, onDone }) {
             <table className="t"><thead><tr><th>Row</th><th>Tenant</th><th>Property</th><th>Owner</th><th className="num">Rent</th><th>Rent month · due</th><th>This month</th><th>Agreement ends</th><th>Raise</th><th className="num">Owed before</th><th>Check</th></tr></thead>
               <tbody>{plan.rows.map((r) => (
                 <tr key={r.line} style={r.ok ? undefined : { background: 'var(--red-bg)' }}>
-                  <td>{r.line}</td><td className="nowrap"><b>{r.tenant}</b>{r.phone && <div className="cell-sub">{r.phone}</div>}</td><td style={{ minWidth: 180 }}>{r.address}</td><td>{r.owner || <span className="muted">Our property</span>}</td>
+                  <td>{r.line}</td><td className="nowrap"><b>{r.tenant}</b>{r.phone && <div className="cell-sub">{r.phone}</div>}</td><td style={{ minWidth: 180 }}>{r.address}{r.portion && <div className="cell-sub">{r.portion}</div>}</td><td>{r.owner || <span className="muted">Our property</span>}</td>
                   <td className="num mono">{money(r.rent)}</td>
                   <td className="nowrap">{monthName(r.rent_month)}<div className="cell-sub">due {r.due_day ? `${r.due_day}${r.due_next_month ? ' next month' : ''}` : 'start of month'}</div></td>
                   <td>{r.received ? <span className="pill green">Received</span> : <span className="pill blue">Pending</span>}{r.received && <div className="cell-sub">{r.account_name}</div>}</td>
