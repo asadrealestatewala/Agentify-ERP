@@ -6,6 +6,7 @@ import { PAYMENT_METHODS } from './payments.js';
 import { ensurePortalUser } from './sales.js';
 import { normTxn, systemActor, depositAccount } from './claims.js';
 import { currentTenant } from '../context.js';
+import { currentRegion } from '../regions/runtime.js';
 
 /**
  * Rent collection. In this code base "tenant" means a workspace, so the people who rent are "renters" here (the screens say tenants).
@@ -21,7 +22,7 @@ import { currentTenant } from '../context.js';
 
 export const FREQUENCIES = { monthly: 1, quarterly: 3, half_yearly: 6, yearly: 12 };
 export const FREQ_LABEL = { monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Every 6 months', yearly: 'Yearly' };
-export const CHARGE_KINDS = { rent: 'Rent', deposit: 'Security deposit', late_fee: 'Late fee', other: 'Other charge' };
+export const CHARGE_KINDS = { rent: 'Rent', deposit: 'Security deposit', late_fee: 'Late fee', other: 'Other charge', commission: 'Letting commission', opening: 'Opening balance' };
 const ONLINE = ['Bank Transfer', 'Online Transfer', 'JazzCash', 'Easypaisa'];
 export const OPEN_PAYMENT = ['pending', 'verifying'];
 const money = (n) => moneyText(Math.round(Number(n || 0)));
@@ -33,6 +34,7 @@ const RENT_ACCOUNTS = [
   ['2650', 'Rent Collected for Owners', 'liability', '2000'],
   ['2660', 'Tenant Security Deposits', 'liability', '2000'],
   ['2670', 'Advance Rent Received', 'liability', '2000'],
+  ['4610', 'Management & Letting Fees', 'income', '4000'],
 ];
 /** The four accounts rent posts to, added to the chart on first use (existing workspaces have never had them). */
 export function ensureRentAccounts() {
@@ -41,13 +43,21 @@ export function ensureRentAccounts() {
     run('INSERT INTO accounts(code,name,type,subtype,parent_id,is_system,active) VALUES(?,?,?,?,?,1,1)', code, name, type, null, get('SELECT id FROM accounts WHERE code=?', parent)?.id ?? null);
   }
 }
-const creditAccount = (lease, kind) => (kind === 'deposit' ? '2660' : kind === 'rent' && lease.collect_for === 'owner' ? '2650' : '4600');
+/** Where a settled charge goes: deposits are held, commission is the agency's fee, rent (and opening arrears) of an owner's property is held for the owner. */
+export const creditAccount = (lease, kind) => (kind === 'deposit' ? '2660' : kind === 'commission' ? '4610' : ['rent', 'opening'].includes(kind) && lease.collect_for === 'owner' ? '2650' : '4600');
+const OWNER_KINDS = ['rent', 'opening'];
 
 export const DEFAULT_SETTINGS = { lead_days: 7, remind_before: 3, remind_on_due: true, overdue_every: 7, email: true, whatsapp_mode: 'auto', whatsapp_template: '', whatsapp_language: '', whatsapp_values: ['name', 'amount', 'due_date', 'property'] };
 export const WA_VALUE_FIELDS = { name: 'Tenant name', amount: 'Amount due', due_date: 'Due date', property: 'Property / unit', lease_no: 'Lease number', company: 'Your company name', portal: 'Portal link' };
+/** Lease defaults follow local practice: in Pakistan rent is usually due by the 5th and goes up 10% a year. */
+function leaseDefaults() {
+  let pk = true;
+  try { pk = currentRegion().config.region === 'PK'; } catch { /* outside a workspace: Pakistan defaults */ }
+  return pk ? { default_due_day: 5, default_due_next_month: false, default_raise_percent: 10, default_grace_days: 5, default_mgmt_fee_pct: 0 }
+    : { default_due_day: 0, default_due_next_month: false, default_raise_percent: 0, default_grace_days: 5, default_mgmt_fee_pct: 0 };
+}
 export function rentSettings() {
-  const s = { ...DEFAULT_SETTINGS, ...jparse(getSetting('rent_settings'), {}) };
-  return s;
+  return { ...DEFAULT_SETTINGS, ...leaseDefaults(), ...jparse(getSetting('rent_settings'), {}) };
 }
 export function saveRentSettings(body, req) {
   const cur = rentSettings();
@@ -62,6 +72,11 @@ export function saveRentSettings(body, req) {
     whatsapp_template: String(body.whatsapp_template ?? cur.whatsapp_template).trim().slice(0, 512),
     whatsapp_language: String(body.whatsapp_language ?? cur.whatsapp_language).trim().slice(0, 10),
     whatsapp_values: (Array.isArray(body.whatsapp_values) ? body.whatsapp_values : cur.whatsapp_values).filter((k) => WA_VALUE_FIELDS[k]).slice(0, 10),
+    default_due_day: n(body.default_due_day ?? cur.default_due_day, 0, 0, 28),
+    default_due_next_month: body.default_due_next_month === undefined ? !!cur.default_due_next_month : !!body.default_due_next_month,
+    default_raise_percent: pct(body.default_raise_percent ?? cur.default_raise_percent),
+    default_grace_days: n(body.default_grace_days ?? cur.default_grace_days, 5, 0, 60),
+    default_mgmt_fee_pct: pct(body.default_mgmt_fee_pct ?? cur.default_mgmt_fee_pct),
   };
   setSetting('rent_settings', JSON.stringify(next));
   audit(req, 'Updated rent reminder settings', 'settings', null, `email ${next.email ? 'on' : 'off'}, WhatsApp ${next.whatsapp_mode}`);
@@ -74,6 +89,9 @@ const LEASE_SELECT = `SELECT l.*, c.full_name renter, c.phone, c.whatsapp, c.ema
   FROM leases l JOIN contacts c ON c.id=l.contact_id LEFT JOIN properties p ON p.id=l.property_id LEFT JOIN contacts o ON o.id=l.owner_contact_id LEFT JOIN users u ON u.id=l.agent_id`;
 export const leaseTitle = (l) => [l.property_title, l.unit].filter(Boolean).join(' · ') || l.lease_no;
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+const isMonth = (s) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(s || ''));
+/** A percentage between 0 and 100 with up to two decimals. */
+export function pct(v) { const x = Number(v); return Number.isFinite(x) ? Math.min(100, Math.max(0, Math.round(x * 100) / 100)) : 0; }
 
 function cleanLease(b, old = {}) {
   const out = {};
@@ -91,7 +109,7 @@ function cleanLease(b, old = {}) {
   out.late_fee = Math.max(0, int(pick('late_fee')));
   out.grace_days = Math.min(60, Math.max(0, int(pick('grace_days'), 5)));
   out.collect_for = pick('collect_for') === 'owner' ? 'owner' : 'agency';
-  out.unit = String(pick('unit') || '').trim().slice(0, 80) || null;
+  out.unit = String(pick('unit') || '').trim().slice(0, 160) || null;
   out.notes = String(pick('notes') || '').trim().slice(0, 1000) || null;
   out.property_id = int(pick('property_id')) || null;
   if (out.property_id && !get('SELECT id FROM properties WHERE id=?', out.property_id)) throw notFound('Property not found');
@@ -100,12 +118,24 @@ function cleanLease(b, old = {}) {
   out.agent_id = int(pick('agent_id')) || null;
   out.email_reminders = pick('email_reminders') === undefined ? 1 : (pick('email_reminders') ? 1 : 0);
   out.whatsapp_reminders = pick('whatsapp_reminders') ? 1 : 0;
+  out.due_day = Math.min(28, Math.max(0, int(pick('due_day')))) || null;
+  out.due_next_month = pick('due_next_month') ? 1 : 0;
+  out.raise_percent = pct(pick('raise_percent'));
+  out.next_raise = out.raise_percent > 0 ? (isMonth(pick('next_raise')) ? pick('next_raise') : addMonths(out.start_date, 12).slice(0, 7)) : null;
+  out.agreement_expiry = isDate(pick('agreement_expiry')) ? pick('agreement_expiry') : null;
+  out.mgmt_fee_pct = out.collect_for === 'owner' ? pct(pick('mgmt_fee_pct')) : 0;
+  out.commission_tenant = Math.max(0, int(pick('commission_tenant')));
+  out.commission_owner = out.collect_for === 'owner' ? Math.max(0, int(pick('commission_owner'))) : 0;
+  out.pay_route = out.collect_for === 'owner' && pick('pay_route') === 'owner_direct' ? 'owner_direct' : 'agency';
+  out.default_account_id = int(pick('default_account_id')) || null;
+  if (out.default_account_id && !get("SELECT id FROM accounts WHERE id=? AND subtype IN ('cash','bank','custody','online')", out.default_account_id)) throw bad('Choose a cash or bank account for this lease');
+  if ((out.mgmt_fee_pct || out.commission_owner) && !out.owner_contact_id) throw bad('Choose the owner to charge the management fee or commission to');
   if (!out.property_id && !out.unit) throw bad('Choose the property or type the unit (for example Flat 3B, Gulberg Heights)');
   return out;
 }
 
 /** The renter: an existing contact, or a new one from name / phone / email. */
-function renterFor(b, req) {
+function renterFor(b, req, { allowNoContact = false } = {}) {
   if (int(b.contact_id)) {
     const c = get('SELECT id FROM contacts WHERE id=?', int(b.contact_id));
     if (!c) throw notFound('Tenant not found');
@@ -114,23 +144,30 @@ function renterFor(b, req) {
   const name = String(b.renter_name || '').trim().slice(0, 120);
   if (!name) throw bad("Choose the tenant or type the new tenant's name");
   const phone = String(b.renter_phone || '').trim().slice(0, 30) || null, email = String(b.renter_email || '').trim().toLowerCase().slice(0, 160) || null;
-  if (!phone && !email) throw bad('Enter the tenant’s phone or email so they can be reminded and given portal access');
+  const cnic = String(b.renter_cnic || '').trim().slice(0, 20) || null;
+  if (!phone && !email && !allowNoContact) throw bad('Enter the tenant’s phone or email so they can be reminded and given portal access');
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw bad('That email address is not valid');
-  const dup = (phone && get('SELECT id FROM contacts WHERE phone=?', phone)) || (email && get('SELECT id FROM contacts WHERE lower(email)=?', email));
+  const dup = (phone && get('SELECT id FROM contacts WHERE phone=?', phone)) || (email && get('SELECT id FROM contacts WHERE lower(email)=?', email)) || (cnic && get('SELECT id FROM contacts WHERE cnic=?', cnic));
   if (dup) return dup.id;
-  return Number(run("INSERT INTO contacts(full_name,phone,whatsapp,email,lead_type,created_by,created_at) VALUES(?,?,?,?,'Tenant',?,?)", name, phone, phone, email, req.user?.id ?? null, now()).lastInsertRowid);
+  return Number(run("INSERT INTO contacts(full_name,phone,whatsapp,email,cnic,lead_type,created_by,created_at) VALUES(?,?,?,?,?,'Tenant',?,?)", name, phone, phone, email, cnic, req.user?.id ?? null, now()).lastInsertRowid);
 }
 
-export function createLease(b, req) {
+export function createLease(b, req, { allowNoContact = false } = {}) {
   const f = cleanLease(b);
+  const opening = Math.max(0, int(b.opening_balance));
   return tx(() => {
     ensureRentAccounts();
-    const contactId = renterFor(b, req);
+    const contactId = renterFor(b, req, { allowNoContact });
     const consent = b.whatsapp_consent ? now() : null;
     const no = nextNo('LEASE', 'LS');
-    const id = Number(run(`INSERT INTO leases(lease_no,contact_id,property_id,unit,owner_contact_id,agent_id,rent,frequency,start_date,end_date,deposit,late_fee,grace_days,collect_for,email_reminders,whatsapp_reminders,whatsapp_consent_at,status,notes,created_by,created_at)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?,?)`, no, contactId, f.property_id, f.unit, f.owner_contact_id, f.agent_id ?? req.user?.id ?? null, f.rent, f.frequency, f.start_date, f.end_date,
-    f.deposit, f.late_fee, f.grace_days, f.collect_for, f.email_reminders, f.whatsapp_reminders, consent, f.notes, req.user?.id ?? null, now()).lastInsertRowid);
+    const id = Number(run(`INSERT INTO leases(lease_no,contact_id,property_id,unit,owner_contact_id,agent_id,rent,frequency,start_date,end_date,deposit,late_fee,grace_days,collect_for,email_reminders,whatsapp_reminders,whatsapp_consent_at,status,notes,created_by,created_at,
+        due_day,due_next_month,raise_percent,next_raise,agreement_expiry,mgmt_fee_pct,commission_tenant,commission_owner,pay_route,default_account_id)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?,?,?,?,?,?,?,?,?,?,?,?)`, no, contactId, f.property_id, f.unit, f.owner_contact_id, f.agent_id ?? req.user?.id ?? null, f.rent, f.frequency, f.start_date, f.end_date,
+    f.deposit, f.late_fee, f.grace_days, f.collect_for, f.email_reminders, f.whatsapp_reminders, consent, f.notes, req.user?.id ?? null, now(),
+    f.due_day, f.due_next_month, f.raise_percent, f.next_raise, f.agreement_expiry, f.mgmt_fee_pct, f.commission_tenant, f.commission_owner, f.pay_route, f.default_account_id).lastInsertRowid);
+    if (opening > 0) run("INSERT INTO rent_charges(lease_id,kind,gen_key,due_date,amount,note,created_by,created_at) VALUES(?,'opening','opening',?,?,?,?,?)", id, isDate(b.opening_date) ? b.opening_date : today(), opening, `Owed before ${f.start_date}`, req.user?.id ?? null, now());
+    if (f.commission_tenant > 0) run("INSERT INTO rent_charges(lease_id,kind,gen_key,due_date,amount,note,created_by,created_at) VALUES(?,'commission','commission',?,?,?,?,?)", id, f.start_date, f.commission_tenant, 'Letting commission', req.user?.id ?? null, now());
+    if (f.commission_owner > 0) addOwnerEntry({ owner_contact_id: f.owner_contact_id, lease_id: id, kind: 'commission', amount: f.commission_owner, date: f.start_date, note: `Letting commission for ${no}` }, req);
     if (f.deposit > 0) run("INSERT INTO rent_charges(lease_id,kind,gen_key,due_date,amount,note,created_by,created_at) VALUES(?,'deposit','deposit',?,?,?,?,?)", id, f.start_date, f.deposit, 'Security deposit', req.user?.id ?? null, now());
     generateCharges(id);
     const l = lease(id);
@@ -146,8 +183,10 @@ export function updateLease(id, b, req) {
   const f = cleanLease(b, old);
   if (f.start_date !== old.start_date && get("SELECT 1 FROM rent_charges WHERE lease_id=? AND kind='rent'", id)) throw bad('Rent has already been raised from the old start date; end this lease and create a new one to change it');
   const consent = b.whatsapp_consent === undefined ? old.whatsapp_consent_at : b.whatsapp_consent ? (old.whatsapp_consent_at || now()) : null;
-  run(`UPDATE leases SET rent=?,frequency=?,end_date=?,deposit=?,late_fee=?,grace_days=?,collect_for=?,unit=?,notes=?,property_id=?,owner_contact_id=?,agent_id=?,email_reminders=?,whatsapp_reminders=?,whatsapp_consent_at=?,updated_at=? WHERE id=?`,
-    f.rent, f.frequency, f.end_date, f.deposit, f.late_fee, f.grace_days, f.collect_for, f.unit, f.notes, f.property_id, f.owner_contact_id, f.agent_id ?? old.agent_id, f.email_reminders, f.whatsapp_reminders, consent, now(), id);
+  run(`UPDATE leases SET rent=?,frequency=?,end_date=?,deposit=?,late_fee=?,grace_days=?,collect_for=?,unit=?,notes=?,property_id=?,owner_contact_id=?,agent_id=?,email_reminders=?,whatsapp_reminders=?,whatsapp_consent_at=?,updated_at=?,
+      due_day=?,due_next_month=?,raise_percent=?,next_raise=?,agreement_expiry=?,mgmt_fee_pct=?,pay_route=?,default_account_id=? WHERE id=?`,
+    f.rent, f.frequency, f.end_date, f.deposit, f.late_fee, f.grace_days, f.collect_for, f.unit, f.notes, f.property_id, f.owner_contact_id, f.agent_id ?? old.agent_id, f.email_reminders, f.whatsapp_reminders, consent, now(),
+    f.due_day, f.due_next_month, f.raise_percent, f.next_raise, f.agreement_expiry, f.mgmt_fee_pct, f.pay_route, f.default_account_id, id);
   // a changed deposit adjusts the open deposit charge (never below what was already paid)
   const dep = get("SELECT * FROM rent_charges WHERE lease_id=? AND kind='deposit' AND gen_key='deposit'", id);
   if (dep && f.deposit !== dep.amount) {
@@ -216,7 +255,9 @@ export function generateCharges(leaseId, { upto = null } = {}) {
     if (start > until || (l.end_date && start > l.end_date)) break;
     let end = addDays(addMonths(l.start_date, (k + 1) * step), -1);
     if (l.end_date && end > l.end_date) end = l.end_date;
-    const r = run("INSERT OR IGNORE INTO rent_charges(lease_id,kind,gen_key,period_start,period_end,due_date,amount,created_at) VALUES(?,'rent',?,?,?,?,?,?)", l.id, `rent:${start}`, start, end, start, l.rent, now());
+    if (get('SELECT 1 FROM rent_charges WHERE lease_id=? AND gen_key=?', l.id, `rent:${start}`)) continue;
+    applyRaise(l, start);
+    const r = run("INSERT OR IGNORE INTO rent_charges(lease_id,kind,gen_key,period_start,period_end,due_date,amount,created_at) VALUES(?,'rent',?,?,?,?,?,?)", l.id, `rent:${start}`, start, end, dueDateFor(l, start), l.rent, now());
     if (r.changes) made++;
   }
   if (l.late_fee > 0) {
@@ -227,6 +268,31 @@ export function generateCharges(leaseId, { upto = null } = {}) {
   }
   applyAdvance(l);
   return made;
+}
+
+/**
+ * When rent for a period is due: on the start of the period, or (common in Pakistan) on a fixed day such as the 5th, of the same month
+ * or of the month after (rent for October collected by 5 November).
+ */
+export function dueDateFor(l, start) {
+  const base = l.due_next_month ? addMonths(start, FREQUENCIES[l.frequency] || 1) : start;
+  return l.due_day ? `${base.slice(0, 8)}${String(Math.min(28, l.due_day)).padStart(2, '0')}` : base;
+}
+
+/** The yearly increase: the first rent raised in (or after) the raise month goes up by the lease's percentage; the next raise is a year later. */
+function applyRaise(l, start) {
+  if (!(l.raise_percent > 0) || !l.next_raise || start.slice(0, 7) < l.next_raise) return;
+  const from = l.rent, to = Math.round(from * (1 + l.raise_percent / 100));
+  const month = l.next_raise;
+  let next = month;
+  while (next <= start.slice(0, 7)) next = addMonths(`${next}-01`, 12).slice(0, 7);
+  run('UPDATE leases SET rent=?, next_raise=?, updated_at=? WHERE id=?', to, next, now(), l.id);
+  run('INSERT INTO lease_raises(lease_id,from_rent,to_rent,percent,month,created_at) VALUES(?,?,?,?,?,?)', l.id, from, to, l.raise_percent, start.slice(0, 7), now());
+  l.rent = to; l.next_raise = next;
+  try {
+    activity(l.contact_id, null, 'Rent increased', { detail: `${l.lease_no}: ${money(from)} → ${money(to)} (${l.raise_percent}% yearly increase from ${monthOf(start)})`, entityType: 'lease', entityId: l.id });
+    notifyPerm('payments', 'view', 'payment', 'Yearly rent increase applied', `${l.lease_no}: ${money(from)} → ${money(to)} from ${monthOf(start)}`, `/rentals/leases/${l.id}`, { dedupe: `rent-raise-${l.id}-${start}` });
+  } catch { /* the increase stands even if the notice fails */ }
 }
 
 /** Settle open charges from money the renter paid ahead (Advance Rent Received → income / owners / deposits). */
@@ -246,8 +312,72 @@ function applyAdvance(l) {
       p.unapplied -= take; need -= take;
       const paid = c.amount - need;
       run('UPDATE rent_charges SET paid=?, status=? WHERE id=?', paid, chargeStatus(paid, c.amount), c.id);
+      chargeManagementFee(l, p.id, OWNER_KINDS.includes(c.kind) ? take : 0, today());
     }
   }
+}
+
+/**
+ * The agency's management fee: a percentage of the owner's rent the agency collected (or that was paid straight to the owner), kept
+ * from what is held for the owner. Linked to the payment so a voided receipt takes the fee back too.
+ */
+function chargeManagementFee(l, paymentId, rentAmount, date) {
+  if (!(l.mgmt_fee_pct > 0) || !l.owner_contact_id || l.collect_for !== 'owner' || rentAmount <= 0) return;
+  const fee = Math.round(rentAmount * l.mgmt_fee_pct / 100);
+  if (fee <= 0) return;
+  addOwnerEntry({ owner_contact_id: l.owner_contact_id, lease_id: l.id, payment_id: paymentId, kind: 'fee', amount: fee, date, note: `Management fee ${l.mgmt_fee_pct}% of ${money(rentAmount)} (${l.lease_no})` }, null);
+}
+
+// ---------------------------------------------------------------- owner accounts
+export const OWNER_ENTRY_KINDS = {
+  addition: 'Additional payment for the owner', fee: 'Management fee', commission: 'Letting commission', deduction: 'Other deduction (kept by us)',
+  expense: 'Paid on the owner\u2019s behalf', payout: 'Paid to the owner',
+};
+/** Kinds that reduce what the agency holds for the owner. */
+export const OWNER_DEDUCTIONS = ['fee', 'commission', 'deduction', 'expense'];
+const NEEDS_ACCOUNT = ['addition', 'expense', 'payout'];
+
+/**
+ * One line on an owner's account, with its journal: an addition (money received for the owner) debits the bank and credits Rent
+ * Collected for Owners (2650); a fee, commission or other deduction moves 2650 to Management & Letting Fees (4610); an expense paid
+ * for the owner or a payout to the owner debits 2650 and credits the bank.
+ */
+export function addOwnerEntry(b, req) {
+  const kind = OWNER_ENTRY_KINDS[b.kind] ? b.kind : null;
+  if (!kind) throw bad('Choose what this entry is');
+  const amount = int(b.amount);
+  if (amount <= 0) throw bad('Enter the amount');
+  const owner = get('SELECT id, full_name FROM contacts WHERE id=?', int(b.owner_contact_id));
+  if (!owner) throw notFound('Owner not found');
+  const leaseId = int(b.lease_id) || null;
+  if (leaseId && !get('SELECT id FROM leases WHERE id=? AND owner_contact_id=?', leaseId, owner.id)) throw notFound('That lease does not belong to this owner');
+  const date = isDate(b.date) ? b.date : today();
+  const month = isMonth(b.month) ? b.month : date.slice(0, 7);
+  const note = String(b.note || '').trim().slice(0, 300) || null;
+  let acc = null;
+  if (NEEDS_ACCOUNT.includes(kind)) acc = assertTreasury(int(b.account_id));
+  ensureRentAccounts();
+  const label = `${OWNER_ENTRY_KINDS[kind]} — ${owner.full_name}${note ? `: ${note}` : ''}`.slice(0, 200);
+  const lines = kind === 'addition' ? [{ account: acc.id, debit: amount }, { account: '2650', credit: amount, contactId: owner.id }]
+    : ['fee', 'commission', 'deduction'].includes(kind) ? [{ account: '2650', debit: amount, contactId: owner.id }, { account: '4610', credit: amount, contactId: owner.id }]
+      : [{ account: '2650', debit: amount, contactId: owner.id }, { account: acc.id, credit: amount }];
+  const jid = postJournal({ date, memo: label, refType: 'owner_entry', refId: null, userId: req?.user?.id, lines });
+  const id = Number(run('INSERT INTO owner_entries(owner_contact_id,lease_id,month,date,kind,amount,account_id,journal_id,payment_id,note,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+    owner.id, leaseId, month, date, kind, amount, acc?.id ?? null, jid, int(b.payment_id) || null, note, req?.user?.id ?? null, now()).lastInsertRowid);
+  if (req) audit(req, `Owner account: ${OWNER_ENTRY_KINDS[kind].toLowerCase()}`, 'contact', owner.id, `${owner.full_name} ${money(amount)}${note ? ` ${note}` : ''}`);
+  return id;
+}
+
+export function voidOwnerEntry(id, reason, req) {
+  const e = get('SELECT * FROM owner_entries WHERE id=?', id);
+  if (!e) throw notFound('Entry not found');
+  if (e.status !== 'active') throw bad('This entry is already void');
+  if (e.payment_id && req) throw bad('This fee belongs to a rent receipt; void the receipt instead');
+  const why = String(reason || '').trim().slice(0, 300);
+  if (!why) throw bad('A reason is required');
+  if (e.journal_id && !get('SELECT id FROM journals WHERE reversal_of=?', e.journal_id)) reverseJournal(e.journal_id, `Void of owner entry: ${why}`, req?.user?.id ?? null);
+  run("UPDATE owner_entries SET status='void', void_reason=? WHERE id=?", why, id);
+  if (req) audit(req, 'Voided owner entry', 'contact', e.owner_contact_id, `${OWNER_ENTRY_KINDS[e.kind]} ${money(e.amount)}: ${why}`);
 }
 
 export function addCharge(leaseId, b, req) {
@@ -360,13 +490,16 @@ export function recordRentPayment(leaseId, b, req) {
   const amount = int(b.amount);
   if (amount <= 0) throw bad('Enter the amount received');
   const p = pclean(b);
-  checkMethod(p);
+  if (b.direct_to_owner && ONLINE.includes(p.method) && !p.txn) p.txn = '';
+  if (!(b.direct_to_owner && p.method === 'Other')) checkMethod(p);
+  else if (p.date > today()) throw bad('The payment date cannot be in the future');
   const ids = idList(b.charge_ids);
   ownCharges(l.id, ids);
   return tx(() => {
     const id = Number(run(`INSERT INTO rent_payments(lease_id,contact_id,amount,method,txn_id,bank,cheque_no,paid_date,note,charge_ids,source,status,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,'staff','pending',?,?)`,
       l.id, l.contact_id, amount, p.method, p.txn || null, p.bank || null, p.chq || null, p.date, p.note, JSON.stringify(ids), req.user.id, now()).lastInsertRowid);
-    approveRentPayment(id, { account_id: b.account_id, verified_channel: 'Received by staff', received_date: p.date }, req);
+    const direct = b.direct_to_owner === true || b.direct_to_owner === 1 || b.direct_to_owner === '1';
+    approveRentPayment(id, { account_id: b.account_id, direct_to_owner: direct, verified_channel: direct ? 'Paid directly to the owner' : 'Received by staff', received_date: p.date }, req);
     return id;
   });
 }
@@ -385,13 +518,15 @@ export function approveRentPayment(id, b, req, { auto = false } = {}) {
   const p = get('SELECT * FROM rent_payments WHERE id=?', id);
   if (!p) throw notFound('Payment not found');
   if (!OPEN_PAYMENT.includes(p.status)) throw bad('This payment was already decided');
-  const acc = assertTreasury(int(b.account_id));
+  const direct = !!b.direct_to_owner;
+  const acc = direct ? null : assertTreasury(int(b.account_id));
   const channel = String(b.verified_channel || '').trim().slice(0, 80);
   if (!channel) throw bad('Say where you verified the payment (bank portal, Easypaisa, JazzCash, …)');
   const amount = int(b.amount) || p.amount;
   if (amount <= 0) throw bad('Enter the amount received');
   const date = isDate(b.received_date) ? b.received_date : p.paid_date;
   const l = get('SELECT * FROM leases WHERE id=?', p.lease_id);
+  if (direct && (l.collect_for !== 'owner' || !l.owner_contact_id)) throw bad('Only rent of an owner’s property can be paid directly to the owner');
   return tx(() => {
     ensureRentAccounts();
     const wanted = jparse(p.charge_ids, []);
@@ -399,12 +534,15 @@ export function approveRentPayment(id, b, req, { auto = false } = {}) {
     const ordered = [...open.filter((c) => wanted.includes(c.id)), ...open.filter((c) => !wanted.includes(c.id) && c.due_date <= addDays(today(), rentSettings().lead_days))];
     let left = amount;
     const allocs = [];
-    for (const c of ordered) { if (left <= 0) break; const take = Math.min(left, c.amount - c.paid); allocs.push({ c, take }); left -= take; }
+    // paid straight to the owner: only the owner's rent can be settled that way, and the agency's books do not move
+    const pool = direct ? ordered.filter((c) => OWNER_KINDS.includes(c.kind)) : ordered;
+    for (const c of pool) { if (left <= 0) break; const take = Math.min(left, c.amount - c.paid); allocs.push({ c, take }); left -= take; }
+    if (direct && left > 0) throw bad(`Only ${money(amount - left)} of rent is open for this lease; a payment straight to the owner cannot be more than that`);
     const byAcc = new Map();
     for (const a of allocs) { const k = creditAccount(l, a.c.kind); byAcc.set(k, (byAcc.get(k) || 0) + a.take); }
     if (left > 0) byAcc.set('2670', (byAcc.get('2670') || 0) + left);
     const no = nextNo('RENTRCPT', 'RR');
-    const jid = postJournal({ date, memo: `Rent receipt ${no} — ${l.lease_no}`, refType: 'rent_payment', refId: id, userId: req.user?.id,
+    const jid = direct ? null : postJournal({ date, memo: `Rent receipt ${no} — ${l.lease_no}`, refType: 'rent_payment', refId: id, userId: req.user?.id,
       lines: [{ account: acc.id, debit: amount }, ...[...byAcc].map(([account, credit]) => ({ account, credit, contactId: l.contact_id }))] });
     for (const a of allocs) {
       run('INSERT INTO rent_allocations(payment_id,charge_id,amount,journal_id,created_at) VALUES(?,?,?,?,?)', id, a.c.id, a.take, jid, now());
@@ -412,8 +550,9 @@ export function approveRentPayment(id, b, req, { auto = false } = {}) {
       run('UPDATE rent_charges SET paid=?, status=? WHERE id=?', paid, chargeStatus(paid, a.c.amount), a.c.id);
     }
     const note = String(b.verified_note || '').trim().slice(0, 300);
-    run(`UPDATE rent_payments SET status='approved', receipt_no=?, account_id=?, journal_id=?, received_amount=?, unapplied=?, verified_channel=?, verified_ref=?, note=COALESCE(note, ?), paid_date=?, decided_by=?, decided_at=? WHERE id=?`,
-      no, acc.id, jid, amount, left, channel, String(b.verified_ref || '').trim().slice(0, 100) || null, note || null, date, req.user?.id ?? null, now(), id);
+    run(`UPDATE rent_payments SET status='approved', receipt_no=?, account_id=?, journal_id=?, received_amount=?, unapplied=?, verified_channel=?, verified_ref=?, note=COALESCE(note, ?), paid_date=?, decided_by=?, decided_at=?, direct_to_owner=? WHERE id=?`,
+      no, acc?.id ?? null, jid, amount, left, channel, String(b.verified_ref || '').trim().slice(0, 100) || null, note || null, date, req.user?.id ?? null, now(), direct ? 1 : 0, id);
+    chargeManagementFee(l, id, allocs.filter((a) => OWNER_KINDS.includes(a.c.kind)).reduce((s2, a) => s2 + a.take, 0), date);
     activity(l.contact_id, req.user, 'Rent received', { detail: `${no} — ${money(amount)} (${p.method}) for ${l.lease_no}`, entityType: 'rent_payment', entityId: id });
     audit(req, auto ? 'Rent payment confirmed automatically' : 'Confirmed rent payment', 'rent_payment', id, `${no} ${money(amount)} ${channel}`);
     notify(renterUsers(l.contact_id), 'payment', 'Rent received — receipt ready', `${money(amount)} · receipt ${no}. Open Rent to view or download it.`, '/portal/rent');
@@ -450,6 +589,7 @@ export function voidRentPayment(id, reason, req) {
       if (!get('SELECT id FROM journals WHERE reversal_of=?', j)) reverseJournal(j, `Void of rent receipt ${p.receipt_no}: ${why}`, req.user.id);
     }
     run('DELETE FROM rent_allocations WHERE payment_id=?', id);
+    for (const e of all("SELECT id FROM owner_entries WHERE payment_id=? AND status='active'", id)) voidOwnerEntry(e.id, `Rent receipt ${p.receipt_no} voided`, null);
     run("UPDATE rent_payments SET status='void', unapplied=0, void_reason=?, decided_by=?, decided_at=? WHERE id=?", why, req.user.id, now(), id);
     audit(req, 'Voided rent receipt', 'rent_payment', id, `${p.receipt_no}: ${why}`);
   });
@@ -480,7 +620,7 @@ export function receiptSpec(p, { forRenter = false } = {}) {
   return {
     title: 'RENT RECEIPT', subtitle: `${p.receipt_no}${p.status === 'void' ? '  ·  VOID' : ''}`,
     details: [['Date', p.paid_date], ['Received from', l.renter], ['Phone', l.phone], ['Lease', l.lease_no], ['Property', leaseTitle(l)], ['Method', p.method], ['Transaction ID', p.txn_id], ['Cheque no.', p.cheque_no], ['Bank / channel', p.bank],
-      ...(forRenter ? [] : [['Deposited to', p.account_name], ['Verified on', p.verified_channel]])].filter((x) => x[1]),
+      ...(p.direct_to_owner ? [['Paid to', 'Directly to the owner']] : []), ...(forRenter ? [] : [['Deposited to', p.account_name], ['Verified on', p.verified_channel]])].filter((x) => x[1]),
     amount: { label: 'Amount received', value: money(p.received_amount ?? p.amount), sub: p.unapplied > 0 ? `Includes ${money(p.unapplied)} paid in advance` : undefined },
     sections: alloc.length ? [{ heading: 'Applied to', columns: [{ key: 'for', label: 'For' }, { key: 'due', label: 'Due date' }, { key: 'applied', label: 'Applied', type: 'money' }], rows: alloc.map((a) => ({ for: chargeLabel(a), due: a.due_date, applied: a.applied })) }] : undefined,
     note: p.status === 'void' ? `Voided: ${p.void_reason}` : undefined, signatures: ['Received by', 'Tenant signature'], watermark: p.status === 'void' ? 'VOID' : undefined,
@@ -495,7 +635,14 @@ export function overview() {
   const overdue = get("SELECT COALESCE(SUM(rc.amount-rc.paid),0) n, COUNT(DISTINCT rc.lease_id) leases FROM rent_charges rc WHERE rc.status IN ('pending','partial') AND rc.due_date<?", t);
   const collected = get("SELECT COALESCE(SUM(received_amount),0) n FROM rent_payments WHERE status='approved' AND substr(paid_date,1,7)=?", m).n;
   const toVerify = get("SELECT COUNT(*) n FROM rent_payments WHERE status IN ('pending','verifying')").n;
-  return { active_leases: leases.n, monthly_rent: Math.round(leases.monthly), due_now: due, overdue: overdue.n, overdue_leases: overdue.leases, collected_this_month: collected, to_verify: toVerify };
+  const expiring = all(`SELECT l.id, l.lease_no, l.unit, COALESCE(l.agreement_expiry, l.end_date) expiry, c.full_name renter, p.title property_title FROM leases l JOIN contacts c ON c.id=l.contact_id LEFT JOIN properties p ON p.id=l.property_id
+      WHERE l.status='active' AND COALESCE(l.agreement_expiry, l.end_date) IS NOT NULL AND COALESCE(l.agreement_expiry, l.end_date)<=? ORDER BY expiry LIMIT 50`, addDays(t, 60))
+    .map((x) => ({ ...x, title: leaseTitle(x), days: Math.round((Date.parse(x.expiry) - Date.parse(t)) / 864e5) }));
+  const nextMonth = addMonths(`${m}-01`, 1).slice(0, 7);
+  const raises = all(`SELECT l.id, l.lease_no, l.unit, l.rent, l.raise_percent, l.next_raise, c.full_name renter, p.title property_title FROM leases l JOIN contacts c ON c.id=l.contact_id LEFT JOIN properties p ON p.id=l.property_id
+      WHERE l.status='active' AND l.raise_percent>0 AND l.next_raise IS NOT NULL AND l.next_raise<=? ORDER BY l.next_raise LIMIT 50`, nextMonth)
+    .map((x) => ({ ...x, title: leaseTitle(x), new_rent: Math.round(x.rent * (1 + x.raise_percent / 100)) }));
+  return { active_leases: leases.n, monthly_rent: Math.round(leases.monthly), due_now: due, overdue: overdue.n, overdue_leases: overdue.leases, collected_this_month: collected, to_verify: toVerify, expiring, raises };
 }
 
 /** Every open charge due by `until` across active leases (the follow-up list). */
@@ -597,6 +744,12 @@ export async function runRentTick() {
   const t = today(), s = rentSettings();
   const leases = all("SELECT id FROM leases WHERE status='active'").map((x) => x.id);
   for (const id of leases) { try { generateCharges(id); } catch (e) { console.error('[rent] charges', id, e.message); } }
+  // agreement expiry: staff are told 60, 30 and 7 days before, and on the day
+  for (const x of all("SELECT l.id, l.lease_no, COALESCE(l.agreement_expiry, l.end_date) expiry, c.full_name renter FROM leases l JOIN contacts c ON c.id=l.contact_id WHERE l.status='active' AND COALESCE(l.agreement_expiry, l.end_date) IS NOT NULL")) {
+    const days = Math.round((Date.parse(x.expiry) - Date.parse(t)) / 864e5);
+    if (![60, 30, 7, 0].includes(days)) continue;
+    notifyPerm('payments', 'view', 'overdue', days ? `Rent agreement ends in ${days} days` : 'Rent agreement ends today', `${x.renter} (${x.lease_no}) on ${x.expiry}: renew it or plan the move-out.`, `/rentals/leases/${x.id}`, { dedupe: `rent-expiry-${x.id}-${x.expiry}-${days}` });
+  }
   let sent = 0;
   const actor = systemActor();
   for (const id of leases) {
@@ -635,7 +788,8 @@ export async function runRentTick() {
 // ---------------------------------------------------------------- renter portal
 export function renterView(contactId) {
   const leases = all(`${LEASE_SELECT} WHERE l.contact_id=? ORDER BY l.status, l.id DESC`, contactId).map((l) => {
-    const { owner_name, owner_contact_id, agent_name, agent_id, notes, collect_for, created_by, ...safe } = l; // what a renter may see
+    // what a renter may see (never the owner, the agency's fee or commission, or internal notes)
+    const { owner_name, owner_contact_id, agent_name, agent_id, notes, collect_for, created_by, mgmt_fee_pct, commission_owner, pay_route, default_account_id, ...safe } = l;
     return { ...safe, title: leaseTitle(l), ...balances(l.id), charges: openCharges(l.id), ledger: leaseLedger(l.id) };
   });
   const payments = all(`SELECT rp.id, rp.lease_id, rp.amount, rp.received_amount, rp.method, rp.txn_id, rp.paid_date, rp.status, rp.receipt_no, rp.reject_reason, rp.created_at, rp.source, l.lease_no
