@@ -4,7 +4,8 @@ import Icon from '../components/Icon.jsx';
 import { FileUploader, ImageUploader } from '../components/Uploaders.jsx';
 import { BackLink, Card, Check, ChipSelect, CurrencyInput, Field, Loading, Select, StatusBadge, Toggle } from '../components/ui.jsx';
 import { api, fileUrl } from '../api.js';
-import { useAuth, useFetch, useLookups, useToast } from '../context.jsx';
+import { useAuth, useFetch, useLookups, useMeta, useToast } from '../context.jsx';
+import { FormModal } from '../components/ResourcePage.jsx';
 import { money, getRegion } from '../format.js';
 import ListingAiWriter from '../components/ListingAiWriter.jsx';
 import NavigateButton from '../components/NavigateButton.jsx';
@@ -41,6 +42,10 @@ export default function PropertyForm() {
   const { can, user } = useAuth();
   const ownOnly = !!user?.own_scope; // Sales Agent style roles: the listing agent is always the person adding it
   const { list, projects, users, agents } = useLookups();
+  const { reload: reloadMeta } = useMeta();
+  const status = useFetch('/api/billing/status').data;
+  const projectRequired = !!status?.project_required; // housing schemes: every unit belongs to a project; agencies may leave it empty
+  const [newProject, setNewProject] = useState(false);
   const existing = useFetch(editing ? `/api/properties/${id}` : null);
   const [sp] = useSearchParams();
   const [f, setF] = useState(() => ({ ...emptyForm(), project_id: Number(sp.get('project')) || undefined }));
@@ -142,7 +147,7 @@ export default function PropertyForm() {
     const e = {};
     if (!f.title?.trim()) e.title = 'Title is required';
     if (!f.property_type) e.property_type = 'Select a property type';
-    if (!f.project_id) e.project_id = 'Every unit must belong to a project';
+    if (!f.project_id && projectRequired) e.project_id = 'Every unit must belong to a project';
     if (!f.total_price) e.total_price = 'Enter the total price';
     if (Number(f.discount) > Number(f.total_price)) e.discount = 'Discount cannot exceed the price';
     if (f.lat && Math.abs(f.lat) > 90) e.lat = 'Latitude must be within ±90';
@@ -187,7 +192,12 @@ export default function PropertyForm() {
           <Field label="Select purpose"><ChipSelect value={f.purpose} onChange={(v) => set('purpose', v || 'Sell')} options={['Sell', 'Rent']} /></Field>
           <Field label="Property type" required error={err('property_type')}><ChipSelect value={f.property_type} onChange={(v) => set('property_type', v)} options={list('property_type')} /></Field>
           <div className="form-grid">
-            <Field label="Project" required error={err('project_id')}><Select value={f.project_id} onChange={(v) => set('project_id', v ? Number(v) : null)} options={projects.map((p) => ({ value: p.id, label: p.name }))} /></Field>
+            <Field label={pk ? 'Project / society' : 'Project'} required={projectRequired} error={err('project_id')}
+              hint={projectRequired ? (projects.length ? undefined : 'Add your first project with "+ New project".') : 'Optional. Leave empty for a standalone resale or rental.'}>
+              <Select value={f.project_id} placeholder={projectRequired ? 'Select a project…' : 'No project'}
+                onChange={(v) => (v === 'new' ? setNewProject(true) : set('project_id', v ? Number(v) : null))}
+                options={[...projects.map((p) => ({ value: p.id, label: p.name })), ...(can('projects', 'create') ? [{ value: 'new', label: '+ New project' }] : [])]} />
+            </Field>
             {pk && <Field label="Block"><input className="input" value={f.block ?? ''} onChange={(e) => set('block', e.target.value)} /></Field>}
             {pk && <Field label="Sector"><input className="input" value={f.sector ?? ''} onChange={(e) => set('sector', e.target.value)} /></Field>}
             <Field label="Plot / unit number"><input className="input" value={f.plot_no ?? ''} onChange={(e) => set('plot_no', e.target.value)} placeholder="e.g. 2B" /></Field>
@@ -326,6 +336,21 @@ export default function PropertyForm() {
       </div>
       {aiMode && <ListingAiWriter mode={aiMode} form={aiForm(f)} propertyId={editing ? Number(id) : null} selection={sel} current={{ title: f.title, short_desc: f.short_desc, description: f.description }}
         onApply={applyAi} onClose={() => setAiMode(null)} />}
+      {newProject && (
+        <FormModal title="New project" size="" submitLabel="Create project" onClose={() => setNewProject(false)}
+          initial={{ kind: status?.project_kinds?.development === false ? 'construction' : 'development', location: f.city || '' }}
+          fields={[
+            { name: 'name', label: 'Project name', required: true, full: true },
+            ...(status?.project_kinds?.development !== false && status?.project_kinds?.construction !== false ? [{ name: 'kind', label: 'Project type', type: 'select', allowEmpty: false, full: true, options: [{ value: 'development', label: 'Development (plots, housing scheme)' }, { value: 'construction', label: 'Construction (house-building contracts)' }] }] : []),
+            { name: 'location', label: 'Location' },
+            { name: 'code', label: 'Project code', hint: 'Leave empty and one is made from the name' },
+          ]}
+          onSave={async (v) => {
+            const p = await api.post('/api/projects', { ...v, is_development: v.kind === 'construction' ? 0 : 1, site_visible: 1, dev_status: 'Planning' });
+            await reloadMeta?.();
+            set('project_id', p.id); setNewProject(false);
+            toast(`Project ${p.name} created`, 'ok');
+          }} />)}
     </div>
   );
 }

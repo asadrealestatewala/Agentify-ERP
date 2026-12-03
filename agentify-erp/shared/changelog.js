@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.147', date: '2026-12-03', title: 'Create a project right from Add property',
+    items: [
+      { text: 'The Project list on Add property now has "+ New project". Type the project name (and type and location if you like) and it is created and picked for you, so you never have to leave the property form.', where: 'Properties > Add Property > Project', guide: 'project-link' },
+      { text: 'A project code is no longer required: leave it empty and one is made from the project name (for example "Roots Residencia" becomes RR). You can still type your own.', where: 'Projects > All Projects > Add project', guide: 'project-link' },
+      { text: 'Housing societies and developers must link every property to a project, and this is now checked for imports and other ways of adding units too. Agencies with standalone resale or rental homes can leave the project empty. Change it under "Every property needs a project".', where: 'Settings > System settings', guide: 'project-link' },
+    ],
+  },
+  {
     version: 'v1.146', date: '2026-12-03', title: 'Dashboard shows Total revenue and one setup checklist',
     items: [
       { text: 'The first card at the top of the dashboard now always reads "Total revenue" instead of "Collected". It is the customer payments the company keeps plus any developer rebate in the selected period, and clicking it opens Reports > Financial > Revenue by source for that period. The monthly chart on the Overview tab is labelled Revenue as well.', where: 'Dashboard' },

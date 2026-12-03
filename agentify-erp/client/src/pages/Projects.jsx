@@ -19,7 +19,7 @@ export const useProjectKinds = () => useFetch('/api/billing/status').data?.proje
 
 export function projectFields(users, kinds = {}) {
   return [
-    { name: 'code', label: 'Project code', required: true }, { name: 'name', label: 'Project name', required: true },
+    { name: 'name', label: 'Project name', required: true }, { name: 'code', label: 'Project code', hint: 'Leave empty and one is made from the name' },
     ...(kinds.development !== false && kinds.construction !== false ? [{ name: 'kind', label: 'Project type', type: 'select', options: [{ value: 'development', label: 'Development (plots, housing scheme)' }, { value: 'construction', label: 'Construction (house-building contracts)' }], allowEmpty: false, full: true }] : []),
     { name: 'location', label: 'Location' }, { name: 'developer', label: 'Developer' },
     { name: 'total_land_area', label: 'Total land area', type: 'number' }, { name: 'land_unit', label: 'Land unit', type: 'select', options: ['Kanal', 'Marla', 'Acre', 'Sq Ft'], allowEmpty: false },
