@@ -223,6 +223,7 @@ export default function Assistant() {
                   {m.ai && <div className="muted" style={{ fontSize: 11, marginBottom: 4 }}>{m.engine === 'guide' ? 'From our help guides.' : m.engine === 'claude' ? (m.tables?.length ? 'Answered by Claude. The figures below come straight from your data.' : 'Answered by Claude. Check important steps.') : 'Answer from our help guides. Check important steps.'}</div>}
                   {m.friendly && <div style={{ whiteSpace: 'pre-wrap', marginBottom: 8 }}>{m.friendly}</div>}
                   <div style={{ whiteSpace: 'pre-wrap' }}>{bold(m.answer)}</div>
+                  {m.notes?.length > 0 && <div className="muted" style={{ fontSize: 11, marginTop: 6, color: '#b45309' }}>{m.notes.join(' ')}</div>}
                   {m.ai && m.sources?.length > 0 && <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>From: {m.sources.join(' · ')}</div>}
                   {m.show && <div style={{ marginTop: 8 }}><button className="btn sm primary" onClick={() => showMe(m.show)} title={m.show.label}><Icon name="eye" size={12} /> Show me{m.show.tour ? '' : `: ${m.show.label}`}</button></div>}
                   {m.action && <ActionCard action={m.action} />}

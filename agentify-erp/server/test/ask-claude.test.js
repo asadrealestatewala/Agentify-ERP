@@ -124,6 +124,15 @@ test('Ask on Claude: first engine, Show me, Do it for me card, fallback to the g
   assert.ok(r3.answer && r3.engine !== 'claude', JSON.stringify(r3));
   claudeStatus = 200;
 
+  // Claude refused by the gatekeeper (monthly budget used up): the fallback answers, says why in tenant-safe words, and the console sees the reason
+  setSetting('ai_budget_usd_month', '0.000001', {}); resetRateLimit();
+  const r4 = (await ask('show me inventory by status')).data;
+  assert.notEqual(r4.engine, 'claude'); assert.ok(r4.notes?.some((n) => /could not answer this time \(it is not available right now\.\)/.test(n)), JSON.stringify(r4.notes));
+  assert.ok(!/budget|console/i.test(JSON.stringify(r4.notes)));
+  const ov2 = (await as(owner, 'GET', '/ai/overview')).data;
+  assert.match(JSON.stringify(ov2), /budget is used up/);
+  setSetting('ai_budget_usd_month', null, {});
+
   // unticked in the engine list: Claude is never called
   assert.equal((await as(owner, 'PUT', '/ai/ask-engines', { claude: false })).status, 200);
   const before = claudeCalls.length; resetRateLimit();

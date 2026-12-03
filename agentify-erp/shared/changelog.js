@@ -6,6 +6,13 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.150', date: '2026-12-03', title: 'Ask tells you when the AI could not answer',
+    items: [
+      { text: 'If the AI assistant cannot answer a question (for example it is busy), Ask now says so under the answer, so you know the reply came from the built-in reports and guides and can try again.', where: 'Ask', guide: 'ask-show-me-setup' },
+      { text: 'When Claude fails on an Ask question, the reason now shows as "Last Claude problem" on the AI page and in the server log, and the Claude engine test sends the same request real questions use (tools and cached prompt).', where: 'Console > AI > Technical details', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.149', date: '2026-12-03', title: 'Ask understands what you want and does the task',
     items: [
       { text: 'Ask now reads every question itself and decides what you need: figures from your live data, steps for how to do something, or help doing it. Requests such as "let us make a rental agreement for my tenant" fill in a card for you instead of showing an unrelated report, and figures still come straight from your data.', where: 'Ask', guide: 'ask-show-me-setup' },

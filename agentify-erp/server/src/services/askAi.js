@@ -443,6 +443,15 @@ const SAMPLE_Q = 'How do I add an appointment?';
  * Console: send one sample question to ONE engine only (no fallback, no rate limit) and report what came back: the answer, the model the ledger
  * recorded, how long it took and the error. Goes through the same gateways as real questions, so switches, ledger and scrubbing all apply.
  */
+/** Console test for Claude: the same request shape real Ask questions use (agent rules, cached system block, the three tools), so a problem shows here too. */
+async function claudeProbe(ref) {
+  const system = [{ type: 'text', text: `${AGENT_RULES}\n\nMENU MAP: ${pathMap()}\n\nTOURS: ${tourMap()}`, cache_control: { type: 'ephemeral' } }, { type: 'text', text: voice() }];
+  const runTool = async (name) => (name === 'search_help' ? ref || 'Nothing found in the guides for these words.' : { found: false, note: 'Not available in the console test.' });
+  const { text } = await claudeWithTools({ feature: 'ask_assistant', purpose: 'ask_assistant', kind: 'ask', system, messages: [{ role: 'user', content: `QUESTION: ${SAMPLE_Q}` }], tools: TOOLS, runTool, maxRounds: 2, maxTokens: 2000 });
+  let d = null;
+  try { d = JSON.parse(String(text).match(/\{[\s\S]*\}/)?.[0] || ''); } catch { d = null; }
+  return { answer: typeof d?.answer === 'string' ? d.answer : cleanAnswer(text) };
+}
 export async function testAskEngine(engine) {
   if (!['claude', 'groq', 'horde', 'gemini', 'freellmapi'].includes(engine)) throw bad('Choose Claude, Groq, Stable Horde, Gemini or FreeLLMAPI.');
   const out = { engine, name: ENGINE_NAME[engine], question: SAMPLE_Q, ok: false, answer: null, model: null, ms: null, error: null, note: null };
@@ -456,7 +465,7 @@ export async function testAskEngine(engine) {
   const before = ensureTable().prepare('SELECT COALESCE(MAX(id),0) n FROM ai_usage').get().n;
   const t0 = Date.now();
   try {
-    const r = engine === 'freellmapi' ? await viaFreellm(SAMPLE_Q, ref, [], user, null, 'en', false, false) : engine === 'claude' ? await viaClaude(SAMPLE_Q, ref, [], user, null, 'en', false) : await (engine === 'groq' ? viaGroq : engine === 'gemini' ? viaGemini : viaHorde)(SAMPLE_Q, ref, [], user, null, 'en', false);
+    const r = engine === 'freellmapi' ? await viaFreellm(SAMPLE_Q, ref, [], user, null, 'en', false, false) : engine === 'claude' ? await claudeProbe(ref) : await (engine === 'groq' ? viaGroq : engine === 'gemini' ? viaGemini : viaHorde)(SAMPLE_Q, ref, [], user, null, 'en', false);
     out.ms = Date.now() - t0;
     if (r?.bad) out.error = `It printed its reasoning instead of an answer: "${r.raw}"`;
     else if (r?.answer) { out.ok = true; out.answer = String(r.answer).slice(0, 1500); }
