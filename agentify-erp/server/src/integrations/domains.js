@@ -6,7 +6,7 @@
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import net from 'node:net';
-import { platformDb, BASE_DOMAIN, sitesDomain } from '../platform.js';
+import { platformDb, BASE_DOMAIN, sitesDomain, customDomainTwin } from '../platform.js';
 import { bad, HttpError } from '../util.js';
 
 export const DOMAIN_SCHEMA = `
@@ -104,6 +104,8 @@ export function mayIssueCertificate(domain) {
     const slug = d.slice(0, -(sd.length + 1));
     return /^[a-z0-9-]{1,63}$/.test(slug) && !!pdb().prepare("SELECT 1 FROM tenants WHERE slug=? AND product='website' AND status='active'").get(slug);
   }
-  return !!pdb().prepare("SELECT 1 FROM domain_requests WHERE domain=? AND status='verified'").get(d);
+  if (pdb().prepare("SELECT 1 FROM domain_requests WHERE domain=? AND status='verified'").get(d)) return true;
+  // the bare/www twin of a connected domain, so it can be redirected over HTTPS to the connected address
+  return !!customDomainTwin(d);
 }
 export { HttpError };

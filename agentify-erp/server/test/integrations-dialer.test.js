@@ -47,7 +47,7 @@ const call = (host, method, url, body, headers = {}, form = false) => new Promis
   const data = body ? (form ? new URLSearchParams(body).toString() : JSON.stringify(body)) : null;
   const req = http.request({ host: '127.0.0.1', port, path: url, method, headers: { Host: host, 'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json', 'X-Requested-With': 'ERP', ...headers, ...(data ? { 'Content-Length': Buffer.byteLength(data) } : {}) } }, (res) => {
     let t = ''; res.on('data', (c) => { t += c; });
-    res.on('end', () => { let d; try { d = JSON.parse(t); } catch { d = t; } resolve({ status: res.statusCode, data: d, cookie: (res.headers['set-cookie'] || [])[0]?.split(';')[0] }); });
+    res.on('end', () => { let d; try { d = JSON.parse(t); } catch { d = t; } resolve({ status: res.statusCode, data: d, cookie: (res.headers['set-cookie'] || [])[0]?.split(';')[0], location: res.headers.location }); });
   });
   req.on('error', reject); if (data) req.write(data); req.end();
 });
@@ -174,6 +174,11 @@ test('custom domain: DNS records are shown, verification needs both records, the
   // another workspace cannot take it, and the web server may now issue a certificate for it
   assert.equal((await call('erp.test', 'GET', '/api/platform/domain-check?domain=www.dialrealty.com')).status, 200);
   assert.equal((await call('erp.test', 'GET', '/api/platform/domain-check?domain=evil.example.com')).status, 404);
+  // the bare domain is the twin of www.dialrealty.com: certificate allowed, visitors sent to the connected address
+  assert.equal((await call('erp.test', 'GET', '/api/platform/domain-check?domain=dialrealty.com')).status, 200);
+  const bare = await call('dialrealty.com', 'GET', '/listings?x=1');
+  assert.equal(bare.status, 301); assert.equal(bare.location, 'https://www.dialrealty.com/listings?x=1');
+  assert.equal((await call('erp.test', 'GET', '/api/platform/domain-check?domain=www.www.dialrealty.com')).status, 404);
   assert.equal((await call('erp.test', 'GET', '/api/platform/domain-check?domain=dial.erp.test')).status, 200);
   assert.equal((await call('erp.test', 'GET', '/api/platform/domain-check?domain=nobody-here.erp.test')).status, 404, 'no certificate for a workspace that does not exist');
   // removing it stops serving it
