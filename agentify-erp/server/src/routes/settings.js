@@ -26,6 +26,7 @@ import { currentTenant } from '../context.js';
 import { lockMessage, brandOfTenant } from '../services/brands.js';
 import { defaultRole } from '../seed.js';
 import { sellerRoles } from '../services/commissions.js';
+import { syncMethodAccount, linkAllMethods, unlinkedMethods } from '../services/paymentMethodAccounts.js';
 
 const r = Router();
 r.use(requireStaff);
@@ -358,11 +359,23 @@ const lk = Router();
 crud(lk, {
   table: 'lookups', module: 'settings', cols: ['type', 'value', 'color', 'meta', 'sort_order', 'active'], search: ['value'], filters: ['type'], json: ['meta'],
   orderBy: 'lookups.type, lookups.sort_order, lookups.id', required: ['type', 'value'], label: 'setting option',
-  before: (d) => { if (d.type && !LOOKUP_TYPES.includes(d.type)) throw bad('Unknown option type'); },
+  before: (d) => {
+    if (d.type && !LOOKUP_TYPES.includes(d.type)) throw bad('Unknown option type');
+    const c = d.account_choice;
+    if (c !== undefined && c !== null && !['', 'new', 'none'].includes(c) && !get("SELECT 1 FROM accounts WHERE id=? AND subtype IN ('cash','bank','custody','online')", Number(c))) throw bad('Choose a cash or bank account from the books');
+  },
+  // Bank / wallet payment methods get their own cash/bank account in the books, so they show under "Paid from" / "Deposit to".
+  after: (id, req, existing) => { if ((existing?.type || req.body.type) === 'payment_method') syncMethodAccount(id, req.body.account_choice, existing ? jparse(existing.meta, {}) : {}); },
   canDelete: (row) => {
     if (row.type === 'lead_stage' && get('SELECT 1 FROM contacts WHERE stage_id=?', row.id)) throw bad('Stage is used by contacts — deactivate it instead');
   },
 });
+r.get('/payment-methods/unlinked', can('settings', 'view'), (_req, res) => res.json({ rows: unlinkedMethods().map((m) => ({ id: m.id, value: m.value, kind: m.meta.kind })) }));
+r.post('/payment-methods/link-accounts', can('settings', 'edit'), asyncH((req, res) => {
+  const linked = tx(() => linkAllMethods());
+  if (linked.length) audit(req, 'Added payment methods to the books', 'lookups', null, linked.map((l) => `${l.method} → ${l.account}`).join('; '));
+  res.json({ linked });
+}));
 r.use('/lookups', lk);
 
 // ---- Custom fields
