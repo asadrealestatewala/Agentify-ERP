@@ -232,9 +232,11 @@ test('signature, snippets, scheduled send and cancel; opens and clicks are count
   });
   await E.runEmailQueue();
   const sent = E.pdb().prepare("SELECT * FROM email_queue WHERE tenant_id=? AND subject='Hi'").get(t.id);
-  E.applyProviderEvent(sent.provider_id, 'email.opened', new Date().toISOString());
-  E.applyProviderEvent(sent.provider_id, 'email.opened', new Date().toISOString());
-  E.applyProviderEvent(sent.provider_id, 'email.clicked', new Date().toISOString());
+  const t0 = Date.now();
+  E.applyProviderEvent(sent.provider_id, 'email.opened', new Date(t0).toISOString());
+  E.applyProviderEvent(sent.provider_id, 'email.opened', new Date(t0 + 60000).toISOString());
+  E.applyProviderEvent(sent.provider_id, 'email.opened', new Date(t0 + 60000).toISOString()); // a webhook retry is not a new open
+  E.applyProviderEvent(sent.provider_id, 'email.clicked', new Date(t0 + 90000).toISOString());
   const after = row(sent.id);
   assert.equal(after.opens, 2); assert.equal(after.clicks, 1); assert.equal(after.status, sent.status, 'opens never change the status');
   assert.ok(after.opened_at && after.clicked_at);
