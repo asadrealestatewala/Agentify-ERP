@@ -6,9 +6,9 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
-    version: 'v1.165', date: '2026-12-04', title: 'Delete a commission',
+    version: 'v1.165', date: '2026-12-04', title: 'Delete a commission, including paid ones',
     items: [
-      { text: 'Commissions entered by mistake (wrong agent, test sale) can now be deleted with the bin button on the Commissions list. The commission and its accounting entries are removed and the sale stays as it is. A commission that has already been paid to the agent cannot be deleted, and Agentify tells you how much was paid. Only roles allowed to delete commissions (workspace owners and admins by default) see the button.', where: 'Menu > Commissions' },
+      { text: 'Commissions entered by mistake (wrong agent, test sale) can now be deleted with the bin button on the Commissions list. The commission and its accounting entries are removed and the sale stays as it is. Only roles allowed to delete commissions (workspace owners and admins by default) see the button. A commission that has already been paid can be deleted only by the workspace owner (the top role): its payments are removed too, so the paid amount goes back to the bank or cash account it came from. Commission paid through a payslip cannot be deleted.', where: 'Menu > Commissions' },
     ],
   },
   {

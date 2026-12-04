@@ -268,7 +268,7 @@ export function AgentDetail() {
 
 // ---------------------------------------------------------------- Commissions
 export function Commissions() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const toast = useToast();
   const { agents, treasury } = useLookups();
   const [f, setF] = useState({ status: '', agent_id: '' });
@@ -311,12 +311,17 @@ export function Commissions() {
           { name: 'method', label: 'Method', type: 'select', lookup: 'payment_method', allowEmpty: false }, { name: 'date', label: 'Date', type: 'date' }, { name: 'reference_no', label: 'Reference' }]}
         onClose={() => setPaying(null)} onSave={async (b) => { await api.post(`/api/commissions/${paying.id}/pay`, b); toast('Payment recorded', 'ok'); setPaying(null); reload(); }} />}
       {open && <CommissionModal c={open} onClose={() => setOpen(null)} />}
-      {del && <ConfirmDialog danger={!(del.paid_amount > 0)} title={`Delete commission ${del.commission_no}`} confirmLabel={del.paid_amount > 0 ? 'Close' : 'Delete commission'}
-        message={del.paid_amount > 0
-          ? `${money(del.paid_amount)} has already been paid to ${del.agent_name} on this commission, so it cannot be deleted. Payments stay in the books.`
-          : `The ${money(del.amount)} commission for ${del.agent_name} on sale ${del.sale_no} is removed, with its accounting entries, and cannot be brought back. The sale stays as it is.`}
-        onCancel={() => setDel(null)}
-        onConfirm={async () => { if (del.paid_amount > 0) { setDel(null); return; } try { await api.del(`/api/commissions/${del.id}`); toast(`${del.commission_no} deleted`, 'ok'); reload(); } catch (e) { toast(e.message, 'err'); } setDel(null); }} />}
+      {del && (() => {
+        const paid = del.paid_amount > 0, blocked = paid && user?.role !== 'Super Admin';
+        return <ConfirmDialog danger={!blocked} title={`Delete commission ${del.commission_no}`} confirmLabel={blocked ? 'Close' : paid ? 'Delete commission and payments' : 'Delete commission'}
+          message={blocked
+            ? `${money(del.paid_amount)} has already been paid to ${del.agent_name} on this commission. Only the Super Admin can delete a paid commission.`
+            : paid
+              ? `${money(del.paid_amount)} was paid to ${del.agent_name} on this commission. Deleting it also removes those payments from the books, so ${money(del.paid_amount)} goes back to the bank or cash account it was paid from. The sale stays as it is. This cannot be undone.`
+              : `The ${money(del.amount)} commission for ${del.agent_name} on sale ${del.sale_no} is removed, with its accounting entries, and cannot be brought back. The sale stays as it is.`}
+          onCancel={() => setDel(null)}
+          onConfirm={async () => { if (blocked) { setDel(null); return; } try { await api.del(`/api/commissions/${del.id}`); toast(`${del.commission_no} deleted`, 'ok'); reload(); } catch (e) { toast(e.message, 'err'); } setDel(null); }} />;
+      })()}
     </div>
   );
 }

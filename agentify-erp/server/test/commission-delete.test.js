@@ -1,5 +1,6 @@
 // Commissions could only be cancelled, never deleted. A commission with no payments can now be deleted (with its
-// approval journal); one that was paid is kept with a plain reason, and only roles with commissions:delete can do it.
+// approval journal) by roles with commissions:delete. A paid one can be deleted only by the Super Admin, with its
+// payments (the money goes back to the account it was paid from); payslip-settled ones are refused.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,7 +11,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'erp-commission-del-'));
 Object.assign(process.env, { ERP_DATA_DIR: dir, ERP_UPLOAD_DIR: path.join(dir, 'uploads'), ERP_DB: path.join(dir, 'test.db'), LOGIN_LIMIT: '1000', ERP_SECRETS_KEY: 'test-secrets-key-for-commission-delete' });
 
 const { createApp } = await import('../src/index.js');
-const { get, all, val } = await import('../src/db.js');
+const { get, all, val, run } = await import('../src/db.js');
 
 let server, base;
 before(() => new Promise((res) => { server = createApp().listen(0, () => { base = `http://localhost:${server.address().port}`; res(); }); }));
@@ -26,11 +27,13 @@ const session = () => {
 };
 const admin = session();
 const agent = session();
+const admin2 = session();
 const balance = () => val('SELECT COALESCE(SUM(debit),0)-COALESCE(SUM(credit),0) FROM journal_lines');
 
 test('sign in', async () => {
   assert.equal((await admin('POST', '/api/auth/login', { identifier: 'admin@expertdevelopers.pk', password: 'Demo@12345' })).status, 200);
   assert.equal((await agent('POST', '/api/auth/login', { identifier: 'agent1@expertdevelopers.pk', password: 'Demo@12345' })).status, 200);
+  assert.equal((await admin2('POST', '/api/auth/login', { identifier: 'admin.demo@expertdevelopers.pk', password: 'Demo@12345' })).status, 200);
 });
 
 test('a sales agent cannot delete commissions', async () => {
@@ -39,14 +42,43 @@ test('a sales agent cannot delete commissions', async () => {
   assert.ok(get('SELECT id FROM commissions WHERE id=?', c.id));
 });
 
-test('a paid commission is kept with a clear reason', async () => {
+test('an Admin (not Super Admin) cannot delete a paid commission', async () => {
   const c = get('SELECT * FROM commissions WHERE paid_amount>0 ORDER BY id LIMIT 1');
   assert.ok(c, 'demo data has a paid commission');
-  const r = await admin('DELETE', `/api/commissions/${c.id}`);
+  const r = await admin2('DELETE', `/api/commissions/${c.id}`);
   assert.equal(r.status, 400, JSON.stringify(r.data));
   assert.match(r.data.error, /cannot be deleted because .* already been paid/);
-  assert.match(r.data.error, new RegExp(c.commission_no));
+  assert.match(r.data.error, /Only the Super Admin/);
   assert.ok(get('SELECT id FROM commissions WHERE id=?', c.id));
+});
+
+test('a commission paid through a payslip is kept with a clear reason', async () => {
+  const c = get('SELECT * FROM commissions WHERE paid_amount>0 ORDER BY id LIMIT 1');
+  const p = get('SELECT * FROM commission_payments WHERE commission_id=? ORDER BY id LIMIT 1', c.id);
+  run("UPDATE commission_payments SET reference_no='Payroll 2026-11' WHERE id=?", p.id);
+  const r = await admin('DELETE', `/api/commissions/${c.id}`);
+  assert.equal(r.status, 400, JSON.stringify(r.data));
+  assert.match(r.data.error, /payslip for 2026-11/);
+  assert.ok(get('SELECT id FROM commissions WHERE id=?', c.id));
+  run('UPDATE commission_payments SET reference_no=? WHERE id=?', p.reference_no, p.id);
+});
+
+test('the Super Admin deletes a paid commission with its payments; the money returns to the account', async () => {
+  const c = get('SELECT * FROM commissions WHERE paid_amount>0 ORDER BY id LIMIT 1');
+  const pays = all('SELECT * FROM commission_payments WHERE commission_id=?', c.id);
+  assert.ok(pays.length);
+  const acc = pays[0].account_id;
+  const accBal = () => val('SELECT COALESCE(SUM(debit),0)-COALESCE(SUM(credit),0) FROM journal_lines WHERE account_id=?', acc);
+  const before = accBal(), total = balance();
+  const r = await admin('DELETE', `/api/commissions/${c.id}`);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.payments_removed, pays.length);
+  assert.equal(get('SELECT id FROM commissions WHERE id=?', c.id), undefined);
+  assert.equal(val('SELECT COUNT(*) FROM commission_payments WHERE commission_id=?', c.id), 0);
+  for (const p of pays) assert.equal(get('SELECT id FROM journals WHERE id=?', p.journal_id), undefined);
+  assert.equal(accBal(), before + pays.filter((p) => p.account_id === acc).reduce((a, p) => a + p.amount, 0), 'paid amount back on the account');
+  assert.equal(balance(), total, 'books stay balanced');
+  assert.ok(get('SELECT id FROM sales WHERE id=?', c.sale_id), 'the sale stays');
 });
 
 test('an approved, unpaid commission is deleted with its accounting entry', async () => {
