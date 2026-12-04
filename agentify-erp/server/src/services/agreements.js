@@ -226,6 +226,29 @@ export function createAgreement(kind, recordId, body, req) {
   return agreementById(id);
 }
 
+/**
+ * An agreement made outside the system (the government e-stamp agreement the parties already signed): the scan is already in
+ * the lease's or deal's Documents; this records it as a signed agreement with its date, e-stamp number and validity.
+ */
+export function fileExistingAgreement(kind, recordId, body, req) {
+  if (!AGREEMENT_KINDS.includes(kind)) throw bad('Unknown agreement type');
+  assertRecord(kind, recordId);
+  const et = kind === 'rent' ? 'lease' : 'deal';
+  const doc = get('SELECT id, name FROM documents WHERE id=? AND entity_type=? AND entity_id=?', int(body?.document_id), et, recordId);
+  if (!doc) throw bad('Upload the scan of the agreement first');
+  const date = isDay(body?.agreement_date) ? body.agreement_date : today();
+  const e = body?.estamp && typeof body.estamp === 'object' ? body.estamp : {};
+  if (e.valid_until && !isDay(e.valid_until)) throw bad('The e-stamp validity date is not a valid date');
+  if (e.issue_date && !isDay(e.issue_date)) throw bad('The e-stamp issue date is not a valid date');
+  const data = { kind, external: true, note: clean(body?.note, 300), estamp: { no: clean(e.no, 60), psid: clean(e.psid, 60), amount: e.amount === '' || e.amount == null ? '' : money0(e.amount), issue_date: e.issue_date || '', valid_until: e.valid_until || '', applicant: '' }, witnesses: [] };
+  const no = nextNo('AGREEMENT', kind === 'rent' ? 'TA' : 'AS');
+  const id = Number(run(`INSERT INTO agreements(agreement_no,kind,lease_id,deal_id,status,agreement_date,estamp_no,estamp_valid_until,data,signed_at,signed_by,signed_doc_id,created_by,created_at)
+    VALUES(?,?,?,?,'signed',?,?,?,?,?,?,?,?,?)`, no, kind, kind === 'rent' ? recordId : null, kind === 'sale' ? recordId : null, date, data.estamp.no || null, data.estamp.valid_until || null,
+  JSON.stringify(data), now(), req.user.id, doc.id, req.user?.id ?? null, now()).lastInsertRowid);
+  audit(req, 'Filed existing agreement', et, recordId, `${no} (${doc.name})${data.estamp.no ? ` e-stamp ${data.estamp.no}` : ''}`);
+  return agreementById(id);
+}
+
 export function updateAgreement(id, body, req) {
   const a = agreementById(id);
   if (!a) throw notFound('Agreement not found');
@@ -533,6 +556,7 @@ function renderLang(doc, a, lang, b) {
 
 /** The agreement as one A4 PDF: English, Urdu, or English followed by Urdu. Draft and cancelled copies are marked. */
 export function sendAgreementPdf(res, a, langParam) {
+  if (a.data.external) throw bad('This agreement was made outside the system; open its scan in Documents');
   const b = brand();
   const langs = langParam && LANGS.includes(langParam) ? langParam : a.data.lang || 'en';
   const list = langs === 'both' ? ['en', 'ur'] : [langs];

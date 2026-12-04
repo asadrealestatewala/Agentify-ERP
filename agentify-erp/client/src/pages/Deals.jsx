@@ -9,6 +9,7 @@ import { PaymentFields, emptyPayment } from './Receipts.jsx';
 import CustomerPicker from '../components/CustomerPicker.jsx';
 import PropertyPicker from '../components/PropertyPicker.jsx';
 import AgreementPanel from '../components/AgreementPanel.jsx';
+import { DocumentsPanel } from '../components/Uploaders.jsx';
 
 /* Brokerage deals (v1.171): token (refundable) -> bayana (token included) -> close sale -> pay the seller. Server: services/deals.js */
 
@@ -23,6 +24,7 @@ const DeadlinePill = ({ d }) => {
   const tone = !open ? '' : n < 0 ? 'red' : n <= 7 ? 'amber' : 'grey';
   return <span className={`pill ${tone}`} title={n < 0 ? `${-n} days overdue` : `${n} days left`}>{date(d.balance_due_date)}{open ? (n < 0 ? ` · ${-n}d late` : ` · ${n}d`) : ''}</span>;
 };
+const DEAL_DOCS = ['Agreement to sell (signed)', 'E-stamp paper', 'Seller title documents', 'Seller CNIC', 'Buyer CNIC', 'Transfer letter', 'Payment proof', 'Other'];
 const StagePill = ({ s }) => <span className={`pill ${STAGE[s]?.tone || ''}`}>{STAGE[s]?.label || s}</span>;
 const Box = ({ l, v, tone, hint }) => <div className="sum-box"><div className="l">{l}</div><div className={`v ${tone || ''}`}>{v}</div>{hint && <div className="muted" style={{ fontSize: 12 }}>{hint}</div>}</div>;
 
@@ -284,6 +286,8 @@ export function DealDetail() {
       <DealTerms d={d} meta={meta} canEdit={agentOk && d.status !== 'cancelled'} onSaved={setD} />
       <div style={{ height: 12 }} />
       <AgreementPanel kind="sale" recordId={d.id} docCategory="Agreement to sell (signed)" assurances={meta?.assurances} />
+      <div style={{ height: 12 }} />
+      <Card title="Documents"><DocumentsPanel entityType="deal" entityId={d.id} canEdit={can('sales', 'edit')} categories={DEAL_DOCS} /></Card>
 
       {open === 'more' && <MoneyModal title={d.status === 'token' ? 'Add to token' : 'Add to bayana'} okLabel="Record" onClose={() => setOpen(null)} onSave={post('money', 'Recorded')} />}
       {open === 'confirm' && <MoneyModal title="Confirm bayana" label="Extra bayana received now (0 if none)" okLabel="Confirm bayana" onClose={() => setOpen(null)}

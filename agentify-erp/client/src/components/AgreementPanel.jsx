@@ -123,6 +123,44 @@ function AgreementForm({ kind, recordId, start, editing, urdu, assurances, onClo
   );
 }
 
+
+/** File an agreement made outside the system (the signed government e-stamp agreement): scan + date + e-stamp details. */
+function ExistingForm({ kind, recordId, docCategory, onClose, onSaved }) {
+  const toast = useToast();
+  const pk = getRegion()?.isPK !== false;
+  const [f, setF] = useState({ agreement_date: '', no: '', psid: '', amount: '', issue_date: '', valid_until: '', note: '' });
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const save = async () => {
+    setBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append('entity_type', kind === 'rent' ? 'lease' : 'deal'); fd.append('entity_id', recordId); fd.append('category', docCategory); fd.append('files', file);
+      const up = await api.upload('/api/documents', fd);
+      const a = await api.post('/api/agreements/existing', { [kind === 'rent' ? 'lease_id' : 'deal_id']: recordId, document_id: up.ids[0], agreement_date: f.agreement_date || undefined, note: f.note,
+        estamp: { no: f.no, psid: f.psid, amount: f.amount, issue_date: f.issue_date, valid_until: f.valid_until } });
+      toast(`${a.agreement_no} filed. The scan is in Documents.`, 'ok'); onSaved();
+    } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
+  };
+  return (
+    <Modal title="File an existing agreement" onClose={onClose}
+      footer={<><button className="btn" onClick={onClose}>Close</button><button className="btn primary" disabled={busy || !file} onClick={save}>{busy ? 'Saving…' : 'File agreement'}</button></>}>
+      <p className="muted" style={{ marginTop: 0 }}>For an agreement already signed on {pk ? 'e-stamp paper' : 'stamp paper'} outside the system. Upload the scan (PDF or photo); it is filed in Documents and shown here as signed.</p>
+      <div className="form-grid">
+        <Field label="Scan of the signed agreement" required className="full"><input className="input" type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setFile(e.target.files?.[0] || null)} /></Field>
+        <Field label="Agreement date"><input className="input" type="date" value={f.agreement_date} onChange={set('agreement_date')} /></Field>
+        <Field label={pk ? 'E-stamp number' : 'Stamp / registration ref.'}><input className="input" value={f.no} onChange={set('no')} placeholder={pk ? 'ICT-…' : ''} /></Field>
+        {pk && <Field label="PSID"><input className="input" value={f.psid} onChange={set('psid')} /></Field>}
+        <Field label="Stamp value"><input className="input" type="number" min="0" value={f.amount} onChange={set('amount')} /></Field>
+        <Field label="Issue date"><input className="input" type="date" value={f.issue_date} onChange={set('issue_date')} /></Field>
+        <Field label="Valid until"><input className="input" type="date" value={f.valid_until} onChange={set('valid_until')} /></Field>
+        <Field label="Note" className="full"><input className="input" value={f.note} onChange={set('note')} placeholder="For example: prepared by the deed writer at F-8 courts" /></Field>
+      </div>
+    </Modal>
+  );
+}
+
 /** The agreements of one lease or deal. `docCategory` is the Documents category the signed scan is filed under. */
 export default function AgreementPanel({ kind, recordId, docCategory, assurances, onChange }) {
   const toast = useToast();
@@ -131,6 +169,7 @@ export default function AgreementPanel({ kind, recordId, docCategory, assurances
   const [form, setForm] = useState(null);
   const fileRef = useRef(null);
   const [uploadFor, setUploadFor] = useState(null);
+  const [existing, setExisting] = useState(false);
   if (loading && !data) return <Loading />;
   if (!data) return null;
   const { rows, draft, urdu, can_edit: canEdit } = data;
@@ -158,23 +197,25 @@ export default function AgreementPanel({ kind, recordId, docCategory, assurances
   const LANG = { en: 'English', ur: 'Urdu', both: 'English + Urdu' };
   return (
     <Card title={kind === 'rent' ? 'Tenancy agreement' : 'Agreement to sell'} flush
-      actions={canEdit ? <button className="btn primary sm" data-tour={kind === 'rent' ? 'rent-agreement' : 'deal-agreement'} onClick={() => setForm({ start: draft })}><Icon name="file" size={13} />Prepare agreement</button> : null}>
+      actions={canEdit ? <><button className="btn sm" onClick={() => setExisting(true)}><Icon name="upload" size={13} />File existing agreement</button><button className="btn primary sm" data-tour={kind === 'rent' ? 'rent-agreement' : 'deal-agreement'} onClick={() => setForm({ start: draft })}><Icon name="file" size={13} />Prepare agreement</button></> : null}>
       <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" style={{ display: 'none' }} onChange={(e) => upload([...e.target.files])} />
       {!rows.length ? <Empty icon="file" title="No agreement yet" hint={`Prepare it from the ${kind === 'rent' ? 'lease' : 'deal'}, print it${urdu ? ' (English, Urdu or both)' : ''}, get it signed and upload the signed copy.`} /> : (
         <div className="table-wrap"><table className="t">
           <thead><tr><th>Agreement</th><th>Date</th><th>{urdu ? 'E-stamp' : 'Stamp ref.'}</th><th>Witnesses</th><th>Status</th><th /></tr></thead>
           <tbody>{rows.map((a) => <tr key={a.id}>
-            <td className="mono">{a.agreement_no}</td><td>{date(a.agreement_date)}</td>
+            <td className="mono">{a.agreement_no}{a.data.external && <div className="muted" style={{ fontSize: 12, fontFamily: 'inherit' }}>Made outside{a.data.note ? `: ${a.data.note}` : ''}</div>}</td><td>{date(a.agreement_date)}</td>
             <td>{a.estamp_no || '—'}{a.estamp_valid_until && <div className="muted" style={{ fontSize: 12 }}>valid until {date(a.estamp_valid_until)}</div>} {stampPill(a)}</td>
-            <td>{(a.data.witnesses || []).filter((w) => w.name).map((w) => w.name).join(', ') || <span className="muted">not entered</span>}</td>
+            <td>{(a.data.witnesses || []).filter((w) => w.name).map((w) => w.name).join(', ') || <span className="muted">{a.data.external ? 'on the scan' : 'not entered'}</span>}</td>
             <td><span className={`pill ${STATUS[a.status]?.[0]}`}>{STATUS[a.status]?.[1]}</span>{a.status === 'signed' && a.signed_doc_name && <div className="muted" style={{ fontSize: 12 }}>{a.signed_doc_name}</div>}{a.cancel_reason && <div className="muted" style={{ fontSize: 12 }}>{a.cancel_reason}</div>}</td>
             <td style={{ whiteSpace: 'nowrap' }}>
-              {a.status !== 'cancelled' && langs(a).map((l) => <button key={l} className="btn sm" style={{ marginRight: 4 }} onClick={() => pdf(a, l)}><Icon name="download" size={13} />{LANG[l]}</button>)}
+              {a.data.external && a.signed_doc_id && <a className="btn sm" style={{ marginRight: 4 }} href={`/api/documents/${a.signed_doc_id}/file`} target="_blank" rel="noreferrer"><Icon name="file" size={13} />View scan</a>}
+              {!a.data.external && a.status !== 'cancelled' && langs(a).map((l) => <button key={l} className="btn sm" style={{ marginRight: 4 }} onClick={() => pdf(a, l)}><Icon name="download" size={13} />{LANG[l]}</button>)}
               {canEdit && a.status === 'draft' && <button className="btn sm" style={{ marginRight: 4 }} onClick={() => setForm({ start: { ...a.data, agreement_date: a.agreement_date }, editing: a })}>Edit</button>}
               {canEdit && a.status === 'draft' && <button className="btn sm primary" style={{ marginRight: 4 }} onClick={() => { setUploadFor(a); fileRef.current?.click(); }}>Upload signed copy</button>}
               {canEdit && a.status !== 'cancelled' && <button className="btn sm ghost danger" onClick={() => cancel(a)}>Cancel</button>}
             </td></tr>)}</tbody>
         </table></div>)}
+      {existing && <ExistingForm kind={kind} recordId={recordId} docCategory={docCategory} onClose={() => setExisting(false)} onSaved={() => { setExisting(false); reload(); onChange?.(); }} />}
       {form && <AgreementForm kind={kind} recordId={recordId} start={form.start} editing={form.editing} urdu={urdu} assurances={assurances || draft.assurance_list}
         onClose={() => setForm(null)} onSaved={() => { setForm(null); reload(); }} />}
     </Card>

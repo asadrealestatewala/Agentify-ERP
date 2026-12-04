@@ -116,6 +116,7 @@ export const GUIDES = {
       'Enter the e-stamp number, PSID, value, issue date and valid-until date, and the two witnesses (name, S/O, CNIC, address). Add any extra clause, one per line.',
       'Choose English, Urdu or both, and Our letterhead or E-stamp paper (the top of page 1 is left blank for the stamp). Press Prepare agreement, then download the PDF and print it.',
       'After both parties and the witnesses sign and put their thumbs, press Upload signed copy. The scan is filed in Documents and the agreement shows Signed and can no longer be edited.',
+      'If the agreement was already made and signed on government e-stamp paper (for example by a deed writer), press File existing agreement instead: upload the scan and enter the date and e-stamp number. It is filed in Documents and shown as signed.',
       'On a deal, set Deadline and penalties: balance and transfer date, buyer backs out (bayana forfeited or refunded), seller refuses (pays double, or another multiple), who pays the transfer fee and taxes, and the seller\'s title document. Tick the seller\'s assurances as you check them.',
       'On a lease, set the notice period and the police registration status (pending, submitted, registered) with the police station and receipt number.',
     ],

@@ -3,7 +3,7 @@ import { hasPerm, requireStaff } from '../rbac.js';
 import { asyncH, bad, int } from '../util.js';
 import { assertDealAccess } from '../services/deals.js';
 import {
-  agreementDraft, listAgreements, createAgreement, updateAgreement, markSigned, cancelAgreement, agreementById, sendAgreementPdf, assertAgreementAccess,
+  agreementDraft, listAgreements, createAgreement, fileExistingAgreement, updateAgreement, markSigned, cancelAgreement, agreementById, sendAgreementPdf, assertAgreementAccess,
 } from '../services/agreements.js';
 import { currentRegion } from '../regions/runtime.js';
 
@@ -36,6 +36,11 @@ r.post('/', asyncH((req, res) => {
   const [kind, id] = target(req.body || {});
   guard(req, kind, id, true);
   res.status(201).json(createAgreement(kind, id, req.body || {}, req));
+}));
+r.post('/existing', asyncH((req, res) => {
+  const [kind, id] = target(req.body || {});
+  guard(req, kind, id, true);
+  res.status(201).json(fileExistingAgreement(kind, id, req.body || {}, req));
 }));
 r.get('/:id(\\d+)', asyncH((req, res) => res.json(load(req))));
 r.put('/:id(\\d+)', asyncH((req, res) => { load(req, true); res.json(updateAgreement(int(req.params.id), req.body || {}, req)); }));

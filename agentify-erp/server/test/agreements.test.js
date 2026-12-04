@@ -73,6 +73,12 @@ test('tenancy agreement from a lease: prefilled, e-stamp + witnesses, English an
   const s = ok(await w.post(`/api/agreements/${a.id}/signed`, { document_id: up.ids[0] }));
   assert.equal(s.status, 'signed'); assert.equal(s.signed_doc_id, up.ids[0]);
   assert.equal((await w.put(`/api/agreements/${a.id}`, { place: 'X' })).status, 400, 'signed agreements are locked');
+  // an agreement already signed on government e-stamp paper outside the system: file the scan with its e-stamp details
+  assert.equal((await w.post('/api/agreements/existing', { lease_id: l.id, document_id: 999 })).status, 400);
+  const up2 = ok(await w.upload('lease', l.id), 201);
+  const ex = ok(await w.post('/api/agreements/existing', { lease_id: l.id, document_id: up2.ids[0], agreement_date: '2026-10-28', estamp: { no: 'ICT-OUTSIDE1', valid_until: '2026-11-12' }, note: 'deed writer' }), 201);
+  assert.equal(ex.status, 'signed'); assert.equal(ex.data.external, true); assert.equal(ex.estamp_no, 'ICT-OUTSIDE1'); assert.equal(ex.signed_doc_id, up2.ids[0]);
+  assert.equal((await w.get(`/api/agreements/${ex.id}/pdf`)).status, 400, 'no generated PDF for an outside agreement');
   const c = ok(await w.post(`/api/agreements/${a.id}/cancel`, { reason: 'renewed' }));
   assert.equal(c.status, 'cancelled');
   // lease edit keeps the new fields
@@ -102,6 +108,8 @@ test('agreement to sell from a deal: deadline, penalties, assurances checklist, 
   const a = ok(await w.post('/api/agreements', { ...dr, deal_id: d.id, place: 'Islamabad', estamp: { no: 'ICT-TEST0002', valid_until: iso(3) } }), 201);
   assert.match(a.agreement_no, /^AS-/);
   isPdf(await w.get(`/api/agreements/${a.id}/pdf?lang=both`));
+  const dup = ok(await w.upload('deal', d.id), 201);
+  ok(await w.post('/api/agreements/existing', { deal_id: d.id, document_id: dup.ids[0], estamp: { no: 'ICT-OUTSIDE2' } }), 201);
   // the words
   const { numberWords } = await import('../src/services/agreements.js');
   assert.equal(numberWords(6_600_000), 'Six Million Six Hundred Thousand');
