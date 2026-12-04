@@ -22,6 +22,7 @@ import { WHATSAPP_SCHEMA } from './whatsappSchema.js';
 import { RENTAL_SCHEMA } from './rentalSchema.js';
 import { DELETE_REQUEST_SCHEMA } from './deleteRequestSchema.js';
 import { DEAL_SCHEMA } from './dealSchema.js';
+import { BILL_SCHEMA } from './billSchema.js';
 import { now } from './util.js';
 import { als, currentContext, currentTenant } from './context.js';
 
@@ -46,7 +47,7 @@ export function openDb(file, tenant = null) {
   h.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
   handles.set(abs, h);
   try {
-    als.run({ tenant, db: h }, () => { db.exec(SCHEMA); db.exec(CONSTRUCTION_SCHEMA); db.exec(IDENTITY_SCHEMA); db.exec(MORTGAGE_SCHEMA); db.exec(DOCUMENTS_SCHEMA); db.exec(INTEGRATIONS_SCHEMA); db.exec(ONBOARDING_SCHEMA); db.exec(FIELD_SCHEMA); db.exec(GATEWAYS_SCHEMA); db.exec(EMAIL_SCHEMA); db.exec(LEAD_SCHEMA); db.exec(WHATSAPP_SCHEMA); db.exec(CREATIVE_SCHEMA); migrate(); db.exec(DEVELOPER_SCHEMA); db.exec(ALLOTMENT_SCHEMA); db.exec(RENTAL_SCHEMA); db.exec(DELETE_REQUEST_SCHEMA); db.exec(DEAL_SCHEMA); backfillIds(); try { syncRegionLookups(); } catch { /* lists are a convenience; never block opening the workspace */ } });
+    als.run({ tenant, db: h }, () => { db.exec(SCHEMA); db.exec(CONSTRUCTION_SCHEMA); db.exec(IDENTITY_SCHEMA); db.exec(MORTGAGE_SCHEMA); db.exec(DOCUMENTS_SCHEMA); db.exec(INTEGRATIONS_SCHEMA); db.exec(ONBOARDING_SCHEMA); db.exec(FIELD_SCHEMA); db.exec(GATEWAYS_SCHEMA); db.exec(EMAIL_SCHEMA); db.exec(LEAD_SCHEMA); db.exec(WHATSAPP_SCHEMA); db.exec(CREATIVE_SCHEMA); migrate(); db.exec(DEVELOPER_SCHEMA); db.exec(ALLOTMENT_SCHEMA); db.exec(RENTAL_SCHEMA); db.exec(DELETE_REQUEST_SCHEMA); db.exec(DEAL_SCHEMA); db.exec(BILL_SCHEMA); backfillIds(); try { syncRegionLookups(); } catch { /* lists are a convenience; never block opening the workspace */ } });
   } catch (e) { handles.delete(abs); h.close(); throw e; }
   return h;
 }

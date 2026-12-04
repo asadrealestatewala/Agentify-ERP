@@ -212,6 +212,34 @@ export const GUIDES = {
     ],
     internal: ['POST /api/site-admin/ai-edit (services/siteAiEdit.js): Claude via services/anthropicGateway.js (platform key anthropic_api_key, models claude-sonnet-5-5 edit / claude-opus-5-5 redesign), gated by aiGate (feature website_ai), ledger provider anthropic. Output is cleaned: known blocks only, internal links, own-library pictures (asset:ID, gen:key), facts must appear in the owner message or site, contrast check on primary/dark. Pictures: POST /api/site-admin/ai-edit/picture (Gemini, feature creative_post, 3 credits, free backup via FreeLLMAPI). Favicon: config brand.favicon, applied in client/src/site/siteCore.jsx useTitle.'],
   },
+  'recurring-bills': {
+    title: 'Recurring bills and due reminders (internet, utilities, SIM packages, salaries)', since: 'v1.174', module: 'Accounting',
+    who: 'Owners, admins and accounts staff who pay the office bills; anyone picked to get the reminders',
+    keywords: ['recurring bill', 'recurring expense', 'bill reminder', 'due reminder', 'payable', 'internet bill', 'electricity bill', 'utility', 'utilities', 'sim package', 'mobile package', 'groceries', 'salary day', 'salaries due', 'monthly expense', 'due date', 'standing bill', 'subscription'],
+    steps: [
+      'Open Accounting > Recurring Bills and press Add bill.',
+      'Choose "A bill or expense" (internet, electricity, SIM packages, groceries, rent you pay) or "Salaries (from Payroll)".',
+      'Type the name, who you pay and the amount. For bills that change every month, like electricity, tick "Amount changes every time".',
+      'Pick how often (every month, every few months, every 3 months, every year or every week) and the day it is due, for example the 1st, the 5th or the last day of the month. Set when it starts and, if it stops, an end date or a number of times.',
+      'Choose how many days before to be reminded and who gets the reminders: everyone who can see expenses, or people you pick by name. Reminders come in the bell, on the phone app, and by e-mail where e-mail notifications are on; again on the due date and then once a week while unpaid.',
+      'Optionally turn on "Make a draft voucher when it comes due" and pick the expense account: a draft expense voucher is ready for you each time.',
+      'When you pay, open the Coming up tab and press Pay. Enter the amount and the cash or bank account; the expense voucher is approved and paid in one step. Already entered it by hand? Choose "Already entered as a voucher" and type its number.',
+      'For salaries, pay as usual in HRM > Salary (Payroll). The reminder ticks itself off once every payslip for that month is paid, or press Mark done.',
+    ],
+    limits: [
+      'Paying needs the right to approve expenses. Adding and editing bills needs the right to create or edit in Accounting.',
+      'Due dates before the day you add a bill are not created, so you are not reminded about old months.',
+      'A bill that already has payments cannot be deleted; press Stop to end its reminders and keep its history.',
+      'Reminders go to staff in the app, push and e-mail. WhatsApp reminders for bills are not available yet.',
+      'The Salaries amount is an estimate from the monthly salary of active employees; Payroll books the real figures.',
+    ],
+    faq: [
+      { q: 'The bill was waived or paid in advance this month.', a: 'In Coming up press Skip on that date and give a reason. Later dates are not affected.' },
+      { q: 'The due day is 31 but the month has 30 days.', a: 'It falls on the last day of that month. You can also pick "Last day of the month".' },
+      { q: 'I paid it from Expense Vouchers instead.', a: 'Press Pay on the due and choose "Already entered as a voucher", then type the voucher number. If the draft voucher made for the bill was paid, the due is marked paid by itself.' },
+    ],
+    internal: ['Tables recurring_bills + recurring_bill_dues (server/src/billSchema.js), service services/recurringBills.js (occurrences, runBillTick in the 30-minute tenant-jobs tick, payDue via createVoucher/submit/approve/payVoucher). Routes /api/accounting/bills*. Notifications type bill/overdue with dedupe bill-<dueId>-soon|today|late-<week>. Due rows are only created from max(start_date, created_at date) up to today+remind_days. Salaries kind: period = previous or same month; auto-done when every payroll row for that period is paid.'],
+  },
   'form-drafts': {
     title: 'Switch to something urgent without losing a half-filled form (Drafts)', since: 'v1.170', module: 'Accounting',
     who: 'Everyone who adds journal entries, receipts, expense vouchers, sales, properties, leads/contacts or leases',
@@ -261,7 +289,7 @@ export const GUIDES = {
       { q: 'Should I delete an asset that broke or was lost?', a: 'No. Press Details, set Status to Retired and save, so the record and its history stay. Delete is for an asset entered by mistake or twice.' },
       { q: 'Deleting a tenant: does it delete the property or the owner?', a: 'No. The tenant\'s leases go (their rent payments are voided first). The property and the owner stay; only the lease that tied them is removed.' },
     ],
-    internal: ['Assets (v1.174): kind asset (perm hrm or accounting, services/deleteLinks.js assetPlan/removeAsset); DELETE /api/staff/assets/:id returns { linked } when held, voucher-linked or with assigned/returned history. voidVoucher still refuses while assets link to the voucher.', 'GET /api/delete-links/:kind/:id (contact|property|lease|asset) lists groups/items with blocked reasons (services/deleteLinks.js). POST /api/delete-links/:kind/:id/force {confirm} is Super Admin only, one transaction: sales cancel+purgeSale (void receipts dropped with their reversal journal), leases: voidRentPayment + voidOwnerEntry then purgeLeaseRows, owner leases unlinked (refused while ownerHeld != 0 or active owner entries), letters/estimates/bundles deleted; audit "Deleted <noun> with linked records". DELETE routes return { linked: {kind,id} } when blocked. Requests: table delete_requests, /api/delete-requests (create needs edit or delete on the area; approve/reject Super Admin; notify type delete_request).'],
+    internal: ['Assets (v1.175): kind asset (perm hrm or accounting, services/deleteLinks.js assetPlan/removeAsset); DELETE /api/staff/assets/:id returns { linked } when held, voucher-linked or with assigned/returned history. voidVoucher still refuses while assets link to the voucher.', 'GET /api/delete-links/:kind/:id (contact|property|lease|asset) lists groups/items with blocked reasons (services/deleteLinks.js). POST /api/delete-links/:kind/:id/force {confirm} is Super Admin only, one transaction: sales cancel+purgeSale (void receipts dropped with their reversal journal), leases: voidRentPayment + voidOwnerEntry then purgeLeaseRows, owner leases unlinked (refused while ownerHeld != 0 or active owner entries), letters/estimates/bundles deleted; audit "Deleted <noun> with linked records". DELETE routes return { linked: {kind,id} } when blocked. Requests: table delete_requests, /api/delete-requests (create needs edit or delete on the area; approve/reject Super Admin; notify type delete_request).'],
   },
   'delete-test-records': {
     title: 'Delete test or wrongly entered sales, plots and projects', since: 'v1.126', module: 'Sales',

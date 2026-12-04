@@ -6,12 +6,21 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
-    version: 'v1.174', date: '2026-12-04', title: 'Delete an asset from Assets & inventory',
+    version: 'v1.175', date: '2026-12-04', title: 'Delete an asset from Assets & inventory',
     items: [
       { text: 'Assets now have a Delete button, in the list and in the asset\'s own window. An asset that nobody holds, with no purchase voucher and no assignment history, is deleted after a quick confirm.', where: 'Menu > Assets & inventory', guide: 'delete-linked-records' },
       { text: 'If the asset is held by an employee, was bought on an expense voucher or was assigned before, the window "What is it linked to?" opens and shows the holder, the voucher and the history. The workspace owner types the asset number to delete it; anyone else presses Request deletion with a reason.', where: 'Menu > Assets & inventory > Delete', guide: 'delete-linked-records' },
       { text: 'Money is never dropped: a purchase voucher that was approved or paid stays in your accounts. If the purchase never happened, void that voucher afterwards under Expenses and its entries are reversed. A voucher that was never approved is deleted with the asset, so approving it later cannot bring the asset back.', where: 'Menu > Expenses', guide: 'delete-linked-records' },
       { text: 'Asset Details now has a Status: In stock, In repair or Retired. Retire a broken, lost or sold asset to keep it on file with its history instead of deleting it.', where: 'Menu > Assets & inventory > Details', guide: 'delete-linked-records' },
+    ],
+  },
+  {
+    version: 'v1.174', date: '2026-12-04', title: 'Recurring bills with reminders before they are due',
+    items: [
+      { text: 'New Recurring Bills page. Add each bill you pay again and again once: internet, electricity, gas, water, SIM and mobile packages, groceries, software or rent you pay, with who you pay, the amount (or "changes every time") and the day it is due, for example the 1st, the 5th or the last day of the month. It can repeat every month, every few months, every 3 months, every year or every week, with a start date and an optional end date or number of times.', where: 'Accounting > Recurring Bills', guide: 'recurring-bills' },
+      { text: 'Reminders come the number of days before that you choose, on the due date, and once a week while a bill is unpaid. They go to everyone who can see expenses or to the people you pick, in the bell, on the phone app and by e-mail where e-mail notifications are on.', where: 'Accounting > Recurring Bills > Add bill', guide: 'recurring-bills' },
+      { text: 'Press Pay on a due date to record the payment from your cash or bank account: the expense voucher is made, approved and paid in one step, or turn on a draft voucher that is ready each time the bill comes due. Skip a month that was waived, or link a voucher you already entered.', where: 'Accounting > Recurring Bills > Coming up', guide: 'recurring-bills' },
+      { text: 'Add Salaries as a bill to be reminded before pay day. It shows the monthly salary of your active staff and ticks itself off once every payslip for the month is paid in Payroll. The Accounting dashboard now lists the bills due this week.', where: 'Accounting > Recurring Bills; Accounting > Dashboard', guide: 'recurring-bills' },
     ],
   },
   {

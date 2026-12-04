@@ -11,6 +11,7 @@ import { sendPdf } from '../services/pdf.js';
 import { expensePdf } from '../services/voucherPdf.js';
 import { createVoucher, submitVoucher, approveVoucher, rejectVoucher, payVoucher, payVendor, voidVoucher, cleanAssetInfo } from '../services/expenses.js';
 import { projectFinancials } from '../services/projectFinance.js';
+import { listBills, billDetail, createBill, updateBill, deleteBill, upcoming, payDue, skipDue, linkDue, ensureDue, runBillTick, BILL_CATEGORIES, BILL_FREQUENCIES } from '../services/recurringBills.js';
 
 const r = Router();
 r.use(requireStaff);
@@ -323,6 +324,34 @@ r.get('/expenses/:id(\\d+)/pdf', can('accounting', 'view'), asyncH((req, res) =>
   audit(req, 'Downloaded expense voucher PDF', 'expense', e.id, e.voucher_no);
   expensePdf(res, e);
 }));
+/** The due a pay/skip/link call is about: by id (must belong to this bill) or by its due date. */
+const dueFor = (req) => {
+  if (!req.body.due_id) return ensureDue(Number(req.params.id), req.body.due_date);
+  const d = get('SELECT id FROM recurring_bill_dues WHERE id=? AND bill_id=?', req.body.due_id, req.params.id);
+  if (!d) throw notFound();
+  return d;
+};
+// ---------------- Recurring bills & due reminders (internet, utilities, SIM packages, salaries...)
+r.get('/bills', can('accounting', 'view'), asyncH((req, res) => res.json({ rows: listBills(), categories: BILL_CATEGORIES, frequencies: BILL_FREQUENCIES })));
+r.get('/bills/upcoming', can('accounting', 'view'), asyncH((req, res) => res.json(upcoming(req.query.days))));
+r.get('/bills/:id(\\d+)', can('accounting', 'view'), asyncH((req, res) => { const b = billDetail(req.params.id); if (!b) throw notFound(); res.json(b); }));
+r.post('/bills', can('accounting', 'create'), asyncH((req, res) => res.status(201).json({ id: createBill(req.body, req) })));
+r.put('/bills/:id(\\d+)', can('accounting', 'edit'), asyncH((req, res) => { updateBill(Number(req.params.id), req.body, req); res.json({ ok: true }); }));
+r.delete('/bills/:id(\\d+)', can('accounting', 'delete'), asyncH((req, res) => { deleteBill(Number(req.params.id), req); res.json({ ok: true }); }));
+r.post('/bills/:id(\\d+)/pay', can('accounting', 'approve'), asyncH((req, res) => {
+  const due = dueFor(req);
+  res.json(payDue(due.id, req.body, req));
+}));
+r.post('/bills/:id(\\d+)/skip', can('accounting', 'edit'), asyncH((req, res) => {
+  const due = dueFor(req);
+  skipDue(due.id, req.body, req); res.json({ ok: true });
+}));
+r.post('/bills/:id(\\d+)/link', can('accounting', 'edit'), asyncH((req, res) => {
+  const due = dueFor(req);
+  linkDue(due.id, req.body.voucher, req); res.json({ ok: true });
+}));
+r.post('/bills/run', can('accounting', 'edit'), asyncH((req, res) => res.json(runBillTick())));
+
 r.post('/expenses', can('accounting', 'create'), asyncH((req, res) => {
   if (req.body.pay_now && !hasPerm(req.user, 'accounting', 'approve')) throw bad('Approving and paying in one step needs approval permission');
   // all-or-nothing: if the payment is refused (e.g. insufficient funds) no voucher is left behind

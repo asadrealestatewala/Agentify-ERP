@@ -18,6 +18,15 @@ export const TOURS = {
       { target: 'take-tour', title: 'See this again any time', text: 'Press this button whenever you want the tour again.' },
     ],
   },
+  bills: {
+    title: 'Recurring bills tour', guide: 'recurring-bills', version: 1, autostart: true, path: '/accounting/bills',
+    steps: [
+      { target: 'bills-add', title: 'Add a bill once', text: 'Add internet, electricity, SIM packages, groceries or salaries with the day they are due, for example the 1st or the 5th, and how often they repeat.' },
+      { target: 'bills-stats', title: 'What you owe soon', text: 'See what is overdue and what falls due this week and this month.' },
+      { target: 'bills-upcoming', title: 'Coming up', text: 'Every due date in order. Press Pay to pay it from cash or bank; the expense voucher is made for you. Skip a month that was waived.' },
+      { target: 'take-tour', title: 'See this again', text: 'Press this button to replay the tour for the page you are on.' },
+    ],
+  },
   deals: {
     title: 'Token & bayana tour', guide: 'brokerage-deals', version: 1, autostart: true, path: '/sales/deals',
     steps: [
