@@ -1,8 +1,8 @@
 {
  "/api/sales?limit=200": {
   "status": 200,
-  "sha": "229ed1f3889948ed",
-  "bytes": 4948
+  "sha": "65caca41aff60c54",
+  "bytes": 5508
  },
  "/api/receipts?limit=200": {
   "status": 200,
@@ -106,48 +106,48 @@
  },
  "/api/sales/5": {
   "status": 200,
-  "sha": "6a2655baa94536c3",
-  "bytes": 18923
+  "sha": "94ddd1c086e1f076",
+  "bytes": 19035
  },
  "/api/customers/8/statement": {
   "status": 200,
-  "sha": "76387be718213f07",
-  "bytes": 24537
+  "sha": "cf0f520feb33464a",
+  "bytes": 24761
  },
  "/api/sales/4": {
   "status": 200,
-  "sha": "ab0bf3c40b187511",
-  "bytes": 19305
+  "sha": "1083548244700b9f",
+  "bytes": 19417
  },
  "/api/sales/3": {
   "status": 200,
-  "sha": "ab59e2589666843d",
-  "bytes": 4892
+  "sha": "3171fb301366f152",
+  "bytes": 5004
  },
  "/api/customers/3/statement": {
   "status": 200,
-  "sha": "db94f774e98a6575",
-  "bytes": 5153
+  "sha": "84a14b3bceda8d15",
+  "bytes": 5265
  },
  "/api/sales/2": {
   "status": 200,
-  "sha": "3541385f4c02ffd1",
-  "bytes": 5503
+  "sha": "d3cf6d1bdeba9a51",
+  "bytes": 5615
  },
  "/api/customers/2/statement": {
   "status": 200,
-  "sha": "78f7818a6b9a646c",
-  "bytes": 5021
+  "sha": "84b11cb80f31b8f4",
+  "bytes": 5133
  },
  "/api/sales/1": {
   "status": 200,
-  "sha": "da2e40ef28784fd8",
-  "bytes": 9484
+  "sha": "b8728e338c630261",
+  "bytes": 9596
  },
  "/api/customers/1/statement": {
   "status": 200,
-  "sha": "6b3e651432f0abce",
-  "bytes": 8259
+  "sha": "5a31b501eaad8a12",
+  "bytes": 8371
  },
  "/api/receipts/12": {
   "status": 200,

@@ -1,0 +1,268 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import Icon from '../components/Icon.jsx';
+import { BackLink, Card, CurrencyInput, Empty, Field, Loading, Modal, PageHead, Select, StatusBadge } from '../components/ui.jsx';
+import { api } from '../api.js';
+import { useAuth, useFetch, useLookups, useToast } from '../context.jsx';
+import { date, money, todayPK } from '../format.js';
+import { PaymentFields, emptyPayment } from './Receipts.jsx';
+import CustomerPicker from '../components/CustomerPicker.jsx';
+import PropertyPicker from '../components/PropertyPicker.jsx';
+
+/* Brokerage deals (v1.171): token (refundable) -> bayana (token included) -> close sale -> pay the seller. Server: services/deals.js */
+
+const STAGE = { token: { label: 'Token', tone: 'amber' }, bayana: { label: 'Bayana', tone: 'blue' }, closed: { label: 'Sale closed', tone: 'green' }, cancelled: { label: 'Cancelled', tone: 'red' } };
+const StagePill = ({ s }) => <span className={`pill ${STAGE[s]?.tone || ''}`}>{STAGE[s]?.label || s}</span>;
+const Box = ({ l, v, tone, hint }) => <div className="sum-box"><div className="l">{l}</div><div className={`v ${tone || ''}`}>{v}</div>{hint && <div className="muted" style={{ fontSize: 12 }}>{hint}</div>}</div>;
+
+export function DealList() {
+  const { can } = useAuth();
+  const nav = useNavigate();
+  const [status, setStatus] = useState('');
+  const [q, setQ] = useState('');
+  const { data, error } = useFetch(`/api/deals?status=${status}&q=${encodeURIComponent(q)}`);
+  return (
+    <div>
+      <PageHead title="Token & bayana" sub="Deals where you are the middleman: the token and bayana are held for the client, and only your commission is income">
+        {(can('crm', 'edit') || can('payments', 'create')) && <Link className="btn primary" to="/sales/deals/new" data-tour="deal-new"><Icon name="plus" size={14} />Receive token</Link>}
+      </PageHead>
+      <Card flush>
+        <div className="toolbar">
+          <input className="input" style={{ maxWidth: 280 }} placeholder="Search deal, buyer, seller, property…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div style={{ width: 170 }}><Select value={status} onChange={setStatus} placeholder="Open and closed" options={[{ value: 'token', label: 'Token' }, { value: 'bayana', label: 'Bayana' }, { value: 'closed', label: 'Sale closed' }, { value: 'cancelled', label: 'Cancelled' }, { value: 'all', label: 'All' }]} /></div>
+        </div>
+        {error && <div className="alert err">{error}</div>}
+        {!data ? <Loading /> : !data.rows.length ? <Empty title="No deals yet" hint="Record a token when a client reserves a property. It stays refundable until the bayana is confirmed." /> : (
+          <div className="table-wrap"><table className="t" data-tour="deal-list"><thead><tr><th>Deal</th><th>Property</th><th>Buyer</th><th>Seller</th><th className="num">Token</th><th className="num">Bayana (incl. token)</th><th className="num">Sale price</th><th className="num">Received</th><th className="num">Owed to seller</th><th>Stage</th></tr></thead>
+            <tbody>{data.rows.map((d) => <tr key={d.id} className="click" onClick={() => nav(`/sales/deals/${d.id}`)}>
+              <td>{d.deal_no}</td><td>{d.property_title}</td><td>{d.customer_name}</td><td>{d.seller_name || <span className="muted">not set</span>}</td>
+              <td className="num mono">{money(d.token)}</td><td className="num mono">{d.bayana ? money(d.bayana) : '—'}</td><td className="num mono">{money(d.sale_price)}</td>
+              <td className="num mono">{money(d.received)}</td><td className="num mono">{d.seller_balance ? money(d.seller_balance) : '—'}</td><td><StagePill s={d.status} /></td></tr>)}</tbody></table></div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+export function DealForm() {
+  const [sp] = useSearchParams();
+  const nav = useNavigate();
+  const toast = useToast();
+  const { treasury } = useLookups();
+  const [f, setF] = useState({ contact_id: Number(sp.get('contact')) || '', property_id: Number(sp.get('property')) || '', seller_contact_id: '', stage: 'token', agreed_price: '', token_until: '', deal_notes: '' });
+  const [p, setP] = useState({ ...emptyPayment, payment_type: 'Other' });
+  const [busy, setBusy] = useState(false);
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const setPay = (k, v) => setP((x) => ({ ...x, [k]: v }));
+  const save = async () => {
+    setBusy(true);
+    try { const d = await api.post('/api/deals', { ...f, ...p }); toast(`${d.deal_no}: ${f.stage === 'token' ? 'token' : 'bayana'} recorded, property reserved`, 'ok'); nav(`/sales/deals/${d.id}`); }
+    catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
+  };
+  return (
+    <div>
+      <BackLink to="/sales/deals">Token & bayana</BackLink>
+      <PageHead title="Receive token" sub="The money is held for the client and stays refundable. It is not income." />
+      <Card>
+        <div className="form-grid">
+          <Field label="Buyer (client)" required><CustomerPicker value={f.contact_id} onChange={(v) => set('contact_id', v)} /></Field>
+          <Field label="Property" required hint="Available, or already reserved for this client"><PropertyPicker value={f.property_id} statuses={['available', 'featured', 'reserved']} onChange={(v, prop) => { set('property_id', v); if (prop && !f.agreed_price) set('agreed_price', prop.total_price || ''); }} /></Field>
+          <Field label="Seller (owner)" hint="Can be added later, needed before the sale closes"><CustomerPicker value={f.seller_contact_id} onChange={(v) => set('seller_contact_id', v)} placeholder="Type the owner's name or phone…" /></Field>
+          <Field label="Stage"><Select allowEmpty={false} value={f.stage} onChange={(v) => set('stage', v)} options={[{ value: 'token', label: 'Token (refundable, deal not yet confirmed)' }, { value: 'bayana', label: 'Bayana (deal confirmed)' }]} /></Field>
+          <Field label="Agreed price"><CurrencyInput value={f.agreed_price} onChange={(v) => set('agreed_price', v)} /></Field>
+          {f.stage === 'token' && <Field label="Token valid until"><input className="input" type="date" value={f.token_until} onChange={(e) => set('token_until', e.target.value)} /></Field>}
+          <Field label={f.stage === 'token' ? 'Token amount' : 'Bayana amount'} required><CurrencyInput value={p.amount} onChange={(v) => setPay('amount', v)} /></Field>
+          <Field label="Date"><input className="input" type="date" value={p.date} onChange={(e) => setPay('date', e.target.value)} /></Field>
+        </div>
+        <PaymentFields p={p} set={setPay} treasury={treasury} hideAmount />
+        <Field label="Notes"><textarea className="input" rows={2} value={f.deal_notes} onChange={(e) => set('deal_notes', e.target.value)} /></Field>
+        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn primary" disabled={busy || !f.contact_id || !f.property_id || !p.amount} onClick={save}>{f.stage === 'token' ? 'Record token' : 'Record bayana'}</button></div>
+      </Card>
+    </div>
+  );
+}
+
+/** Small modal with the money fields (method, account, references). */
+function MoneyModal({ title, label = 'Amount', okLabel, onClose, onSave, extra, noAccount, max }) {
+  const { treasury } = useLookups();
+  const [p, setP] = useState({ ...emptyPayment, payment_type: 'Other', amount: max || '' });
+  const [x, setX] = useState({});
+  const [busy, setBusy] = useState(false);
+  const setPay = (k, v) => setP((o) => ({ ...o, [k]: v }));
+  return (
+    <Modal title={title} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Close</button><button className="btn primary" disabled={busy} onClick={async () => { setBusy(true); try { await onSave({ ...p, ...x }); } finally { setBusy(false); } }}>{okLabel}</button></>}>
+      <div className="form-grid">
+        {extra && extra(x, (k, v) => setX((o) => ({ ...o, [k]: v })))}
+        <Field label={label} required hint={max ? `Up to ${money(max)}` : undefined}><CurrencyInput value={p.amount} onChange={(v) => setPay('amount', v)} /></Field>
+        <Field label="Date"><input className="input" type="date" value={p.date} onChange={(e) => setPay('date', e.target.value)} /></Field>
+      </div>
+      {noAccount ? <Field label="Reference"><input className="input" value={p.reference_no} onChange={(e) => setPay('reference_no', e.target.value)} /></Field> : <PaymentFields p={p} set={setPay} treasury={treasury} hideAmount />}
+      <Field label="Notes"><input className="input" value={p.notes} onChange={(e) => setPay('notes', e.target.value)} /></Field>
+    </Modal>
+  );
+}
+
+function CloseModal({ d, types, onClose, onDone }) {
+  const toast = useToast();
+  const [f, setF] = useState({ sale_date: todayPK(), property_value: d.agreed_price || '', commission_buyer: '', commission_seller: '', balance_due: '', num_installments: 1, notes: '', seller_contact_id: d.seller_contact_id || '' });
+  const [charges, setCharges] = useState(types.map((t) => ({ type: t.key, label: t.label, amount: '', keep: t.keep })));
+  const [pv, setPv] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const body = { ...f, charges: charges.filter((c) => Number(c.amount) > 0) };
+  useEffect(() => {
+    if (!f.property_value) { setPv(null); return undefined; }
+    const t = setTimeout(() => api.post('/api/deals/close-preview', body).then(setPv).catch(() => setPv(null)), 250);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line
+  }, [JSON.stringify(body)]);
+  const held = d.figures.held;
+  const balance = pv ? pv.gross_payable - held : 0;
+  return (
+    <Modal size="lg" title="Close sale" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Back</button>
+      <button className="btn primary" data-tour="deal-close-save" disabled={busy || !pv} onClick={async () => { setBusy(true); try { await onDone(body); } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); } }}>Close sale</button></>}>
+      <div className="form-grid">
+        {!d.seller_contact_id && <Field label="Seller (owner)" required><CustomerPicker value={f.seller_contact_id} onChange={(v) => set('seller_contact_id', v)} /></Field>}
+        <Field label="Total value of property" required><CurrencyInput value={f.property_value} onChange={(v) => set('property_value', v)} /></Field>
+        <Field label="Agent commission from buyer" hint="Added on top of the property value"><CurrencyInput value={f.commission_buyer} onChange={(v) => set('commission_buyer', v)} /></Field>
+        <Field label="Agent commission from seller" hint="Taken out of the seller's share"><CurrencyInput value={f.commission_seller} onChange={(v) => set('commission_seller', v)} /></Field>
+        <Field label="Sale date"><input className="input" type="date" value={f.sale_date} onChange={(e) => set('sale_date', e.target.value)} /></Field>
+      </div>
+      <div className="muted" style={{ margin: '12px 0 6px' }}><b>Other charges</b> (fill in only the ones that apply)</div>
+      <table className="t"><thead><tr><th>Charge</th><th className="num">Amount</th><th>Who keeps it</th></tr></thead>
+        <tbody>{charges.map((c, i) => <tr key={c.type}><td>{c.type === 'other' ? <input className="input" value={c.label} onChange={(e) => setCharges((l) => l.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} /> : c.label}</td>
+          <td style={{ width: 180 }}><CurrencyInput value={c.amount} onChange={(v) => setCharges((l) => l.map((x, j) => (j === i ? { ...x, amount: v } : x)))} /></td>
+          <td style={{ width: 220 }}><Select allowEmpty={false} value={c.keep ? 'keep' : 'pass'} onChange={(v) => setCharges((l) => l.map((x, j) => (j === i ? { ...x, keep: v === 'keep' } : x)))} options={[{ value: 'pass', label: 'We pay it on (authority)' }, { value: 'keep', label: 'We keep it (income)' }]} /></td></tr>)}</tbody></table>
+      {pv && (
+        <div className="grid g4" style={{ marginTop: 12 }}>
+          <Box l="Gross payable by buyer" v={money(pv.gross_payable)} hint="Value + commission + charges" />
+          <Box l="Already held (token + bayana)" v={money(held)} />
+          <Box l="Balance the buyer owes" v={money(balance)} tone="warn" />
+          <Box l="Owed to the seller" v={money(pv.seller_gets)} hint={`Your commission ${money(pv.commission)}`} />
+        </div>
+      )}
+      {balance > 0 && <div className="form-grid" style={{ marginTop: 12 }}>
+        <Field label="Balance due on" required><input className="input" type="date" value={f.balance_due} onChange={(e) => set('balance_due', e.target.value)} /></Field>
+        <Field label="Paid in (monthly parts)" hint="1 = all at once on that date"><input className="input" type="number" min={1} value={f.num_installments} onChange={(e) => set('num_installments', e.target.value)} /></Field>
+      </div>}
+      <Field label="Notes"><input className="input" value={f.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
+    </Modal>
+  );
+}
+
+function CancelModal({ d, onClose, onDone }) {
+  const toast = useToast();
+  const { treasury } = useLookups();
+  const held = d.figures.held;
+  const [f, setF] = useState({ refund: held, kept: 0, to_seller: 0, reason: '' });
+  const [p, setP] = useState({ ...emptyPayment, payment_type: 'Refund' });
+  const [busy, setBusy] = useState(false);
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const total = Number(f.refund || 0) + Number(f.kept || 0) + Number(f.to_seller || 0);
+  return (
+    <Modal title="Client backed off: refund or cancel" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Close</button>
+      <button className="btn danger" disabled={busy || total !== held || !f.reason} onClick={async () => { setBusy(true); try { await onDone({ ...p, ...f }); } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); } }}>Cancel deal</button></>}>
+      <p className="muted">{money(held)} is held on this deal. Split it below; the three parts must add up. Only the deduction becomes your income.</p>
+      <div className="form-grid">
+        <Field label="Refund to buyer"><CurrencyInput value={f.refund} onChange={(v) => set('refund', v)} /></Field>
+        <Field label="Deduction we keep"><CurrencyInput value={f.kept} onChange={(v) => set('kept', v)} /></Field>
+        {d.seller_contact_id && <Field label="Pass to seller" hint="e.g. a forfeited bayana"><CurrencyInput value={f.to_seller} onChange={(v) => set('to_seller', v)} /></Field>}
+        <Field label="Reason" required><input className="input" value={f.reason} onChange={(e) => set('reason', e.target.value)} /></Field>
+      </div>
+      {total !== held && <div className="alert warn">Adds up to {money(total)}, needs {money(held)}</div>}
+      {Number(f.refund) > 0 && <PaymentFields p={p} set={(k, v) => setP((x) => ({ ...x, [k]: v }))} treasury={treasury} hideAmount />}
+    </Modal>
+  );
+}
+
+export function DealDetail() {
+  const { id } = useParams();
+  const { can } = useAuth();
+  const toast = useToast();
+  const { data: d0, error, reload } = useFetch(`/api/deals/${id}`);
+  const meta = useFetch('/api/deals/meta').data;
+  const [d, setD] = useState(null);
+  const [open, setOpen] = useState(null);
+  useEffect(() => { if (d0) setD(d0); }, [d0]);
+  if (error) return <div className="alert err">{error}</div>;
+  if (!d) return <Loading />;
+  const f = d.figures;
+  const post = (url, ok) => async (body) => {
+    try { setD(await api.post(`/api/deals/${d.id}/${url}`, body)); toast(ok, 'ok'); setOpen(null); } catch (e) { toast(e.message, 'err'); }
+  };
+  const reverse = async (e) => {
+    const reason = window.prompt(`Reverse ${e.entry_no} (${e.label}, ${money(e.amount)})? Give a reason:`);
+    if (!reason) return;
+    try { setD(await api.post(`/api/deals/entries/${e.id}/reverse`, { reason })); toast('Reversed', 'ok'); } catch (err) { toast(err.message, 'err'); }
+  };
+  const openStage = ['token', 'bayana'].includes(d.status);
+  const agentOk = can('crm', 'edit') || can('payments', 'create');
+  return (
+    <div>
+      <BackLink to="/sales/deals">Token & bayana</BackLink>
+      <PageHead title={<span>{d.deal_no} <StagePill s={d.status} /></span>}
+        sub={<span><Link to={`/properties/${d.property_id}`}>{d.property_title}</Link> · buyer <Link to={`/contacts/${d.contact_id}`}>{d.customer_name}</Link> · seller {d.seller_contact_id ? <Link to={`/contacts/${d.seller_contact_id}`}>{d.seller_name}</Link> : 'not set'}{d.sale_id && <> · sale <Link to={`/sales/${d.sale_id}`}>{d.sale_no}</Link></>}</span>}>
+        {d.status === 'token' && agentOk && <button className="btn" onClick={() => setOpen('more')}>Add to token</button>}
+        {d.status === 'token' && agentOk && <button className="btn primary" data-tour="deal-confirm" onClick={() => setOpen('confirm')}>Confirm bayana</button>}
+        {d.status === 'bayana' && agentOk && <button className="btn" onClick={() => setOpen('more')}>Add to bayana</button>}
+        {openStage && can('sales', 'create') && <button className="btn primary" data-tour="deal-close" onClick={() => setOpen('close')}>Close sale</button>}
+        {openStage && can('payments', 'create') && <button className="btn danger" onClick={() => setOpen('cancel')}>Refund / cancel</button>}
+        {f.seller_balance > 0 && can('payments', 'create') && <button className="btn primary" data-tour="deal-pay-seller" onClick={() => setOpen('payseller')}>Pay seller</button>}
+        {d.status === 'closed' && f.outstanding > 0 && f.seller_balance > 0 && can('payments', 'create') && <button className="btn" onClick={() => setOpen('direct')}>Buyer paid seller directly</button>}
+        {d.status === 'closed' && f.outstanding > 0 && can('payments', 'create') && <Link className="btn" to={`/receipts/new?contact=${d.contact_id}&sale=${d.sale_id}`}>Record buyer payment</Link>}
+        {f.charges_left_to_pay > 0 && can('payments', 'create') && <button className="btn" onClick={() => setOpen('charge')}>Pay a charge on</button>}
+        {d.status === 'cancelled' && can('payments', 'delete') && <button className="btn" onClick={async () => { const r = window.prompt('Reopen this deal? Give a reason:'); if (r) post('reopen', 'Deal reopened')({ reason: r }); }}>Reopen deal</button>}
+      </PageHead>
+
+      <Card title="Deal money">
+        <div className="grid g4" data-tour="deal-figures">
+          <Box l="Token received" v={money(f.token)} hint="Refundable until bayana" />
+          <Box l="Bayana received" v={f.bayana ? money(f.bayana) : '—'} hint={f.bayana ? `Token of ${money(f.token)} included` : 'Not confirmed yet'} />
+          <Box l="Sale price" v={money(f.sale_price)} hint={d.status === 'closed' ? 'Total value of property' : 'Agreed price'} />
+          <Box l="Held for the client" v={money(f.held)} hint="Not income" />
+        </div>
+        {d.status === 'closed' && <div className="grid g4" style={{ marginTop: 10 }}>
+          <Box l="Gross payable" v={money(f.gross_payable)} hint="Value + commission + charges" />
+          <Box l="Received from buyer" v={money(f.received)} tone="pos" />
+          <Box l="Buyer still owes" v={money(f.outstanding)} tone={f.outstanding ? 'warn' : ''} />
+          <Box l="Our commission" v={money(f.commission)} hint={`Buyer ${money(f.commission_buyer)} · seller ${money(f.commission_seller)}`} tone="pos" />
+          <Box l="Charges" v={money(f.charges_total)} hint={`We keep ${money(f.charges_kept)} · to pay on ${money(f.charges_left_to_pay)}`} />
+          <Box l="Owed to seller" v={money(f.seller_owed)} />
+          <Box l="Paid to seller" v={money(f.paid_to_seller + f.paid_direct_to_seller)} hint={f.paid_direct_to_seller ? `${money(f.paid_direct_to_seller)} paid by the buyer directly` : undefined} />
+          <Box l="Seller balance" v={money(f.seller_balance)} tone={f.seller_balance ? 'warn' : ''} hint={f.seller_balance ? `${money(f.payable_to_seller_now)} can be paid now` : undefined} />
+        </div>}
+        {d.status === 'cancelled' && <div className="grid g4" style={{ marginTop: 10 }}>
+          <Box l="Refunded to buyer" v={money(f.refunded)} /><Box l="Deduction kept" v={money(f.kept)} tone="pos" /><Box l="Passed to seller" v={money(f.passed_to_seller)} />
+          <Box l="Seller balance" v={money(f.seller_balance)} />
+        </div>}
+        {d.cancel_reason && <p className="muted">Cancelled: {d.cancel_reason}</p>}
+      </Card>
+      <div style={{ height: 12 }} />
+      <Card title="Money in and out" flush>
+        {!d.entries.length && !d.receipts.length ? <div className="muted" style={{ padding: 16 }}>Nothing recorded yet.</div> : (
+          <table className="t"><thead><tr><th>Ref</th><th>Date</th><th>What</th><th>Account</th><th>Method</th><th className="num">Amount</th><th>Status</th><th /></tr></thead>
+            <tbody>
+              {d.entries.map((e) => <tr key={`e${e.id}`}><td>{e.entry_no}</td><td>{date(e.date)}</td><td>{e.label}{e.charge ? ` (${e.charge})` : ''}{e.notes ? <div className="muted">{e.notes}</div> : null}</td><td>{e.account_name || '—'}</td><td>{e.method || '—'}</td>
+                <td className="num mono">{money(e.amount)}</td><td><StatusBadge status={e.status} /></td>
+                <td>{e.status === 'valid' && can('payments', 'delete') && (['seller_payout', 'charge_paid'].includes(e.kind) || (openStage && ['token', 'bayana'].includes(e.kind))) && <button className="btn sm" onClick={() => reverse(e)}>Reverse</button>}</td></tr>)}
+              {d.receipts.map((r) => <tr key={`r${r.id}`}><td><Link to={`/receipts/${r.id}`}>{r.receipt_no}</Link></td><td>{date(r.date)}</td>
+                <td>{r.account_code === '2680' ? 'Token & bayana applied to the sale' : r.account_code === '2690' ? 'Buyer paid the seller directly' : `Buyer payment (${r.payment_type})`}</td>
+                <td>{r.account_name}</td><td>{r.method}</td><td className="num mono">{money(r.amount)}</td><td><StatusBadge status={r.status} /></td><td /></tr>)}
+            </tbody></table>)}
+      </Card>
+      {d.charges?.length > 0 && <><div style={{ height: 12 }} /><Card title="Charges at close" flush><table className="t"><thead><tr><th>Charge</th><th>Who keeps it</th><th className="num">Amount</th></tr></thead>
+        <tbody>{d.charges.map((c, i) => <tr key={i}><td>{c.label}</td><td>{c.keep ? 'We keep it' : 'Paid on to authority'}</td><td className="num mono">{money(c.amount)}</td></tr>)}</tbody></table></Card></>}
+
+      {open === 'more' && <MoneyModal title={d.status === 'token' ? 'Add to token' : 'Add to bayana'} okLabel="Record" onClose={() => setOpen(null)} onSave={post('money', 'Recorded')} />}
+      {open === 'confirm' && <MoneyModal title="Confirm bayana" label="Extra bayana received now (0 if none)" okLabel="Confirm bayana" onClose={() => setOpen(null)}
+        onSave={(b) => post('confirm', 'Bayana confirmed: the token is now part of it')({ ...b, amount: Number(b.amount) || 0 })}
+        extra={!d.seller_contact_id ? (x, set) => <Field label="Seller (owner)"><CustomerPicker value={x.seller_contact_id} onChange={(v) => set('seller_contact_id', v)} /></Field> : null} />}
+      {open === 'close' && meta && <CloseModal d={d} types={meta.charge_types} onClose={() => setOpen(null)} onDone={async (b) => { setD(await api.post(`/api/deals/${d.id}/close`, b)); toast('Sale closed. Commission recorded.', 'ok'); setOpen(null); reload(); }} />}
+      {open === 'cancel' && <CancelModal d={d} onClose={() => setOpen(null)} onDone={async (b) => { setD(await api.post(`/api/deals/${d.id}/cancel`, b)); toast('Deal cancelled', 'ok'); setOpen(null); }} />}
+      {open === 'payseller' && <MoneyModal title={`Pay seller: ${d.seller_name}`} okLabel="Pay seller" max={f.payable_to_seller_now} onClose={() => setOpen(null)} onSave={post('pay-seller', 'Paid to seller')} />}
+      {open === 'direct' && <MoneyModal title="Buyer paid the seller directly" noAccount okLabel="Record" max={Math.min(f.outstanding, f.seller_balance)} onClose={() => setOpen(null)} onSave={(b) => post('direct-to-seller', 'Recorded. Nothing went through your accounts.')({ ...b, method: 'Other' })} />}
+      {open === 'charge' && <MoneyModal title="Pay a charge on" okLabel="Pay" max={f.charges_left_to_pay} onClose={() => setOpen(null)} onSave={post('pay-charge', 'Charge paid')}
+        extra={(x, set) => <Field label="Charge"><Select allowEmpty={false} value={x.charge || ''} onChange={(v) => set('charge', v)} options={[{ value: '', label: 'Choose…' }, ...d.charges.filter((c) => !c.keep).map((c) => ({ value: c.label, label: c.label }))]} /></Field>} />}
+    </div>
+  );
+}

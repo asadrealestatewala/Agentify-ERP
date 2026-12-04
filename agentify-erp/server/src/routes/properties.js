@@ -342,6 +342,8 @@ r.post('/:id(\\d+)/hold', can('properties', 'edit'), asyncH((req, res) => {
 r.post('/:id(\\d+)/release', can('properties', 'edit'), asyncH((req, res) => {
   const a = setState(req, res, (p) => {
     if (!['on_hold', 'reserved', 'cancelled'].includes(p.status)) throw bad('Property is not on hold, reserved or cancelled');
+    const deal = get("SELECT deal_no FROM deals WHERE property_id=? AND status IN ('token','bayana')", p.id);
+    if (deal) throw bad(`A token or bayana is held on this property (${deal.deal_no}). Refund or cancel the deal under Sales > Token & Bayana instead.`);
     run("UPDATE properties SET status=?, reserved_contact_id=NULL, updated_at=? WHERE id=?", p.published ? 'available' : 'draft', now(), p.id);
     if (p.reserved_contact_id) activity(p.reserved_contact_id, req.user, 'Property reservation released', { detail: p.title });
   });

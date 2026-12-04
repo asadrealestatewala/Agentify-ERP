@@ -33,6 +33,9 @@ const SaleDetail = lazy(() => import('./pages/Sales.jsx').then((m) => ({ default
 const SaleForm = lazy(() => import('./pages/Sales.jsx').then((m) => ({ default: m.SaleForm })));
 const SaleList = lazy(() => import('./pages/Sales.jsx').then((m) => ({ default: m.SaleList })));
 const AllotmentRegister = lazy(() => import('./pages/AllotmentRegister.jsx'));
+const DealList = lazy(() => import('./pages/Deals.jsx').then((m) => ({ default: m.DealList })));
+const DealForm = lazy(() => import('./pages/Deals.jsx').then((m) => ({ default: m.DealForm })));
+const DealDetail = lazy(() => import('./pages/Deals.jsx').then((m) => ({ default: m.DealDetail })));
 const Branding = lazy(() => import('./pages/Branding.jsx'));
 const Goals = lazy(() => import('./pages/Goals.jsx'));
 const SiteApp = lazy(() => import('./site/SiteApp.jsx'));
@@ -359,6 +362,9 @@ export default function App() {
         <Route path="sales" element={G('sales', <SaleList />)} />
         <Route path="sales/construction" element={G('sales', <SaleList kind="construction" />)} />
         <Route path="sales/allotment-letters" element={G('sales', <AllotmentRegister />)} />
+        <Route path="sales/deals" element={G('sales', <DealList />)} />
+        <Route path="sales/deals/new" element={G('sales', <DealForm />)} />
+        <Route path="sales/deals/:id" element={G('sales', <DealDetail />)} />
         <Route path="sales/new" element={G('sales', <SaleForm />, 'create')} />
         <Route path="sales/:id" element={G('sales', <SaleDetail />)} />
         {/* Accounting */}
