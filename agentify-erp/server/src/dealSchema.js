@@ -1,4 +1,4 @@
-// Brokerage deals (v1.170): a refundable token when a property is reserved, bayana (earnest money, token included) once the
+// Brokerage deals (v1.171): a refundable token when a property is reserved, bayana (earnest money, token included) once the
 // deal is confirmed, then the closed sale where only the agency's commission (and any charges it keeps) is income and the
 // property value is owed to the seller. See services/deals.js.
 export const DEAL_SCHEMA = `

@@ -88,7 +88,7 @@ export default function CustomerPicker({ value, onChange, onResolved, customersO
       )}
       {adding && (
         <ContactForm initial={q ? { full_name: q, first_name: q.split(' ')[0], last_name: q.split(' ').slice(1).join(' ') } : undefined}
-          onClose={() => setAdding(false)} onSaved={(c) => { setAdding(false); toast(`${c.full_name} added to Customers`, 'ok'); pick(c); }} />
+          draftable={false} onClose={() => setAdding(false)} onSaved={(c) => { setAdding(false); toast(`${c.full_name} added to Customers`, 'ok'); pick(c); }} />
       )}
     </div>
   );

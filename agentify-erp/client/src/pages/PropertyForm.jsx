@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { DraftNotice, useFormDraft } from '../components/Drafts.jsx';
 import Icon from '../components/Icon.jsx';
 import { FileUploader, ImageUploader } from '../components/Uploaders.jsx';
 import { BackLink, Card, Check, ChipSelect, CurrencyInput, Field, Loading, Select, StatusBadge, Toggle } from '../components/ui.jsx';
@@ -178,16 +179,22 @@ export default function PropertyForm() {
       if (pending.length) await uploadPending(saved.id);
       if (after === 'publish') await api.post(`/api/properties/${saved.id}/publish`);
       if (after === 'feature') { await api.post(`/api/properties/${saved.id}/publish`).catch(() => {}); await api.post(`/api/properties/${saved.id}/feature`); }
+      draft.clear();
       toast(after === 'publish' ? 'Saved and published to website' : after === 'feature' ? 'Saved and featured' : 'Property saved', 'ok');
       nav(`/properties/${saved.id}`);
     } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
 
+  // a new listing is kept as a draft while typed (photos chosen before saving are not kept: they are re-added after)
+  const draft = useFormDraft({ id: `property-new${sp.toString() ? `?${sp.toString()}` : ''}`, label: `Property${f.title ? ` · ${String(f.title).slice(0, 30)}` : ''}`, enabled: !editing,
+    value: f, apply: (x) => { setF((cur) => ({ ...cur, ...x })); if (x.lat && x.lng) typedCoords.current = true; } });
+
   if (editing && !existing.data) return existing.error ? <div className="alert err">{existing.error}</div> : <Loading />;
   const err = (k) => errors[k];
 
   return (
-    <div style={{ maxWidth: 1060, margin: '0 auto' }}>
+    <div style={{ maxWidth: 1060, margin: '0 auto' }} {...draft.bind}>
+      <DraftNotice draft={draft} />
       <BackLink to={editing ? `/properties/${id}` : '/properties'}>{editing ? 'Back to property' : 'Inventory'}</BackLink>
       <div className="page-head"><div className="grow"><h1>{editing ? `Edit ${existing.data.code}` : 'Add property'}</h1><div className="sub-title">{editing ? <StatusBadge status={existing.data.status} /> : 'New listings are saved as drafts until published.'}</div></div></div>
       {locked && <div className="alert warn" style={{ marginBottom: 12 }}>This property is sold — price fields are locked because the sale record holds them.</div>}
@@ -338,7 +345,7 @@ export default function PropertyForm() {
           {editing && <div className="row wrap">Current: <StatusBadge status={existing.data.status} /> <span className="pill grey">{existing.data.review_state}</span> <span className={`pill ${existing.data.published ? 'green' : 'grey'}`}>{existing.data.published ? 'Live on website' : 'Not on website'}</span></div>}
         </Section>
         <div className="sticky-bar">
-          <Link className="btn" to={editing ? `/properties/${id}` : '/properties'} onClick={(e) => { if (dirty && !window.confirm('Leave without saving your changes?')) e.preventDefault(); }}>Cancel</Link>
+          <Link className="btn" to={editing ? `/properties/${id}` : '/properties'} onClick={(e) => { if (draft.on) { e.preventDefault(); draft.cancel(() => nav('/properties')); return; } if (dirty && !window.confirm('Leave without saving your changes?')) e.preventDefault(); }}>Cancel</Link>
           <button className="btn" disabled={busy || locked && false} onClick={() => save()}>{editing ? 'Save changes' : 'Save draft'}</button>
           {can('properties', 'approve') && <button className="btn primary" disabled={busy} onClick={() => save('publish')}>Save & publish</button>}
           {can('properties', 'approve') && <button className="btn success" disabled={busy} onClick={() => save('feature')}>Save & feature</button>}

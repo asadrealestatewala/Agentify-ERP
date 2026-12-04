@@ -85,7 +85,7 @@ export const GUIDES = {
     internal: ['services/emailDeliverability.js checkDomainHealth (DNS via node:dns, injectable with setDnsResolver), sendingRates from email_queue (committed, 30 d). Options PUT /api/email/domains/:id/options -> emailSenders.setDomainOptions -> provider.updateDomain (Resend PATCH /domains/:id open_tracking/click_tracking).'],
   },
   'brokerage-deals': {
-    title: 'Token, bayana and paying the seller (deals where you are the middleman)', since: 'v1.170', module: 'Sales',
+    title: 'Token, bayana and paying the seller (deals where you are the middleman)', since: 'v1.171', module: 'Sales',
     who: 'Agencies selling a property that belongs to an owner (seller). Agents record the token and confirm bayana on their own leads; finance staff refund, pay the seller and reverse entries; staff who can create sales close the deal.',
     keywords: ['token', 'bayana', 'biyana', 'earnest money', 'refundable token', 'reserve', 'seller', 'owner', 'seller payout', 'pay seller', 'brokerage', 'middleman', 'commission', 'gross payable', 'cda charges', 'transfer fee', 'government fee', 'documentation charges', 'paid directly to seller', 'deduction', 'forfeit'],
     steps: [
@@ -109,7 +109,7 @@ export const GUIDES = {
       { q: 'How do I undo a mistake?', a: 'Press Reverse next to a token, bayana, seller payment or charge payment. A cancelled deal can be reopened. A closed sale can be undone by voiding its Token & bayana applied receipt and cancelling the sale; the deal goes back to bayana with the money held.' },
       { q: 'Can the seller be paid straight by the buyer?', a: 'Yes. Use Buyer paid seller directly. Your account only receives your commission and charges.' },
     ],
-    internal: ['v1.170 services/deals.js, routes/deals.js (/api/deals), tables deals + deal_entries, sales.deal_id/brokerage/property_value/commission_buyer/commission_seller/charges_total. Accounts (added on first use): 2680 Client Deposits (token & bayana), 2690 Seller Payable, 2695 Charges Collected for Authorities, 4700 Brokerage Commission Income, 4710 Deal Service Charges Income, 4510 Cancellation Deduction Income. Token/bayana: Dr bank / Cr 2680. Close: Dr 1300 gross / Cr 2690 (value - seller commission), 4700, 2695, 4710; held deposits applied by a receipt from account 2680. Direct to seller: receipt from 2690 (Dr 2690 / Cr 1300). Payout: Dr 2690 / Cr bank, capped at min(seller balance, cash in - commission - charges - payouts). Cancel: Dr 2680 / Cr bank refund, 4510 kept, 2690 to seller. Setting brokerage_commission_base (commission | price, default commission) sets the staff commission base.'],
+    internal: ['v1.171 services/deals.js, routes/deals.js (/api/deals), tables deals + deal_entries, sales.deal_id/brokerage/property_value/commission_buyer/commission_seller/charges_total. Accounts (added on first use): 2680 Client Deposits (token & bayana), 2690 Seller Payable, 2695 Charges Collected for Authorities, 4700 Brokerage Commission Income, 4710 Deal Service Charges Income, 4510 Cancellation Deduction Income. Token/bayana: Dr bank / Cr 2680. Close: Dr 1300 gross / Cr 2690 (value - seller commission), 4700, 2695, 4710; held deposits applied by a receipt from account 2680. Direct to seller: receipt from 2690 (Dr 2690 / Cr 1300). Payout: Dr 2690 / Cr bank, capped at min(seller balance, cash in - commission - charges - payouts). Cancel: Dr 2680 / Cr bank refund, 4510 kept, 2690 to seller. Setting brokerage_commission_base (commission | price, default commission) sets the staff commission base.'],
   },
   'commission-earners': {
     title: 'Let any staff member earn commission on a sale', since: 'v1.168', module: 'Commissions',
@@ -189,6 +189,31 @@ export const GUIDES = {
       { q: 'I applied a change I do not like.', a: 'Press Undo the last AI change in the Edit with AI panel, or choose Discard unpublished changes in Publish and history.' },
     ],
     internal: ['POST /api/site-admin/ai-edit (services/siteAiEdit.js): Claude via services/anthropicGateway.js (platform key anthropic_api_key, models claude-sonnet-5-5 edit / claude-opus-5-5 redesign), gated by aiGate (feature website_ai), ledger provider anthropic. Output is cleaned: known blocks only, internal links, own-library pictures (asset:ID, gen:key), facts must appear in the owner message or site, contrast check on primary/dark. Pictures: POST /api/site-admin/ai-edit/picture (Gemini, feature creative_post, 3 credits, free backup via FreeLLMAPI). Favicon: config brand.favicon, applied in client/src/site/siteCore.jsx useTitle.'],
+  },
+  'form-drafts': {
+    title: 'Switch to something urgent without losing a half-filled form (Drafts)', since: 'v1.170', module: 'Accounting',
+    who: 'Everyone who adds journal entries, receipts, expense vouchers, sales, properties, leads/contacts or leases',
+    keywords: ['draft', 'drafts', 'minimize', 'minimise', 'lost data', 'lost form', 'unsaved', 'switch window', 'closed by mistake', 'restore', 'discard draft', 'half filled', 'resume form', 'autosave'],
+    steps: [
+      'Start a form as usual, for example a manual journal entry, a receipt, an expense voucher, a new sale, a new property, a new lead or a new lease.',
+      'Something urgent comes up (a lead calls)? Press the minimize button (the line next to the X) at the top of the window, or simply close it, press Back or go to another screen. What you typed is kept as a draft on this device.',
+      'A Drafts bar appears at the bottom of the screen, for example "Drafts: Journal entry, Receipt · Ali Khan". Do the urgent work.',
+      'Press a draft in the bar to open the form again. It shows "Draft restored" and everything you typed is back.',
+      'Finish and save as usual. The draft is removed by itself once the record is saved.',
+      'Do not need it any more? Press Discard draft in the form, the small x on its chip in the Drafts bar (you can Undo for a few seconds), or Cancel and then Discard.',
+    ],
+    limits: [
+      'Drafts are kept in this browser or phone for the signed-in user only. They do not move to another device, and other people signing in on the same device do not see them.',
+      'A draft nobody opens for 14 days is removed. Up to 20 drafts are kept per person.',
+      'One draft per kind of form: opening a new journal entry while one is waiting brings that draft back (press Discard draft to start a blank one).',
+      'Photos chosen for a new property before saving are not kept in the draft; add them again after reopening it.',
+      'Editing an existing record is not kept as a draft (only new records), so an old draft can never overwrite newer saved details.',
+    ],
+    faq: [
+      { q: 'I pressed Cancel. Is my form gone?', a: 'If you had typed something, you are asked first: Keep as draft or Discard. Closing with X, Esc or Back always keeps it.' },
+      { q: 'Where did my draft go?', a: 'Look at the Drafts bar at the bottom of the screen (above the bottom tabs on a phone). It only shows on the device and login where you started the form.' },
+    ],
+    internal: ['Client only: client/src/drafts.js (localStorage key erp-form-drafts, owner staff|portal:<id>@<host>, 14-day expiry, max 20) and components/Drafts.jsx (useFormDraft, useDraftReopen, DraftsBar). Modal/Drawer take a draft prop (Minimize button, close keeps the draft). Pop-up forms reopen via ?draft=<id> (journal-new, contact-new, lease-new); page forms (receipt-new, sale-new, expense-new, property-new) keyed by their query string.'],
   },
   'delete-linked-records': {
     title: 'Delete a record that other records use (see what it is linked to)', since: 'v1.169', module: 'Contacts',

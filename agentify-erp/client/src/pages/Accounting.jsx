@@ -4,6 +4,7 @@ import { BarsChart, DonutChart } from '../components/Charts.jsx';
 import DataTable, { ExportMenu, SearchBar, useTable } from '../components/DataTable.jsx';
 import Icon from '../components/Icon.jsx';
 import { FormModal } from '../components/ResourcePage.jsx';
+import { useDraftReopen, useFormDraft } from '../components/Drafts.jsx';
 import { Card, ConfirmDialog, DateRangeFilter, Empty, Field, Loading, Modal, PageHead, Select, Stat, StatusBadge, Tabs } from '../components/ui.jsx';
 import { api, download } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast, useUndoDelete } from '../context.jsx';
@@ -106,6 +107,7 @@ export function Journals() {
   const [adding, setAdding] = useState(false);
   const [q0] = useState(sp.get('q') || '');
   useMemo(() => { if (q0) t.setQ(q0); /* eslint-disable-next-line */ }, []);
+  useDraftReopen('journal-new', () => setAdding(true));
   return (
     <div>
       <PageHead title="Journal / transactions" sub="Every financial event, as balanced debit/credit entries">{can('accounting', 'approve') && <button className="btn" onClick={() => setAdding(true)}>Manual journal</button>}</PageHead>
@@ -140,8 +142,10 @@ function ManualJournal({ accounts, onClose, onSaved }) {
   const [err, setErr] = useState('');
   const d = lines.reduce((s, l) => s + (Number(l.debit) || 0), 0), c = lines.reduce((s, l) => s + (Number(l.credit) || 0), 0);
   const upd = (i, k, v) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
+  const draft = useFormDraft({ id: 'journal-new', label: 'Journal entry', popup: true, value: { memo, date: date_, lines },
+    apply: (x) => { setMemo(x.memo || ''); setDate(x.date || todayPK()); if (Array.isArray(x.lines) && x.lines.length) setLines(x.lines); } });
   return (
-    <Modal title="Manual journal entry" size="lg" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={d !== c || !d || !memo} onClick={async () => { try { await api.post('/api/accounting/journals', { memo, date: date_, lines }); onSaved(); } catch (e) { setErr(e.message); } }}>Post journal</button></>}>
+    <Modal title="Manual journal entry" size="lg" onClose={onClose} draft={draft} footer={<><button className="btn" onClick={() => draft.cancel(onClose)}>Cancel</button><button className="btn primary" disabled={d !== c || !d || !memo} onClick={async () => { try { await api.post('/api/accounting/journals', { memo, date: date_, lines }); draft.clear(); onSaved(); } catch (e) { setErr(e.message); } }}>Post journal</button></>}>
       <div className="stack">{err && <div className="alert err">{err}</div>}<div className="alert warn">Manual journals are audited. Prefer vouchers, receipts and sales — they update sub-ledgers automatically.</div>
         <div className="form-grid"><Field label="Memo" required><input className="input" value={memo} onChange={(e) => setMemo(e.target.value)} /></Field><Field label="Date"><input className="input" type="date" value={date_} onChange={(e) => setDate(e.target.value)} /></Field></div>
         {lines.map((l, i) => <div key={i} className="row"><div className="grow"><Select value={l.account_id} onChange={(v) => upd(i, 'account_id', v)} options={accounts.map((a) => ({ value: a.id, label: `${a.code} ${a.name}` }))} placeholder="Account…" /></div>

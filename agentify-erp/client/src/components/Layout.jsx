@@ -10,6 +10,7 @@ import GetAppButton from './GetAppButton.jsx';
 import { inNativeApp } from '../installApp.js';
 import CommandPalette from './CommandPalette.jsx';
 import OfflineBar from './OfflineBar.jsx';
+import { DraftsBar } from './Drafts.jsx';
 import { NotificationBell } from './Notifications.jsx';
 import { api, fileUrl } from '../api.js';
 import { useAuth, useFetch, useMeta, useToast } from '../context.jsx';
@@ -329,6 +330,7 @@ export default function Layout() {
         <ProductTour />
         <MobileTabs />
         <OfflineBar />
+        <DraftsBar />
         {palette && <CommandPalette nav={NAV} allowed={ok} onClose={() => setPalette(false)} />}
       </div>
     </div>

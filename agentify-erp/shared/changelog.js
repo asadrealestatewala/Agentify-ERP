@@ -6,12 +6,19 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
-    version: 'v1.170', date: '2026-12-04', title: 'Token, bayana and seller payout for deals where you are the middleman',
+    version: 'v1.171', date: '2026-12-04', title: 'Token, bayana and seller payout for deals where you are the middleman',
     items: [
       { text: 'New Token & Bayana page for selling a property that belongs to someone else. Record a refundable token when a client reserves a property: it goes into your cash or bank account but is held for the client, not counted as your income, and the property is reserved for them.', where: 'Menu > Customers > Token & Bayana > Receive token', guide: 'brokerage-deals' },
       { text: 'If the client backs off, refund the token in full, or keep a deduction. Only the deduction becomes income and the property is available again. When the client confirms, press Confirm bayana: the token becomes part of the bayana, and you can add more bayana money.', where: 'Menu > Customers > Token & Bayana > open a deal', guide: 'brokerage-deals' },
       { text: 'Close sale asks for the total value of the property, the agent commission from the buyer and from the seller, and other charges (CDA, documentation, transfer fee, government fees, miscellaneous, other) and works out the gross payable. Only your commission, and the charges you keep, are booked as income; the property value is owed to the seller.', where: 'Menu > Customers > Token & Bayana > open a deal > Close sale', guide: 'brokerage-deals' },
       { text: 'Pay the seller from your account once your commission and charges are covered, or record that the buyer paid the seller directly so the money never passes through your account. Each deal shows the token, the bayana (token included), the sale price, what the buyer still owes and what the seller is still owed. Every step can be reversed and is kept in the audit log.', where: 'Menu > Customers > Token & Bayana > open a deal > Pay seller', guide: 'brokerage-deals' },
+    ],
+  },
+  {
+    version: 'v1.170', date: '2026-12-04', title: 'Switch to something urgent without losing a half-filled form',
+    items: [
+      { text: 'Forms now keep what you typed as a draft while you work. Close the window, press Back, press the new minimize button or go to another screen (for example to add a lead that just called) and nothing is lost. A Drafts bar at the bottom of the screen lists your unfinished forms; press one to carry on, and the form says Draft restored.', where: 'Manual journal entry, receipt, expense voucher, new sale, add property, add lead/contact and new lease', guide: 'form-drafts' },
+      { text: 'Cancel on a form you have typed in now asks: Keep as draft or Discard. The draft is removed by itself once you save the record, and Discard draft clears it at any time.', where: 'Any of those forms', guide: 'form-drafts' },
     ],
   },
   {

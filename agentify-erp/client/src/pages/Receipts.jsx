@@ -9,6 +9,7 @@ import { BackLink, Card, ConfirmDialog, CurrencyInput, DateRangeFilter, Field, K
 import { api, download } from '../api.js';
 import { printPdf } from '../printPdf.js';
 import CustomerPicker from '../components/CustomerPicker.jsx';
+import { DraftNotice, useFormDraft } from '../components/Drafts.jsx';
 import { ReceiptPreview } from '../components/VoucherPreview.jsx';
 import { useAuth, useFetch, useLookups, useMeta, useToast } from '../context.jsx';
 import { date, money, todayPK, getRegion } from '../format.js';
@@ -56,6 +57,9 @@ export function ReceiptForm() {
   const [combined, setCombined] = useState(true); // pay a bundled plan (plot + construction) in one voucher
   const [shares, setShares] = useState({});
   const set = (k, v) => setP((x) => ({ ...x, [k]: v }));
+  const draft = useFormDraft({ id: `receipt-new${sp.toString() ? `?${sp.toString()}` : ''}`, label: `Receipt${customer?.full_name ? ` · ${customer.full_name}` : ''}`,
+    value: { contactId, saleId, p, combined, shares },
+    apply: (x) => { setContactId(x.contactId || ''); setSaleId(x.saleId || ''); setP({ ...emptyPayment, received_by: user.id, ...x.p }); setCombined(x.combined !== false); setShares(x.shares || {}); } });
 
   useEffect(() => {
     if (!contactId) { setRecord(null); return; }
@@ -113,14 +117,15 @@ export function ReceiptForm() {
     try {
       const body = { ...p, contact_id: contactId, amount, overpayment: over || excess > 0 ? over : undefined };
       if (bundle) body.splits = partsList.map((x) => ({ sale_id: x.id, amount: Number(shares[x.id]) || 0 })).filter((x) => x.amount > 0); else body.sale_id = saleId || undefined;
-      const r = await api.post('/api/receipts', body); toast(`Receipt ${r.receipt_no} created`, 'ok'); nav(`/receipts/${r.id}`);
+      const r = await api.post('/api/receipts', body); draft.clear(); toast(`Receipt ${r.receipt_no} created`, 'ok'); nav(`/receipts/${r.id}`);
     } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
 
   return (
-    <div style={{ maxWidth: 1240, margin: '0 auto' }}>
+    <div style={{ maxWidth: 1240, margin: '0 auto' }} {...draft.bind}>
       <BackLink to="/receipts">Receipt vouchers</BackLink>
       <PageHead title="New receipt voucher" sub="Posts to the customer ledger, property ledger, installments, project income, cash/bank and the general ledger." />
+      <DraftNotice draft={draft} />
       <div className="form-split">
         <div className="stack">
           <Card title="Customer & property">

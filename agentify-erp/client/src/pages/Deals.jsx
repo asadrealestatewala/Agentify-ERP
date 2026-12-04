@@ -9,7 +9,7 @@ import { PaymentFields, emptyPayment } from './Receipts.jsx';
 import CustomerPicker from '../components/CustomerPicker.jsx';
 import PropertyPicker from '../components/PropertyPicker.jsx';
 
-/* Brokerage deals (v1.170): token (refundable) -> bayana (token included) -> close sale -> pay the seller. Server: services/deals.js */
+/* Brokerage deals (v1.171): token (refundable) -> bayana (token included) -> close sale -> pay the seller. Server: services/deals.js */
 
 const STAGE = { token: { label: 'Token', tone: 'amber' }, bayana: { label: 'Bayana', tone: 'blue' }, closed: { label: 'Sale closed', tone: 'green' }, cancelled: { label: 'Cancelled', tone: 'red' } };
 const StagePill = ({ s }) => <span className={`pill ${STAGE[s]?.tone || ''}`}>{STAGE[s]?.label || s}</span>;

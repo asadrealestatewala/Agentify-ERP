@@ -1,5 +1,5 @@
 /**
- * Brokerage deals (v1.170): the agency is the middleman between a buyer and a seller, not the owner of the money.
+ * Brokerage deals (v1.171): the agency is the middleman between a buyer and a seller, not the owner of the money.
  *
  *  1. Token: a refundable amount taken when a property is reserved. Client money held (2680), never income.
  *  2. Bayana: the deal is confirmed; the token becomes part of the bayana, and any extra bayana is held the same way.

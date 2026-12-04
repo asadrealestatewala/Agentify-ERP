@@ -83,35 +83,44 @@ export function StagePill({ name, color }) {
 }
 export const DemoChip = ({ show }) => (show ? <span className="demo-chip" title="Seeded demo data">DEMO</span> : null);
 
-export function Modal({ title, children, footer, onClose, size = '', closeOnOverlay = false }) {
-  useBackClose(onClose);
+/**
+ * `draft` (from useFormDraft in Drafts.jsx) makes the pop-up keep what was typed: a Minimize button, and closing it
+ * with X, Esc, Back or a click outside keeps the details in Drafts instead of dropping them.
+ */
+const DraftMin = ({ draft, close }) => (draft?.on && draft.dirty
+  ? <button type="button" className="icon-btn" onClick={close} aria-label="Minimize and keep as draft" title="Minimize (kept in Drafts)"><Icon name="minus" /></button> : null);
+
+export function Modal({ title, children, footer, onClose, size = '', closeOnOverlay = false, draft }) {
+  const close = draft?.on ? draft.close(onClose) : onClose;
+  useBackClose(close);
   useEffect(() => {
-    const h = (e) => e.key === 'Escape' && onClose?.();
+    const h = (e) => e.key === 'Escape' && close?.();
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [onClose]);
+  }, [close]);
   // rendered at the top of <body> so it always covers the whole window (sidebar and top bar included)
   return createPortal(
-    <div className="overlay" onMouseDown={(e) => closeOnOverlay && e.target === e.currentTarget && onClose?.()}>
-      <div className={`modal ${size}`} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="modal-h"><h3>{title}</h3><button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" /></button></div>
-        <div className="modal-b">{children}</div>
+    <div className="overlay" onMouseDown={(e) => closeOnOverlay && e.target === e.currentTarget && close?.()}>
+      <div className={`modal ${size}`} role="dialog" aria-modal="true" aria-label={title} {...draft?.bind}>
+        <div className="modal-h"><h3>{title}</h3><div className="modal-h-actions"><DraftMin draft={draft} close={close} /><button className="icon-btn" onClick={close} aria-label="Close"><Icon name="x" /></button></div></div>
+        <div className="modal-b">{draft?.ui}{children}</div>
         {footer && <div className="modal-f">{footer}</div>}
       </div>
     </div>, document.body);
 }
-export function Drawer({ title, children, footer, onClose, size = '' }) {
-  useBackClose(onClose);
+export function Drawer({ title, children, footer, onClose, size = '', draft }) {
+  const close = draft?.on ? draft.close(onClose) : onClose;
+  useBackClose(close);
   useEffect(() => {
-    const h = (e) => e.key === 'Escape' && onClose?.();
+    const h = (e) => e.key === 'Escape' && close?.();
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [onClose]);
+  }, [close]);
   return createPortal(
-    <div className="overlay drawer-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
-      <aside className={`drawer ${size}`} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="modal-h"><h3>{title}</h3><button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" /></button></div>
-        <div className="modal-b" style={{ flex: 1 }}>{children}</div>
+    <div className="overlay drawer-overlay" onMouseDown={(e) => e.target === e.currentTarget && close?.()}>
+      <aside className={`drawer ${size}`} role="dialog" aria-modal="true" aria-label={title} {...draft?.bind}>
+        <div className="modal-h"><h3>{title}</h3><div className="modal-h-actions"><DraftMin draft={draft} close={close} /><button className="icon-btn" onClick={close} aria-label="Close"><Icon name="x" /></button></div></div>
+        <div className="modal-b" style={{ flex: 1 }}>{draft?.ui}{children}</div>
         {footer && <div className="modal-f">{footer}</div>}
       </aside>
     </div>, document.body);

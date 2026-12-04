@@ -155,7 +155,7 @@ function migrate() {
   addCol('properties', 'dimensions', 'TEXT'); // plot dimensions as written on letters, e.g. 25x45 (v1.125)
   addCol('properties', 'merged_into', 'INTEGER'); addCol('properties', 'combined_from', 'TEXT'); // combined developer plots (v1.113): sources point at the combined plot
   addCol('users', 'developer_id', 'INTEGER'); addCol('sales', 'rebate_terms', 'TEXT'); addCol('sales', 'off_books', 'INTEGER NOT NULL DEFAULT 0'); // 1 = developer file booked after v1.112: customer money is the developer's, no receivable/clearing in the company's books
-  // brokerage deals (v1.170): the agency sells a third party's property; only the commission is income (services/deals.js)
+  // brokerage deals (v1.171): the agency sells a third party's property; only the commission is income (services/deals.js)
   for (const [c, t] of [['deal_id', 'INTEGER'], ['brokerage', 'INTEGER NOT NULL DEFAULT 0'], ['property_value', 'INTEGER'], ['commission_buyer', 'INTEGER NOT NULL DEFAULT 0'], ['commission_seller', 'INTEGER NOT NULL DEFAULT 0'], ['charges_total', 'INTEGER NOT NULL DEFAULT 0']]) addCol('sales', c, t);
   addCol('users', 'vendor_id', 'INTEGER'); addCol('users', 'deleted_at', 'TEXT'); addCol('vendors', 'vendor_code', 'TEXT');
   addCol('assets', 'vendor_id', 'INTEGER'); addCol('assets', 'project_id', 'INTEGER'); addCol('assets', 'warranty_until', 'TEXT'); addCol('assets', 'source', 'TEXT');
