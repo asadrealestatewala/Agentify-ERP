@@ -87,6 +87,9 @@ import portal from './routes/portal.js';
 import portalRent from './routes/portalRent.js';
 import rentals from './routes/rentals.js';
 import deals from './routes/deals.js';
+import agreements from './routes/agreements.js';
+import { runAgreementTick } from './services/agreements.js';
+import { runDealDeadlineTick } from './services/deals.js';
 import deleteLinkRoutes from './routes/deleteLinks.js';
 import { runRentTick } from './services/rentals.js';
 import gateways from './routes/gateways.js';
@@ -249,6 +252,7 @@ export function createApp() {
   app.use('/api/support', supportRoutes);
   app.use('/api/rentals', rentals);
   app.use('/api/deals', deals);
+  app.use('/api/agreements', agreements);
   app.use('/api', deleteLinkRoutes);
   app.use('/api/portal/rent', portalRent);
   app.use('/api/portal', portal);
@@ -359,7 +363,7 @@ if (isMain) {
   const meetingTick = () => forEachTenantAsync(() => runMeetingReminders()).then(() => markJob('meeting-reminders')).catch((e) => markJob('meeting-reminders', e));
   setInterval(meetingTick, 60 * 1000).unref();
   // visit reminders (an hour before, and a nudge when nobody checked in) and location retention; de-duplicated
-  const rentTick = () => forEachTenantAsync(() => runRentTick()).then(() => markJob('rent-reminders')).catch((e) => markJob('rent-reminders', e));
+  const rentTick = () => forEachTenantAsync(async () => { await runRentTick(); try { runDealDeadlineTick(); runAgreementTick(); } catch (e) { console.error('[agreements] tick', e.message); } }).then(() => markJob('rent-reminders')).catch((e) => markJob('rent-reminders', e));
   setInterval(rentTick, 30 * 60 * 1000).unref(); setTimeout(rentTick, 90 * 1000).unref();
   const visitTick = () => { try { forEachTenant(() => runVisitReminders()); markJob('visit-reminders'); } catch (e) { markJob('visit-reminders', e); } };
   setInterval(visitTick, 5 * 60 * 1000).unref();

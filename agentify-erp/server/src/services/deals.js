@@ -129,7 +129,9 @@ export function dealSummary(id) {
     WHERE e.deal_id=? ORDER BY e.date, e.id`, id).map((e) => ({ ...e, label: ENTRY_LABEL[e.kind] || e.kind }));
   const receipts = d.sale_id ? all(`SELECT r.id, r.receipt_no, r.date, r.payment_type, r.method, r.status, rs.amount + rs.advance amount, a.code account_code, a.name account_name
     FROM receipt_sales rs JOIN receipts r ON r.id=rs.receipt_id JOIN accounts a ON a.id=r.account_id WHERE rs.sale_id=? ORDER BY r.date, r.id`, d.sale_id) : [];
-  return { ...d, charges: jparse(d.charges, []), figures: dealFigures(d), entries, receipts, sale: d.sale_id ? saleSummary(d.sale_id, false) : null };
+  const figures = dealFigures(d);
+  return { ...d, charges: jparse(d.charges, []), figures, entries, receipts, sale: d.sale_id ? saleSummary(d.sale_id, false) : null,
+    assurances: jparse(d.assurances, null), deadline: dealDeadline(d, figures) };
 }
 
 export function listDeals(q, user) {
@@ -272,7 +274,8 @@ export function cancelDeal(id, inp, req) {
     if (refund > 0) addEntry(d, 'refund', { ...base, amount: refund, acc }, inp, req, jid);
     if (kept > 0) addEntry(d, 'kept', { ...base, amount: kept, method: null }, { notes: reason }, req, jid);
     if (toSeller > 0) addEntry(d, 'to_seller', { ...base, amount: toSeller, method: null }, { notes: reason }, req, jid);
-    run("UPDATE deals SET status='cancelled', cancelled_at=?, cancel_reason=?, updated_at=? WHERE id=?", now(), reason, now(), d.id);
+    const defaultBy = ['buyer', 'seller', 'mutual'].includes(inp.default_by) ? inp.default_by : null;
+    run("UPDATE deals SET status='cancelled', cancelled_at=?, cancel_reason=?, default_by=?, updated_at=? WHERE id=?", now(), reason, defaultBy, now(), d.id);
     const p = get('SELECT * FROM properties WHERE id=?', d.property_id);
     if (p.status === 'reserved' && (!p.reserved_contact_id || p.reserved_contact_id === d.contact_id)) {
       run('UPDATE properties SET status=?, reserved_contact_id=NULL, updated_at=? WHERE id=?', p.published ? 'available' : 'draft', now(), p.id);
@@ -298,7 +301,7 @@ export function reopenDeal(id, reason, req) {
     const rows = all("SELECT * FROM deal_entries WHERE deal_id=? AND kind IN ('refund','kept','to_seller') AND status='valid'", d.id);
     for (const jid of new Set(rows.map((e) => e.journal_id).filter(Boolean))) reverseJournal(jid, `Deal ${d.deal_no} reopened: ${reason}`, req.user.id);
     run("UPDATE deal_entries SET status='reversed', reverse_reason=?, reversed_by=?, reversed_at=? WHERE deal_id=? AND kind IN ('refund','kept','to_seller') AND status='valid'", reason, req.user.id, now(), d.id);
-    run('UPDATE deals SET status=?, cancelled_at=NULL, cancel_reason=NULL, updated_at=? WHERE id=?', d.confirmed_at ? 'bayana' : 'token', now(), d.id);
+    run('UPDATE deals SET status=?, cancelled_at=NULL, cancel_reason=NULL, default_by=NULL, updated_at=? WHERE id=?', d.confirmed_at ? 'bayana' : 'token', now(), d.id);
     run("UPDATE properties SET status='reserved', reserved_contact_id=?, updated_at=? WHERE id=?", d.contact_id, now(), p.id);
     audit(req, 'Reopened deal', 'deal', d.id, `${d.deal_no}: ${reason}`);
     return d.id;
@@ -463,3 +466,88 @@ export function reverseDealEntry(entryId, reason, req) {
 }
 
 export const dealSettings = () => ({ commission_base: getSetting('brokerage_commission_base', 'commission') === 'price' ? 'price' : 'commission' });
+
+// ---------------------------------------------------------------- agreement terms (v1.178)
+/** The seller's assurances in a Pakistani agreement to sell (a–j). Staff tick each one once they have checked it. */
+export const SELLER_ASSURANCES = [
+  { key: 'dues_paid', en: 'The seller has paid all dues, rents, taxes and assessments on the property up to the date of the agreement; any unpaid amount is the seller\'s alone.', ur: 'فریق اول نے جائیداد کے تمام واجبات، کرایہ، ٹیکس اور تشخیصات معاہدہ کی تاریخ تک ادا کر دیے ہیں، بصورت دیگر ان کی ادائیگی کا ذمہ دار صرف فریق اول ہوگا۔' },
+  { key: 'no_loan', en: 'The seller has taken no loan against the property from any person, bank or co-operative society, and no liability exists against it.', ur: 'فریق اول نے اس جائیداد پر کسی شخص، بینک یا کوآپریٹو سوسائٹی سے کوئی قرض نہیں لیا اور نہ ہی اس پر کوئی واجب الادا ذمہ داری ہے۔' },
+  { key: 'no_surety', en: 'The seller has not stood surety or guarantor for any person or organisation, for any bail or loan, against the property.', ur: 'فریق اول نے اس جائیداد کے عوض کسی شخص یا ادارے کی ضمانت یا قرض کی گارنٹی نہیں دی۔' },
+  { key: 'not_sold', en: 'The property has not been sold or mortgaged to anyone before.', ur: 'یہ جائیداد اس سے پہلے کسی کو فروخت یا رہن نہیں کی گئی۔' },
+  { key: 'no_other_deal', en: 'The seller has made no other deal, open or hidden, with any person or party for the property.', ur: 'فریق اول نے اس جائیداد کے بارے میں کسی اور شخص یا فریق سے ظاہری یا پوشیدہ کوئی سودا نہیں کیا۔' },
+  { key: 'no_default', en: 'The seller is not a bank loan defaulter, is not involved in any financial irregularity, and no disciplinary action is pending against them.', ur: 'فریق اول کسی بینک کا نادہندہ نہیں، کسی مالی بے ضابطگی میں ملوث نہیں اور اس کے خلاف کوئی تادیبی کارروائی زیر التوا نہیں۔' },
+  { key: 'no_attorney', en: 'The seller has not appointed any general or special attorney for the property.', ur: 'فریق اول نے اس جائیداد کے لیے کوئی جنرل یا اسپیشل اٹارنی مقرر نہیں کیا۔' },
+  { key: 'no_litigation', en: 'No suit is pending in any court and no stay order exists against the property, and there is no dispute between the seller and any other person, party or department.', ur: 'اس جائیداد کے خلاف کسی عدالت میں کوئی مقدمہ زیر سماعت نہیں، نہ کوئی حکم امتناعی ہے اور نہ فریق اول کا کسی شخص، فریق یا محکمے سے کوئی تنازعہ ہے۔' },
+  { key: 'resale_ok', en: 'The buyer may sell the property to anyone else in the open market and the seller will have no objection.', ur: 'فریق دوم یہ جائیداد کھلی مارکیٹ میں کسی کو بھی فروخت کرنے کا حق رکھتا ہے اور فریق اول کو کوئی اعتراض نہیں ہوگا۔' },
+  { key: 'documents_genuine', en: 'All documents of the property shown, including the seller\'s national identity card, are genuine; if any is found incorrect or bogus, or any assurance above is untrue, the seller alone is responsible for the consequences.', ur: 'جائیداد کے تمام پیش کردہ کاغذات بشمول فریق اول کا شناختی کارڈ اصل ہیں؛ کوئی کاغذ غلط یا جعلی ثابت ہونے یا مندرجہ بالا یقین دہانی غلط ہونے کی صورت میں تمام نتائج کا ذمہ دار صرف فریق اول ہوگا۔' },
+];
+const ASSURANCE_KEYS = SELLER_ASSURANCES.map((a) => a.key);
+const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+export const daysUntil = (date, from = today()) => Math.round((Date.parse(date) - Date.parse(from)) / 864e5);
+
+/** Where the deal stands against its balance / transfer deadline. */
+export function dealDeadline(d, f = null) {
+  if (!d.balance_due_date) return null;
+  const days = daysUntil(d.balance_due_date);
+  const open = ['token', 'bayana'].includes(d.status);
+  const fig = f || dealFigures(d);
+  const owing = d.status === 'closed' && fig.outstanding > 0;
+  const state = !open && !owing ? 'done' : days < 0 ? 'overdue' : days <= 7 ? 'soon' : 'upcoming';
+  const earnest = fig.bayana || fig.deposits || 0;
+  const multiple = Number(d.seller_default_multiple) || 2;
+  const penalty = Math.round(earnest * multiple);
+  return { date: d.balance_due_date, days, state, earnest, buyer_default: d.buyer_default || 'forfeit', seller_default_multiple: multiple, seller_penalty: penalty,
+    seller_penalty_left: d.default_by === 'seller' ? Math.max(0, penalty - fig.refunded) : 0, default_by: d.default_by || null };
+}
+
+/** Deadline, penalties, who pays transfer costs, the seller's title reference and the assurances checked. */
+export function saveDealTerms(id, b, req) {
+  const d = loadDeal(id);
+  if (d.status === 'cancelled') throw bad('This deal is cancelled');
+  const due = b.balance_due_date === undefined ? d.balance_due_date : (b.balance_due_date || null);
+  if (due && !isDay(due)) throw bad('The balance due date is not a valid date');
+  const mult = b.seller_default_multiple === undefined ? d.seller_default_multiple : Number(b.seller_default_multiple);
+  if (!(mult >= 1 && mult <= 5)) throw bad('The seller penalty must be between 1x and 5x the earnest money');
+  const buyerDefault = b.buyer_default === undefined ? d.buyer_default : b.buyer_default;
+  if (!['forfeit', 'refund'].includes(buyerDefault)) throw bad('Choose what happens if the buyer backs out');
+  const costsBy = b.costs_by === undefined ? d.costs_by : b.costs_by;
+  if (!['buyer', 'seller', 'shared'].includes(costsBy)) throw bad('Choose who pays the transfer fee and taxes');
+  const title = b.title_reference === undefined ? d.title_reference : String(b.title_reference || '').trim().slice(0, 300) || null;
+  let ass = d.assurances;
+  if (b.assurances !== undefined) {
+    if (!Array.isArray(b.assurances)) throw bad('Assurances must be a list');
+    const keys = [...new Set(b.assurances.filter((k) => ASSURANCE_KEYS.includes(k)))];
+    ass = JSON.stringify({ checked: keys, by: req.user.id, by_name: req.user.name || null, at: now() });
+  }
+  run('UPDATE deals SET balance_due_date=?, seller_default_multiple=?, buyer_default=?, costs_by=?, title_reference=?, assurances=?, updated_at=? WHERE id=?',
+    due, mult, buyerDefault, costsBy, title, ass, now(), d.id);
+  const changes = [due !== d.balance_due_date && `balance due ${due || 'none'}`, b.assurances !== undefined && `assurances ${jparse(ass, {}).checked?.length || 0}/${ASSURANCE_KEYS.length} checked`].filter(Boolean).join(', ');
+  audit(req, 'Updated deal terms', 'deal', d.id, `${d.deal_no}${changes ? `: ${changes}` : ''}`);
+  return d.id;
+}
+
+/**
+ * Deadline reminders (each workspace, every 30 minutes; each alert once thanks to the dedupe key): the agent and staff who
+ * see payments hear 7, 3 and 1 days before the balance / transfer deadline and on the day, then 1, 3, 7, 14 and 30 days
+ * after it while the deal is still open or the buyer still owes.
+ */
+export function runDealDeadlineTick() {
+  if (!get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='deals'")) return { alerts: 0 };
+  let alerts = 0;
+  for (const d of all(`SELECT d.*, p.title property_title, c.full_name customer_name FROM deals d JOIN properties p ON p.id=d.property_id JOIN contacts c ON c.id=d.contact_id
+    WHERE d.balance_due_date IS NOT NULL AND d.status IN ('token','bayana','closed')`)) {
+    const dl = dealDeadline(d);
+    if (!dl || dl.state === 'done') continue;
+    const days = dl.days;
+    if (![7, 3, 1, 0, -1, -3, -7, -14, -30].includes(days)) continue;
+    const what = d.status === 'closed' ? 'Balance payment' : 'Balance and transfer';
+    const title = days > 0 ? `${what} due in ${days} day${days === 1 ? '' : 's'}` : days === 0 ? `${what} due today` : `${what} overdue by ${-days} day${days === -1 ? '' : 's'}`;
+    const body = `${d.deal_no}: ${d.customer_name}, ${d.property_title}, deadline ${d.balance_due_date}.${days < 0 && d.status !== 'closed'
+      ? ` If the buyer backed out the earnest money is ${d.buyer_default === 'refund' ? 'refunded' : 'forfeited'}; if the seller refused, they pay ${dl.seller_default_multiple}x (${moneyText(dl.seller_penalty)}).` : ''}`;
+    const dedupe = `deal-deadline-${d.id}-${d.balance_due_date}-${days}`;
+    if (d.agent_id) notify([d.agent_id], days < 0 ? 'overdue' : 'installment', title, body, `/sales/deals/${d.id}`, { dedupe: `${dedupe}-agent` });
+    notifyPerm('payments', 'view', days < 0 ? 'overdue' : 'installment', title, body, `/sales/deals/${d.id}`, { dedupe });
+    alerts++;
+  }
+  return { alerts };
+}

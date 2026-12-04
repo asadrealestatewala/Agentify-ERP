@@ -98,6 +98,8 @@ export function leaseTitle(l) {
   return [l.property_title, showPortion ? portion : '', unit].filter(Boolean).join(' · ') || l.lease_no;
 }
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+/** Tenant police registration (Pakistan): '' = not tracked, pending, submitted, registered, not_required. */
+export const POLICE_STATUS = ['pending', 'submitted', 'registered', 'not_required'];
 /** What was rented: portion, size, furnishing, meter numbers, keys handed over (all optional, kept on the lease as JSON). */
 export const UNIT_DETAIL_FIELDS = ['portion', 'size', 'bedrooms', 'furnished', 'electricity_meter', 'gas_meter', 'water_meter', 'keys', 'parking', 'other'];
 function cleanUnitDetails(v) {
@@ -152,6 +154,13 @@ function cleanLease(b, old = {}) {
   out.family_members = String(pick('family_members') || '').trim().slice(0, 1000) || null;
   out.emergency_name = String(pick('emergency_name') || '').trim().slice(0, 120) || null;
   out.emergency_phone = String(pick('emergency_phone') || '').trim().slice(0, 30) || null;
+  // agreement terms (v1.178): notice either side, and Pakistan's tenant police registration
+  const nm = pick('notice_months');
+  out.notice_months = nm === null || nm === undefined || nm === '' ? null : Math.min(24, Math.max(0, int(nm)));
+  out.police_status = POLICE_STATUS.includes(pick('police_status')) ? pick('police_status') : null;
+  out.police_station = String(pick('police_station') || '').trim().slice(0, 120) || null;
+  out.police_ref = String(pick('police_ref') || '').trim().slice(0, 80) || null;
+  out.police_date = isDate(pick('police_date')) ? pick('police_date') : null;
   if ((out.mgmt_fee_pct || out.commission_owner) && !out.owner_contact_id) throw bad('Choose the owner to charge the management fee or commission to');
   if (!out.property_id && !out.unit) throw bad('Choose the property or type the unit (for example Flat 3B, Gulberg Heights)');
   return out;
@@ -185,10 +194,10 @@ export function createLease(b, req, { allowNoContact = false } = {}) {
     const consent = b.whatsapp_consent ? now() : null;
     const no = nextNo('LEASE', 'LS');
     const id = Number(run(`INSERT INTO leases(lease_no,contact_id,property_id,unit,owner_contact_id,agent_id,rent,frequency,start_date,end_date,deposit,late_fee,grace_days,collect_for,email_reminders,whatsapp_reminders,whatsapp_consent_at,status,notes,created_by,created_at,
-        due_day,due_next_month,raise_percent,next_raise,agreement_expiry,mgmt_fee_pct,commission_tenant,commission_owner,pay_route,default_account_id,occupation,family_members,emergency_name,emergency_phone,unit_details)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, no, contactId, f.property_id, f.unit, f.owner_contact_id, f.agent_id ?? req.user?.id ?? null, f.rent, f.frequency, f.start_date, f.end_date,
+        due_day,due_next_month,raise_percent,next_raise,agreement_expiry,mgmt_fee_pct,commission_tenant,commission_owner,pay_route,default_account_id,occupation,family_members,emergency_name,emergency_phone,unit_details,notice_months,police_status,police_station,police_ref,police_date)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, no, contactId, f.property_id, f.unit, f.owner_contact_id, f.agent_id ?? req.user?.id ?? null, f.rent, f.frequency, f.start_date, f.end_date,
     f.deposit, f.late_fee, f.grace_days, f.collect_for, f.email_reminders, f.whatsapp_reminders, consent, f.notes, req.user?.id ?? null, now(),
-    f.due_day, f.due_next_month, f.raise_percent, f.next_raise, f.agreement_expiry, f.mgmt_fee_pct, f.commission_tenant, f.commission_owner, f.pay_route, f.default_account_id, f.occupation, f.family_members, f.emergency_name, f.emergency_phone, f.unit_details).lastInsertRowid);
+    f.due_day, f.due_next_month, f.raise_percent, f.next_raise, f.agreement_expiry, f.mgmt_fee_pct, f.commission_tenant, f.commission_owner, f.pay_route, f.default_account_id, f.occupation, f.family_members, f.emergency_name, f.emergency_phone, f.unit_details, f.notice_months, f.police_status, f.police_station, f.police_ref, f.police_date).lastInsertRowid);
     setRenterCnic(contactId, b.renter_cnic);
     if (opening > 0) run("INSERT INTO rent_charges(lease_id,kind,gen_key,due_date,amount,note,created_by,created_at) VALUES(?,'opening','opening',?,?,?,?,?)", id, isDate(b.opening_date) ? b.opening_date : today(), opening, `Owed before ${f.start_date}`, req.user?.id ?? null, now());
     if (f.commission_tenant > 0) run("INSERT INTO rent_charges(lease_id,kind,gen_key,due_date,amount,note,created_by,created_at) VALUES(?,'commission','commission',?,?,?,?,?)", id, f.start_date, f.commission_tenant, 'Letting commission', req.user?.id ?? null, now());
@@ -234,9 +243,9 @@ export function updateLease(id, b, req) {
   if (old.owner_contact_id && f.owner_contact_id !== old.owner_contact_id) ownerChangeBlockers(old);
   const consent = b.whatsapp_consent === undefined ? old.whatsapp_consent_at : b.whatsapp_consent ? (old.whatsapp_consent_at || now()) : null;
   run(`UPDATE leases SET rent=?,frequency=?,end_date=?,deposit=?,late_fee=?,grace_days=?,collect_for=?,unit=?,notes=?,property_id=?,owner_contact_id=?,agent_id=?,email_reminders=?,whatsapp_reminders=?,whatsapp_consent_at=?,updated_at=?,
-      due_day=?,due_next_month=?,raise_percent=?,next_raise=?,agreement_expiry=?,mgmt_fee_pct=?,pay_route=?,default_account_id=?,occupation=?,family_members=?,emergency_name=?,emergency_phone=?,unit_details=? WHERE id=?`,
+      due_day=?,due_next_month=?,raise_percent=?,next_raise=?,agreement_expiry=?,mgmt_fee_pct=?,pay_route=?,default_account_id=?,occupation=?,family_members=?,emergency_name=?,emergency_phone=?,unit_details=?,notice_months=?,police_status=?,police_station=?,police_ref=?,police_date=? WHERE id=?`,
     f.rent, f.frequency, f.end_date, f.deposit, f.late_fee, f.grace_days, f.collect_for, f.unit, f.notes, f.property_id, f.owner_contact_id, f.agent_id ?? old.agent_id, f.email_reminders, f.whatsapp_reminders, consent, now(),
-    f.due_day, f.due_next_month, f.raise_percent, f.next_raise, f.agreement_expiry, f.mgmt_fee_pct, f.pay_route, f.default_account_id, f.occupation, f.family_members, f.emergency_name, f.emergency_phone, f.unit_details, id);
+    f.due_day, f.due_next_month, f.raise_percent, f.next_raise, f.agreement_expiry, f.mgmt_fee_pct, f.pay_route, f.default_account_id, f.occupation, f.family_members, f.emergency_name, f.emergency_phone, f.unit_details, f.notice_months, f.police_status, f.police_station, f.police_ref, f.police_date, id);
   setRenterCnic(old.contact_id, b.renter_cnic);
   // a changed deposit adjusts the open deposit charge (never below what was already paid)
   const dep = get("SELECT * FROM rent_charges WHERE lease_id=? AND kind='deposit' AND gen_key='deposit'", id);
@@ -307,6 +316,7 @@ export function purgeLeaseRows(id) {
     run('DELETE FROM rent_followups WHERE lease_id=?', id);
     run('DELETE FROM rent_plan_items WHERE lease_id=?', id);
     run('DELETE FROM lease_raises WHERE lease_id=?', id);
+    run('DELETE FROM agreements WHERE lease_id=?', id);
     run('DELETE FROM leases WHERE id=?', id);
   });
   return docs.map((d) => d.path).filter(Boolean);

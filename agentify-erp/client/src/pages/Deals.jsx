@@ -4,14 +4,27 @@ import Icon from '../components/Icon.jsx';
 import { BackLink, Card, CurrencyInput, Empty, Field, Loading, Modal, PageHead, Select, StatusBadge } from '../components/ui.jsx';
 import { api } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast } from '../context.jsx';
-import { date, money, todayPK } from '../format.js';
+import { date, money, todayPK, getRegion } from '../format.js';
 import { PaymentFields, emptyPayment } from './Receipts.jsx';
 import CustomerPicker from '../components/CustomerPicker.jsx';
 import PropertyPicker from '../components/PropertyPicker.jsx';
+import AgreementPanel from '../components/AgreementPanel.jsx';
+import { DocumentsPanel } from '../components/Uploaders.jsx';
 
 /* Brokerage deals (v1.171): token (refundable) -> bayana (token included) -> close sale -> pay the seller. Server: services/deals.js */
 
 const STAGE = { token: { label: 'Token', tone: 'amber' }, bayana: { label: 'Bayana', tone: 'blue' }, closed: { label: 'Sale closed', tone: 'green' }, cancelled: { label: 'Cancelled', tone: 'red' } };
+const daysTo = (d) => Math.round((Date.parse(d) - Date.parse(todayPK())) / 864e5);
+/** The balance / transfer deadline as a coloured pill: red once passed, amber within 7 days. */
+const DeadlinePill = ({ d }) => {
+  if (!d.balance_due_date) return <span className="muted">—</span>;
+  const open = ['token', 'bayana'].includes(d.status);
+  if (!open && d.status !== 'closed') return <span className="muted">{date(d.balance_due_date)}</span>;
+  const n = daysTo(d.balance_due_date);
+  const tone = !open ? '' : n < 0 ? 'red' : n <= 7 ? 'amber' : 'grey';
+  return <span className={`pill ${tone}`} title={n < 0 ? `${-n} days overdue` : `${n} days left`}>{date(d.balance_due_date)}{open ? (n < 0 ? ` · ${-n}d late` : ` · ${n}d`) : ''}</span>;
+};
+const DEAL_DOCS = ['Agreement to sell (signed)', 'E-stamp paper', 'Seller title documents', 'Seller CNIC', 'Buyer CNIC', 'Transfer letter', 'Payment proof', 'Other'];
 const StagePill = ({ s }) => <span className={`pill ${STAGE[s]?.tone || ''}`}>{STAGE[s]?.label || s}</span>;
 const Box = ({ l, v, tone, hint }) => <div className="sum-box"><div className="l">{l}</div><div className={`v ${tone || ''}`}>{v}</div>{hint && <div className="muted" style={{ fontSize: 12 }}>{hint}</div>}</div>;
 
@@ -33,11 +46,11 @@ export function DealList() {
         </div>
         {error && <div className="alert err">{error}</div>}
         {!data ? <Loading /> : !data.rows.length ? <Empty title="No deals yet" hint="Record a token when a client reserves a property. It stays refundable until the bayana is confirmed." /> : (
-          <div className="table-wrap"><table className="t" data-tour="deal-list"><thead><tr><th>Deal</th><th>Property</th><th>Buyer</th><th>Seller</th><th className="num">Token</th><th className="num">Bayana (incl. token)</th><th className="num">Sale price</th><th className="num">Received</th><th className="num">Owed to seller</th><th>Stage</th></tr></thead>
+          <div className="table-wrap"><table className="t" data-tour="deal-list"><thead><tr><th>Deal</th><th>Property</th><th>Buyer</th><th>Seller</th><th className="num">Token</th><th className="num">Bayana (incl. token)</th><th className="num">Sale price</th><th className="num">Received</th><th className="num">Owed to seller</th><th>Deadline</th><th>Stage</th></tr></thead>
             <tbody>{data.rows.map((d) => <tr key={d.id} className="click" onClick={() => nav(`/sales/deals/${d.id}`)}>
               <td>{d.deal_no}</td><td>{d.property_title}</td><td>{d.customer_name}</td><td>{d.seller_name || <span className="muted">not set</span>}</td>
               <td className="num mono">{money(d.token)}</td><td className="num mono">{d.bayana ? money(d.bayana) : '—'}</td><td className="num mono">{money(d.sale_price)}</td>
-              <td className="num mono">{money(d.received)}</td><td className="num mono">{d.seller_balance ? money(d.seller_balance) : '—'}</td><td><StagePill s={d.status} /></td></tr>)}</tbody></table></div>
+              <td className="num mono">{money(d.received)}</td><td className="num mono">{d.seller_balance ? money(d.seller_balance) : '—'}</td><td><DeadlinePill d={d} /></td><td><StagePill s={d.status} /></td></tr>)}</tbody></table></div>
         )}
       </Card>
     </div>
@@ -104,7 +117,7 @@ function MoneyModal({ title, label = 'Amount', okLabel, onClose, onSave, extra, 
 
 function CloseModal({ d, types, onClose, onDone }) {
   const toast = useToast();
-  const [f, setF] = useState({ sale_date: todayPK(), property_value: d.agreed_price || '', commission_buyer: '', commission_seller: '', balance_due: '', num_installments: 1, notes: '', seller_contact_id: d.seller_contact_id || '' });
+  const [f, setF] = useState({ sale_date: todayPK(), property_value: d.agreed_price || '', commission_buyer: '', commission_seller: '', balance_due: d.balance_due_date || '', num_installments: 1, notes: '', seller_contact_id: d.seller_contact_id || '' });
   const [charges, setCharges] = useState(types.map((t) => ({ type: t.key, label: t.label, amount: '', keep: t.keep })));
   const [pv, setPv] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -154,7 +167,8 @@ function CancelModal({ d, onClose, onDone }) {
   const toast = useToast();
   const { treasury } = useLookups();
   const held = d.figures.held;
-  const [f, setF] = useState({ refund: held, kept: 0, to_seller: 0, reason: '' });
+  const [f, setF] = useState({ refund: held, kept: 0, to_seller: 0, reason: '', default_by: '' });
+  const dl = d.deadline;
   const [p, setP] = useState({ ...emptyPayment, payment_type: 'Refund' });
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
@@ -167,8 +181,19 @@ function CancelModal({ d, onClose, onDone }) {
         <Field label="Refund to buyer"><CurrencyInput value={f.refund} onChange={(v) => set('refund', v)} /></Field>
         <Field label="Deduction we keep"><CurrencyInput value={f.kept} onChange={(v) => set('kept', v)} /></Field>
         {d.seller_contact_id && <Field label="Pass to seller" hint="e.g. a forfeited bayana"><CurrencyInput value={f.to_seller} onChange={(v) => set('to_seller', v)} /></Field>}
+        <Field label="Who backed out" hint="Recorded on the deal">
+          <select className="input" value={f.default_by} onChange={(e) => {
+            const v = e.target.value;
+            // buyer backs out: by default the earnest money is forfeited to the seller; seller refuses: the buyer gets it all back
+            if (v === 'buyer' && dl?.buyer_default !== 'refund') setF((x) => ({ ...x, default_by: v, refund: 0, kept: 0, to_seller: d.seller_contact_id ? held : 0, ...(d.seller_contact_id ? {} : { kept: held }) }));
+            else if (v === 'seller') setF((x) => ({ ...x, default_by: v, refund: held, kept: 0, to_seller: 0 }));
+            else set('default_by', v);
+          }}>
+            <option value="">Not stated</option><option value="buyer">The buyer</option><option value="seller">The seller</option><option value="mutual">Both agreed to cancel</option></select></Field>
         <Field label="Reason" required><input className="input" value={f.reason} onChange={(e) => set('reason', e.target.value)} /></Field>
       </div>
+      {f.default_by === 'buyer' && <div className="alert">Under the agreement the earnest money is {dl?.buyer_default === 'refund' ? 'refunded' : 'forfeited'}. Split it above as agreed (for example pass it to the seller, less any deduction you keep).</div>}
+      {f.default_by === 'seller' && <div className="alert">Refund the buyer what you hold. Under the agreement the seller also owes the buyer {dl ? `${dl.seller_default_multiple}x the earnest money (${money(dl.seller_penalty)} in all)` : 'the agreed penalty'}; that is paid between them and shown on the deal.</div>}
       {total !== held && <div className="alert warn">Adds up to {money(total)}, needs {money(held)}</div>}
       {Number(f.refund) > 0 && <PaymentFields p={p} set={(k, v) => setP((x) => ({ ...x, [k]: v }))} treasury={treasury} hideAmount />}
     </Modal>
@@ -214,6 +239,10 @@ export function DealDetail() {
         {d.status === 'cancelled' && can('payments', 'delete') && <button className="btn" onClick={async () => { const r = window.prompt('Reopen this deal? Give a reason:'); if (r) post('reopen', 'Deal reopened')({ reason: r }); }}>Reopen deal</button>}
       </PageHead>
 
+      {d.deadline && ['overdue', 'soon'].includes(d.deadline.state) && <div className={`alert ${d.deadline.state === 'overdue' ? 'err' : 'warn'}`} style={{ marginBottom: 12 }}>
+        {d.deadline.state === 'overdue' ? `The balance and transfer deadline (${date(d.deadline.date)}) passed ${-d.deadline.days} day(s) ago.` : `Balance and transfer due ${d.deadline.days ? `in ${d.deadline.days} day(s)` : 'today'} (${date(d.deadline.date)}).`}
+        {d.status !== 'closed' && ` If the buyer backs out the earnest money is ${d.deadline.buyer_default === 'refund' ? 'refunded' : 'forfeited'}; if the seller refuses they pay ${d.deadline.seller_default_multiple}x (${money(d.deadline.seller_penalty)}).`}</div>}
+      {d.deadline?.seller_penalty_left > 0 && <div className="alert warn" style={{ marginBottom: 12 }}>The seller backed out and still owes the buyer {money(d.deadline.seller_penalty_left)} (penalty of {d.deadline.seller_default_multiple}x the earnest money, less the {money(f.refunded)} you refunded).</div>}
       <Card title="Deal money">
         <div className="grid g4" data-tour="deal-figures">
           <Box l="Token received" v={money(f.token)} hint="Refundable until bayana" />
@@ -253,6 +282,13 @@ export function DealDetail() {
       {d.charges?.length > 0 && <><div style={{ height: 12 }} /><Card title="Charges at close" flush><table className="t"><thead><tr><th>Charge</th><th>Who keeps it</th><th className="num">Amount</th></tr></thead>
         <tbody>{d.charges.map((c, i) => <tr key={i}><td>{c.label}</td><td>{c.keep ? 'We keep it' : 'Paid on to authority'}</td><td className="num mono">{money(c.amount)}</td></tr>)}</tbody></table></Card></>}
 
+      <div style={{ height: 12 }} />
+      <DealTerms d={d} meta={meta} canEdit={agentOk && d.status !== 'cancelled'} onSaved={setD} />
+      <div style={{ height: 12 }} />
+      <AgreementPanel kind="sale" recordId={d.id} docCategory="Agreement to sell (signed)" assurances={meta?.assurances} />
+      <div style={{ height: 12 }} />
+      <Card title="Documents"><DocumentsPanel entityType="deal" entityId={d.id} canEdit={can('sales', 'edit')} categories={DEAL_DOCS} /></Card>
+
       {open === 'more' && <MoneyModal title={d.status === 'token' ? 'Add to token' : 'Add to bayana'} okLabel="Record" onClose={() => setOpen(null)} onSave={post('money', 'Recorded')} />}
       {open === 'confirm' && <MoneyModal title="Confirm bayana" label="Extra bayana received now (0 if none)" okLabel="Confirm bayana" onClose={() => setOpen(null)}
         onSave={(b) => post('confirm', 'Bayana confirmed: the token is now part of it')({ ...b, amount: Number(b.amount) || 0 })}
@@ -263,6 +299,53 @@ export function DealDetail() {
       {open === 'direct' && <MoneyModal title="Buyer paid the seller directly" noAccount okLabel="Record" max={Math.min(f.outstanding, f.seller_balance)} onClose={() => setOpen(null)} onSave={(b) => post('direct-to-seller', 'Recorded. Nothing went through your accounts.')({ ...b, method: 'Other' })} />}
       {open === 'charge' && <MoneyModal title="Pay a charge on" okLabel="Pay" max={f.charges_left_to_pay} onClose={() => setOpen(null)} onSave={post('pay-charge', 'Charge paid')}
         extra={(x, set) => <Field label="Charge"><Select allowEmpty={false} value={x.charge || ''} onChange={(v) => set('charge', v)} options={[{ value: '', label: 'Choose…' }, ...d.charges.filter((c) => !c.keep).map((c) => ({ value: c.label, label: c.label }))]} /></Field>} />}
+    </div>
+  );
+}
+
+/** Deadline, penalties, transfer costs, the seller's title and the assurances checklist (v1.178). */
+function DealTerms({ d, meta, canEdit, onSaved }) {
+  const toast = useToast();
+  const pk = getRegion()?.isPK !== false;
+  const [f, setF] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const checked = new Set(d.assurances?.checked || []);
+  const list = meta?.assurances || [];
+  const save = async (body, msg) => {
+    setBusy(true);
+    try { onSaved(await api.put(`/api/deals/${d.id}/terms`, body)); toast(msg, 'ok'); setF(null); } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
+  };
+  const toggle = (k) => { const s = new Set(checked); if (s.has(k)) s.delete(k); else s.add(k); save({ assurances: [...s] }, 'Checklist saved'); };
+  const dl = d.deadline;
+  const COSTS = { buyer: 'The buyer', seller: 'The seller', shared: 'Both, equally' };
+  return (
+    <div className="grid g2">
+      <Card title="Deadline and penalties" actions={canEdit && !f ? <button className="btn sm" onClick={() => setF({ balance_due_date: d.balance_due_date || '', buyer_default: d.buyer_default || 'forfeit', seller_default_multiple: d.seller_default_multiple || 2, costs_by: d.costs_by || 'buyer', title_reference: d.title_reference || '' })}>Edit</button> : null}>
+        {!f ? <div className="stack" style={{ gap: 6 }} data-tour="deal-deadline">
+          <div><span className="muted">Balance and transfer before: </span>{d.balance_due_date ? <DeadlinePill d={d} /> : <span className="muted">not set</span>}</div>
+          <div><span className="muted">If the buyer backs out: </span>{(d.buyer_default || 'forfeit') === 'refund' ? 'earnest money refunded' : 'earnest money forfeited'}</div>
+          <div><span className="muted">If the seller refuses: </span>pays {d.seller_default_multiple === 2 || !d.seller_default_multiple ? 'double' : `${d.seller_default_multiple}x`} the earnest money{dl ? ` (${money(dl.seller_penalty)})` : ''}</div>
+          <div><span className="muted">Transfer fee and taxes: </span>{COSTS[d.costs_by || 'buyer']}</div>
+          <div><span className="muted">Seller's title document: </span>{d.title_reference || <span className="muted">not entered</span>}</div>
+          {d.default_by && <div><span className="muted">Backed out: </span>{d.default_by === 'mutual' ? 'both agreed' : `the ${d.default_by}`}</div>}
+          {!d.balance_due_date && canEdit && <div className="muted" style={{ fontSize: 12.5 }}>Set the deadline to get reminders 7, 3 and 1 days before it and alerts once it passes.</div>}
+        </div> : <div className="form-grid">
+          <Field label="Balance and transfer before"><input className="input" type="date" value={f.balance_due_date} onChange={(e) => setF({ ...f, balance_due_date: e.target.value })} /></Field>
+          <Field label="If the buyer backs out"><select className="input" value={f.buyer_default} onChange={(e) => setF({ ...f, buyer_default: e.target.value })}><option value="forfeit">Earnest money is forfeited</option><option value="refund">Earnest money is refunded</option></select></Field>
+          <Field label="If the seller refuses, they pay"><select className="input" value={f.seller_default_multiple} onChange={(e) => setF({ ...f, seller_default_multiple: Number(e.target.value) })}>{[1, 1.5, 2, 3].map((m) => <option key={m} value={m}>{m === 2 ? 'Double the earnest money' : `${m} times the earnest money`}</option>)}</select></Field>
+          <Field label="Transfer fee and taxes paid by"><select className="input" value={f.costs_by} onChange={(e) => setF({ ...f, costs_by: e.target.value })}>{Object.entries(COSTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+          <Field label="Seller's title document" className="full" hint={pk ? 'For example: Letter No. CDA/EM/1336 dated 06-10-2021' : undefined}><input className="input" value={f.title_reference} onChange={(e) => setF({ ...f, title_reference: e.target.value })} /></Field>
+          <div className="row full" style={{ justifyContent: 'flex-end', gap: 8 }}><button className="btn" onClick={() => setF(null)}>Cancel</button><button className="btn primary" disabled={busy} onClick={() => save(f, 'Deal terms saved')}>Save terms</button></div>
+        </div>}
+      </Card>
+      <Card title={`Seller's assurances checked (${checked.size} of ${list.length})`}>
+        <div className="stack" style={{ gap: 4 }} data-tour="deal-assurances">
+          {list.map((a, i) => <label key={a.key} className="row" style={{ gap: 8, alignItems: 'flex-start', cursor: canEdit ? 'pointer' : 'default' }}>
+            <input type="checkbox" disabled={!canEdit || busy} checked={checked.has(a.key)} onChange={() => toggle(a.key)} />
+            <span style={{ fontSize: 13 }}>{'abcdefghij'[i]}) {a.en}</span></label>)}
+          {d.assurances?.at && <div className="muted" style={{ fontSize: 12 }}>Last updated {date(d.assurances.at)}{d.assurances.by_name ? ` by ${d.assurances.by_name}` : ''}. Tick each one once you have checked it (title documents, CDA / society record, loans, court cases).</div>}
+        </div>
+      </Card>
     </div>
   );
 }
