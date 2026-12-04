@@ -133,6 +133,32 @@ export const GUIDES = {
     ],
     internal: ['v1.171 services/deals.js, routes/deals.js (/api/deals), tables deals + deal_entries, sales.deal_id/brokerage/property_value/commission_buyer/commission_seller/charges_total. Accounts (added on first use): 2680 Client Deposits (token & bayana), 2690 Seller Payable, 2695 Charges Collected for Authorities, 4700 Brokerage Commission Income, 4710 Deal Service Charges Income, 4510 Cancellation Deduction Income. Token/bayana: Dr bank / Cr 2680. Close: Dr 1300 gross / Cr 2690 (value - seller commission), 4700, 2695, 4710; held deposits applied by a receipt from account 2680. Direct to seller: receipt from 2690 (Dr 2690 / Cr 1300). Payout: Dr 2690 / Cr bank, capped at min(seller balance, cash in - commission - charges - payouts). Cancel: Dr 2680 / Cr bank refund, 4510 kept, 2690 to seller. Setting brokerage_commission_base (commission | price, default commission) sets the staff commission base.'],
   },
+  'change-sale-seller': {
+    title: 'Give a lead or a closed sale to another seller (or to yourself)', since: 'v1.175', module: 'Sales',
+    who: 'Sales managers, admins and the workspace owner (anyone who can edit sales and approve commissions). Sales agents cannot move sales or leads.',
+    keywords: ['assign lead', 'reassign lead', 'assign myself', 'take lead', 'change agent', 'change seller', 'sold by', 'closed by', 'credit sale', 'move commission', 'sales manager', 'wrong agent'],
+    steps: [
+      'Lead that is not sold yet: open the lead (CRM > Leads), press Edit and change Sales agent to yourself or another agent. To move many leads, tick them in the list and use Assign.',
+      'Sale that is already closed: open it under Customers > Sales & Bookings and press Change seller.',
+      'Pick the new seller (pick yourself, marked (me), to take the sale) and write the reason.',
+      'Leave Also make them the sales agent on the customer ticked to move the lead too.',
+      'Press Change seller. The old commission is cancelled and a new pending commission is made for the new seller at their own rate.',
+      'Another approver (or the workspace owner) approves the new commission on Menu > Commissions as usual.',
+    ],
+    limits: [
+      'A commission that has already been paid, even in part, is not moved. The workspace owner can delete that commission first (this reverses the payment) and then change the seller.',
+      'An approved commission is cancelled and its accounting entry reversed before the new one is made.',
+      'The new seller must be in a role allowed under Settings > Commission Rules > Who earns commission.',
+      'Changing Sales agent on the lead alone does not move a sale that is already made; use Change seller on the sale.',
+      'Nobody can approve their own commission, except the workspace owner.',
+    ],
+    faq: [
+      { q: 'How does the sales manager assign a lead to himself?', a: 'Open the lead, press Edit and choose your own name under Sales agent. If the lead is already sold, open the sale and press Change seller, choose your name and give a reason.' },
+      { q: 'The lead was closed by an agent but the manager closed the deal. Who gets the commission?', a: 'Whoever is the seller on the sale. Use Change seller on the sale: the agent\'s unpaid commission is cancelled and a new one is made for the manager.' },
+      { q: 'Who can see that the seller was changed?', a: 'Both sellers get a notification, and the change, reason and who made it are in the lead history and the audit log.' },
+    ],
+    internal: ['v1.175 POST /api/sales/:id/agent {agent_id, reason, move_lead} -> changeSaleAgent (services/sales.js). Route needs sales:edit; service also needs commissions:approve and not own_scope. Refused: cancelled sale, same seller, inactive/portal user, role not in commission_seller_roles, active commission with paid_amount > 0. Active commission cancelled via cancelCommission (approved -> reversal journal) and generateCommission re-run for the new seller (sellerRate/pickRule). deals.agent_id follows when sale.deal_id. contacts.agent_id moved unless move_lead=false (activity + recordAssignment). audit "Changed sale seller".'],
+  },
   'commission-earners': {
     title: 'Let any staff member earn commission on a sale', since: 'v1.168', module: 'Commissions',
     who: 'Workspaces where managers, finance staff, admins or the owner also sell. Only the workspace owner can change the settings; anyone who can view settings can see them.',
@@ -289,7 +315,7 @@ export const GUIDES = {
       { q: 'Should I delete an asset that broke or was lost?', a: 'No. Press Details, set Status to Retired and save, so the record and its history stay. Delete is for an asset entered by mistake or twice.' },
       { q: 'Deleting a tenant: does it delete the property or the owner?', a: 'No. The tenant\'s leases go (their rent payments are voided first). The property and the owner stay; only the lease that tied them is removed.' },
     ],
-    internal: ['Assets (v1.175): kind asset (perm hrm or accounting, services/deleteLinks.js assetPlan/removeAsset); DELETE /api/staff/assets/:id returns { linked } when held, voucher-linked or with assigned/returned history. voidVoucher still refuses while assets link to the voucher.', 'GET /api/delete-links/:kind/:id (contact|property|lease|asset) lists groups/items with blocked reasons (services/deleteLinks.js). POST /api/delete-links/:kind/:id/force {confirm} is Super Admin only, one transaction: sales cancel+purgeSale (void receipts dropped with their reversal journal), leases: voidRentPayment + voidOwnerEntry then purgeLeaseRows, owner leases unlinked (refused while ownerHeld != 0 or active owner entries), letters/estimates/bundles deleted; audit "Deleted <noun> with linked records". DELETE routes return { linked: {kind,id} } when blocked. Requests: table delete_requests, /api/delete-requests (create needs edit or delete on the area; approve/reject Super Admin; notify type delete_request).'],
+    internal: ['Assets (v1.176): kind asset (perm hrm or accounting, services/deleteLinks.js assetPlan/removeAsset); DELETE /api/staff/assets/:id returns { linked } when held, voucher-linked or with assigned/returned history. voidVoucher still refuses while assets link to the voucher.', 'GET /api/delete-links/:kind/:id (contact|property|lease|asset) lists groups/items with blocked reasons (services/deleteLinks.js). POST /api/delete-links/:kind/:id/force {confirm} is Super Admin only, one transaction: sales cancel+purgeSale (void receipts dropped with their reversal journal), leases: voidRentPayment + voidOwnerEntry then purgeLeaseRows, owner leases unlinked (refused while ownerHeld != 0 or active owner entries), letters/estimates/bundles deleted; audit "Deleted <noun> with linked records". DELETE routes return { linked: {kind,id} } when blocked. Requests: table delete_requests, /api/delete-requests (create needs edit or delete on the area; approve/reject Super Admin; notify type delete_request).'],
   },
   'delete-test-records': {
     title: 'Delete test or wrongly entered sales, plots and projects', since: 'v1.126', module: 'Sales',

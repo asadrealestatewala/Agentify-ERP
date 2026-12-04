@@ -6,12 +6,19 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
-    version: 'v1.175', date: '2026-12-04', title: 'Delete an asset from Assets & inventory',
+    version: 'v1.176', date: '2026-12-04', title: 'Delete an asset from Assets & inventory',
     items: [
       { text: 'Assets now have a Delete button, in the list and in the asset\'s own window. An asset that nobody holds, with no purchase voucher and no assignment history, is deleted after a quick confirm.', where: 'Menu > Assets & inventory', guide: 'delete-linked-records' },
       { text: 'If the asset is held by an employee, was bought on an expense voucher or was assigned before, the window "What is it linked to?" opens and shows the holder, the voucher and the history. The workspace owner types the asset number to delete it; anyone else presses Request deletion with a reason.', where: 'Menu > Assets & inventory > Delete', guide: 'delete-linked-records' },
       { text: 'Money is never dropped: a purchase voucher that was approved or paid stays in your accounts. If the purchase never happened, void that voucher afterwards under Expenses and its entries are reversed. A voucher that was never approved is deleted with the asset, so approving it later cannot bring the asset back.', where: 'Menu > Expenses', guide: 'delete-linked-records' },
       { text: 'Asset Details now has a Status: In stock, In repair or Retired. Retire a broken, lost or sold asset to keep it on file with its history instead of deleting it.', where: 'Menu > Assets & inventory > Details', guide: 'delete-linked-records' },
+    ],
+  },
+  {
+    version: 'v1.175', date: '2026-12-04', title: 'Give a closed sale to another seller, or take it yourself',
+    items: [
+      { text: 'Sales managers and admins can now press Change seller on a sale to credit it to someone else, or to themselves. Write a reason; both sellers are told and the change is kept in the lead history and audit log.', where: 'Customers > Sales & Bookings > open a sale > Change seller', guide: 'change-sale-seller' },
+      { text: 'The commission follows the seller: an unpaid commission is cancelled (an approved one is reversed in the accounts) and a new pending commission is made for the new seller at their rate. A commission already paid is not moved.', where: 'Menu > Commissions', guide: 'change-sale-seller' },
     ],
   },
   {

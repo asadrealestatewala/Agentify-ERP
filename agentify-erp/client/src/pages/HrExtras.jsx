@@ -164,7 +164,7 @@ export function Assets() {
   const [detail, setDetail] = useState(null);
   const [del, setDel] = useState(null);
   const [linked, setLinked] = useState(null);
-  // HR or Finance: a plain asset is deleted after a confirm; a linked one opens "What is it linked to?" (v1.175)
+  // HR or Finance: a plain asset is deleted after a confirm; a linked one opens "What is it linked to?" (v1.176)
   const canDelete = can('hrm', 'delete') || can('accounting', 'delete') || canEditLib;
   const startDelete = (a) => { setDetail(null); checkThenDelete('asset', a.id, { onClear: () => setDel(a), onLinked: setLinked }).catch((e) => toast(e.message, 'err')); };
   const empOpts = (emps.data?.rows || []).map((e) => ({ value: e.id, label: `${e.name} (${e.emp_code})` }));

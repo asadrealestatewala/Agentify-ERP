@@ -3,12 +3,14 @@ import { userWithEmail } from './uniqueEmail.js';
 import { ensureCustomerCode } from './customers.js';
 import crypto from 'node:crypto';
 import { get, all, run, tx, nextNo } from '../db.js';
-import { now, today, bad, int, addMonths, notFound, curCode } from '../util.js';
+import { now, today, bad, int, addMonths, notFound, curCode, moneyText } from '../util.js';
 import { postJournal, reverseJournal } from './accounting.js';
 import { generateCommission, cancelCommission, isSellerRole } from './commissions.js';
 import { receivePayment } from './payments.js';
 import { recordDeveloperPayment } from './developerRebates.js';
 import { audit, activity, notify, notifyPerm } from '../audit.js';
+import { hasPerm } from '../rbac.js';
+import { recordAssignment } from './leadFlow.js';
 import { fireWebhook } from './website.js';
 import { developerSaleFields, logFileEvent } from './developers.js';
 
@@ -243,6 +245,66 @@ export function cancelSale(id, reason, req) {
   });
   const s = get('SELECT property_id, kind, deal_id FROM sales WHERE id=?', id);
   if (s.kind === 'property' && s.property_id && !s.deal_id) fireWebhook(s.property_id, 'property.available');
+}
+
+/**
+ * Give a sale to another seller (for example the sales manager who really closed it, or the right agent after a
+ * mistake). Needs sales:edit and commissions:approve (Sales Manager, Admin, Super Admin by default); agents cannot.
+ * A reason is required and the change is written to the audit log and the lead's history.
+ * Commission: a pending one is cancelled and a new pending one is made for the new seller at their own rate; an approved
+ * one is cancelled (its journal reversed) and a new pending one is made; anything already paid (even in part) is refused,
+ * because that money is with the first seller. The Super Admin can delete the paid commission first (which reverses the
+ * payment) and then change the seller. The lead and a linked brokerage deal move to the new seller too, unless
+ * move_lead is false (the deal always follows the sale).
+ */
+export function changeSaleAgent(id, inp, req) {
+  const user = req.user;
+  if (user.own_scope || !hasPerm(user, 'sales', 'edit') || !hasPerm(user, 'commissions', 'approve')) throw bad('Only a sales manager or admin can change who sold a sale');
+  const reason = String(inp?.reason || '').trim();
+  if (reason.length < 3) throw bad('Write the reason for changing the seller');
+  const agentId = Number(inp?.agent_id);
+  if (!agentId) throw bad('Choose the new seller');
+  return tx(() => {
+    const s = get('SELECT * FROM sales WHERE id=?', id);
+    if (!s) throw notFound('Sale not found');
+    if (s.status === 'cancelled') throw bad('This sale is cancelled, so its seller cannot be changed');
+    if (s.agent_id === agentId) throw bad('This person is already the seller on this sale');
+    const seller = get('SELECT u.id, u.name, u.active, r.name role, r.portal FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=?', agentId);
+    if (!seller || seller.portal || !seller.active) throw bad('The new seller must be an active staff member');
+    if (!isSellerRole(seller.role)) throw bad(`${seller.name} (${seller.role}) cannot be credited with sales. The Super Admin can allow this role under Settings > Commission Rules.`);
+    const prevName = s.agent_id ? get('SELECT name FROM users WHERE id=?', s.agent_id)?.name || 'Unknown' : 'No seller';
+    const comm = get("SELECT * FROM commissions WHERE sale_id=? AND status<>'cancelled'", id);
+    if (comm && comm.paid_amount > 0) {
+      throw bad(user.role === 'Super Admin'
+        ? `${comm.commission_no} has already paid ${moneyText(comm.paid_amount)} to ${prevName}. Delete that commission first under Commissions (this reverses the payment), then change the seller.`
+        : `${comm.commission_no} has already paid ${moneyText(comm.paid_amount)} to ${prevName}, so the seller cannot be changed. Ask the Super Admin.`);
+    }
+    if (comm) cancelCommission(comm.id, req);
+    run('UPDATE sales SET agent_id=? WHERE id=?', agentId, id);
+    if (s.deal_id) run('UPDATE deals SET agent_id=?, updated_at=? WHERE id=?', agentId, now(), s.deal_id);
+    const newCommId = generateCommission(id, user);
+    const newComm = newCommId ? get('SELECT commission_no, amount FROM commissions WHERE id=?', newCommId) : null;
+    let leadMoved = false;
+    const contact = get('SELECT id, full_name, agent_id FROM contacts WHERE id=?', s.contact_id);
+    if (inp.move_lead !== false && contact && contact.agent_id !== agentId) {
+      run('UPDATE contacts SET agent_id=?, updated_at=? WHERE id=?', agentId, now(), contact.id);
+      const was = contact.agent_id ? get('SELECT name FROM users WHERE id=?', contact.agent_id)?.name : null;
+      activity(contact.id, user, contact.agent_id ? 'Sales agent changed' : 'Contact assigned', { field: 'Sales agent', prev: was, next: seller.name });
+      recordAssignment(contact.id, { agentId, ruleId: null, kind: 'manual', reason: `Seller changed on ${s.sale_no}: ${reason}` }, { kind: 'manual', actor: user, quiet: true });
+      leadMoved = true;
+    }
+    const commText = comm
+      ? `${comm.commission_no} (${comm.status}) cancelled${newComm ? `, ${newComm.commission_no} pending for ${seller.name}` : ''}`
+      : newComm ? `${newComm.commission_no} pending for ${seller.name}` : 'no commission';
+    activity(s.contact_id, user, 'Sale seller changed', { field: 'Sold by', prev: prevName, next: seller.name, detail: `${s.sale_no}: ${reason}. Commission: ${commText}`, entityType: 'sale', entityId: id });
+    audit(req, 'Changed sale seller', 'sale', id, `${s.sale_no}: ${prevName} -> ${seller.name}. Reason: ${reason}. Commission: ${commText}${leadMoved ? '. Lead moved too' : ''}`);
+    if (s.agent_id && s.agent_id !== user.id) notify(s.agent_id, 'sale', 'Sale moved to another seller', `${s.sale_no} is now credited to ${seller.name}. Reason: ${reason}`, `/sales/${id}`);
+    if (agentId !== user.id) notify(agentId, 'sale', 'Sale credited to you', `${s.sale_no} for ${contact?.full_name || 'a customer'}`, `/sales/${id}`);
+    return {
+      ok: true, sale_no: s.sale_no, from: prevName, to: seller.name, lead_moved: leadMoved,
+      old_commission: comm ? { commission_no: comm.commission_no, status: comm.status } : null, new_commission: newComm,
+    };
+  });
 }
 
 /** Tables that, if they hold rows for a sale, mean real money or a customer request passed through it: such a sale is never purged. */

@@ -1,4 +1,4 @@
-// v1.175: assets can be deleted. A plain asset goes the usual way; one held by someone, bought on a voucher or with an
+// v1.176: assets can be deleted. A plain asset goes the usual way; one held by someone, bought on a voucher or with an
 // assignment history opens "What is it linked to?". The Super Admin deletes it with its history (a never-approved
 // purchase voucher goes too, an approved one stays booked and can then be voided); anyone else sends a delete request.
 import { test, before, after } from 'node:test';

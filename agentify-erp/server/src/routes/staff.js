@@ -287,7 +287,7 @@ r.post('/assets/:id(\\d+)/return', can('hrm', 'edit'), asyncH((req, res) => {
 r.delete('/assets/:id(\\d+)', libraryAccess('delete'), asyncH((req, res) => {
   const a = get('SELECT * FROM assets WHERE id=?', req.params.id);
   if (!a) throw notFound();
-  // held by someone, bought on a voucher or with an assignment history: the screen opens "What is it linked to?" (v1.175)
+  // held by someone, bought on a voucher or with an assignment history: the screen opens "What is it linked to?" (v1.176)
   const report = inspect('asset', a.id, req.user);
   if (report.linked) throw bad(`${a.asset_no} is linked to other records, so it cannot be deleted by itself.`, { linked: { kind: 'asset', id: a.id } });
   tx(() => removeAsset(a, req));
