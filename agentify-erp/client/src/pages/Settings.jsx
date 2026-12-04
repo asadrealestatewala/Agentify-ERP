@@ -216,19 +216,44 @@ export function CategorySettings() {
 
 const PM_KINDS = ['Cash', 'Bank', 'Wallet', 'Online', 'Cheque', 'Other'];
 export function PaymentMethods() {
+  const { treasury, accounts } = useLookups();
+  const toast = useToast();
+  const { reload: reloadMeta } = useMeta();
+  const unlinked = useFetch('/api/settings/payment-methods/unlinked');
+  const [linking, setLinking] = useState(false);
   const bank = (f) => f.kind === 'Bank', acct = (f) => ['Bank', 'Wallet', 'Online'].includes(f.kind);
   const META = ['kind', 'bank_name', 'account_title', 'account_number', 'iban', 'branch', 'swift', 'wallet_number', 'instructions'];
+  const accName = (id) => accounts.find((a) => a.id === Number(id))?.name;
+  const missing = unlinked.data?.rows || [];
+  const linkAll = async (t) => {
+    setLinking(true);
+    try {
+      const r = await api.post('/api/settings/payment-methods/link-accounts', {});
+      toast(r.linked.length ? `${r.linked.length} account(s) added to the books. They now show under “Paid from” and “Deposit to”.` : 'Everything is already in the books', 'ok');
+      unlinked.reload(); t.reload(); reloadMeta();
+    } catch (e) { toast(e.message, 'err'); } finally { setLinking(false); }
+  };
   return (
-    <ResourcePage title="Payment methods" sub="Methods available on receipts and vouchers. Bank and wallet details here are shown to customers in their portal under “How to pay”." endpoint="/api/settings/lookups" module="settings" noun="payment method" tableId="lk-payment_method" filters={{ type: 'payment_method' }} limit={100}
+    <ResourcePage title="Payment methods" sub="Methods available on receipts and vouchers. Bank and wallet details here are shown to customers in their portal under “How to pay”. Each bank or wallet also gets its own account in the books, so you can choose it under “Paid from” and “Deposit to”." endpoint="/api/settings/lookups" module="settings" noun="payment method" tableId="lk-payment_method" filters={{ type: 'payment_method' }} limit={100}
+      onChanged={() => unlinked.reload()}
+      banner={(t) => missing.length > 0 && (
+        <div className="alert warn row between" style={{ marginBottom: 10, gap: 10, flexWrap: 'wrap' }}>
+          <span><b>{missing.map((m) => m.value).join(', ')}</b> {missing.length === 1 ? 'is' : 'are'} not in your books yet, so {missing.length === 1 ? 'it does' : 'they do'} not show under “Paid from” or “Deposit to”.</span>
+          <button className="btn sm primary" disabled={linking} onClick={() => linkAll(t)}>{linking ? 'Adding…' : 'Add to the books'}</button>
+        </div>
+      )}
       fields={[{ name: 'value', label: 'Method name', required: true, placeholder: 'e.g. Meezan Bank — Main account' }, { name: 'kind', label: 'Type', type: 'select', options: PM_KINDS, allowEmpty: false }, { name: 'sort_order', label: 'Order', type: 'number' },
         { name: 'bank_name', label: 'Bank name', showIf: bank }, { name: 'account_title', label: 'Account title', showIf: acct }, { name: 'account_number', label: 'Account number', showIf: bank }, { name: 'iban', label: 'IBAN', showIf: bank },
         { name: 'branch', label: 'Branch / branch code', showIf: bank }, { name: 'swift', label: 'SWIFT / BIC (optional)', showIf: bank }, { name: 'wallet_number', label: 'Wallet / mobile number', showIf: (f) => f.kind === 'Wallet' },
+        { name: 'account_choice', label: 'Account in the books', type: 'select', allowEmpty: false, showIf: acct, full: true, hint: 'This is the account you pick under “Paid from” and “Deposit to” on payments and vouchers.',
+          options: [{ value: 'new', label: 'Create an account with this name' }, ...treasury.filter((a) => ['bank', 'online'].includes(a.subtype)).map((a) => ({ value: String(a.id), label: `Use existing: ${a.name}` })), { value: 'none', label: 'Do not add to the books' }] },
         { name: 'instructions', label: 'Instructions for the payer', type: 'textarea', full: true, hint: 'e.g. “Send the slip on WhatsApp after paying.”' }, { name: 'active', label: 'Active', type: 'bool' }]}
-      defaults={{ type: 'payment_method', active: 1, sort_order: 10, kind: 'Bank' }}
-      toForm={(r) => ({ ...r, ...(r.meta || {}), kind: r.meta?.kind || (r.value === 'Cash' ? 'Cash' : 'Other') })}
-      transformSave={(f) => ({ type: 'payment_method', value: f.value, sort_order: f.sort_order, active: f.active ? 1 : 0, meta: Object.fromEntries(META.map((k) => [k, f[k]]).filter(([k, v]) => v !== undefined && v !== '' && (k === 'kind' || k === 'instructions' || (bank(f) || (k === 'account_title' && acct(f)) || (k === 'wallet_number' && f.kind === 'Wallet'))))) })}
+      defaults={{ type: 'payment_method', active: 1, sort_order: 10, kind: 'Bank', account_choice: 'new' }}
+      toForm={(r) => ({ ...r, ...(r.meta || {}), kind: r.meta?.kind || (r.value === 'Cash' ? 'Cash' : 'Other'), account_choice: r.meta?.account_id ? String(r.meta.account_id) : 'new' })}
+      transformSave={(f) => ({ type: 'payment_method', value: f.value, sort_order: f.sort_order, active: f.active ? 1 : 0, account_choice: acct(f) ? f.account_choice || 'new' : undefined, meta: Object.fromEntries(META.map((k) => [k, f[k]]).filter(([k, v]) => v !== undefined && v !== '' && (k === 'kind' || k === 'instructions' || (bank(f) || (k === 'account_title' && acct(f)) || (k === 'wallet_number' && f.kind === 'Wallet'))))) })}
       columns={[{ key: 'value', label: 'Method', render: (r) => <b>{r.value}</b> }, { key: 'kind', label: 'Type', render: (r) => r.meta?.kind || '—' },
         { key: 'details', label: 'Account details', render: (r) => { const m = r.meta || {}; const parts = [m.bank_name, m.account_title, m.account_number && `A/c ${m.account_number}`, m.iban && `IBAN ${m.iban}`, m.wallet_number && `Wallet ${m.wallet_number}`, m.branch].filter(Boolean); return parts.length ? <span style={{ fontSize: 12.5 }}>{parts.join(' · ')}</span> : <span className="muted">—</span>; } },
+        { key: 'books', label: 'In the books', render: (r) => (r.meta?.account_id && accName(r.meta.account_id) ? accName(r.meta.account_id) : ['Bank', 'Wallet', 'Online'].includes(r.meta?.kind) ? <span className="pill amber">Not added</span> : <span className="muted">—</span>) },
         { key: 'sort_order', label: 'Order', num: true }, { key: 'active', label: 'Status', render: (r) => <StatusBadge status={r.active ? 'active' : 'inactive'} /> }]} />
   );
 }

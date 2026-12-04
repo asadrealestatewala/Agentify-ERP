@@ -84,6 +84,28 @@ export const GUIDES = {
     ],
     internal: ['services/emailDeliverability.js checkDomainHealth (DNS via node:dns, injectable with setDnsResolver), sendingRates from email_queue (committed, 30 d). Options PUT /api/email/domains/:id/options -> emailSenders.setDomainOptions -> provider.updateDomain (Resend PATCH /domains/:id open_tracking/click_tracking).'],
   },
+  'payment-method-accounts': {
+    title: 'Payment methods and the Paid from / Deposit to accounts', since: 'v1.173', module: 'Settings',
+    who: 'Admins who set up payment methods, and finance staff who pay vouchers or record receipts.',
+    keywords: ['paid from', 'deposit to', 'pay from', 'payment method', 'bank account', 'bank not showing', 'account missing', 'meezan', 'hbl', 'wallet', 'easypaisa', 'jazzcash', 'chart of accounts', 'treasury', 'add to the books'],
+    steps: [
+      'Open Settings > Payment methods and press Add payment method (or Edit on an existing one).',
+      'Choose the type Bank, Wallet or Online and fill in the account details your customers see under How to pay.',
+      'Under Account in the books choose Create an account with this name, or Use existing to tie it to an account you already have (for example Main Bank Account).',
+      'Save. The account now shows under Paid from and Deposit to on expense vouchers, vendor payments, receipts, payouts and Token & Bayana.',
+      'Methods added before v1.173 are listed at the top of the page: press Add to the books to give them all their accounts in one go.',
+    ],
+    limits: [
+      'Cash, Cheque and Other methods are not bank accounts, so they do not get their own account. Cash payments use your cash accounts (Company Cash Till, Petty Cash).',
+      'Renaming a method also renames the account it created. An account you linked with Use existing keeps its own name.',
+      'Paid from lists only active cash, bank and online accounts. Deactivated accounts under Accounting > Chart of accounts do not show.',
+    ],
+    faq: [
+      { q: 'Why did my bank not show under Paid from before?', a: 'Payment methods were only the details shown to customers. Paid from lists the accounts in your books. Since v1.173 each bank or wallet method has its own account in the books.' },
+      { q: 'Will this change my balances?', a: 'No. New accounts start at zero. Set an opening balance under Accounting > Chart of accounts if money was already in that bank.' },
+    ],
+    internal: ['v1.173 services/paymentMethodAccounts.js. lookups(type=payment_method).meta.account_id links to accounts.id; meta.account_auto=1 when the method created it (rename follows). New accounts go under 1200 Bank, codes 1240..1290 then any free 12xx; kind Bank -> subtype bank, Wallet/Online -> online. An active cash/bank account with the same name is reused. Body field account_choice on POST/PUT /api/settings/lookups: new | <account id> | none. GET /api/settings/payment-methods/unlinked, POST /api/settings/payment-methods/link-accounts (settings:edit). Paid from lists come from meta.accounts filtered by subtype cash/bank/custody/online; staff without accounting/payments/vendors view get an empty list.'],
+  },
   'brokerage-deals': {
     title: 'Token, bayana and paying the seller (deals where you are the middleman)', since: 'v1.171', module: 'Sales',
     who: 'Agencies selling a property that belongs to an owner (seller). Agents record the token and confirm bayana on their own leads; finance staff refund, pay the seller and reverse entries; staff who can create sales close the deal.',

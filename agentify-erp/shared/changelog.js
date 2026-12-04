@@ -6,6 +6,13 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.173', date: '2026-12-04', title: 'Your bank accounts from Payment methods now show under Paid from',
+    items: [
+      { text: 'Each bank, wallet or online account you add under Payment methods now gets its own account in your books, so you can pick it under Paid from and Deposit to on vouchers, receipts, payouts, token and bayana. When you add or edit a method, choose Account in the books: create one with the same name, or use an account you already have.', where: 'Settings > Payment methods', guide: 'payment-method-accounts' },
+      { text: 'Bank and wallet methods you added before this update are listed at the top of Payment methods with an Add to the books button, and the new In the books column shows which account each method uses. Choosing a linked payment method on a receipt or expense voucher now picks its account for you.', where: 'Settings > Payment methods', guide: 'payment-method-accounts' },
+    ],
+  },
+  {
     version: 'v1.171', date: '2026-12-04', title: 'Token, bayana and seller payout for deals where you are the middleman',
     items: [
       { text: 'New Token & Bayana page for selling a property that belongs to someone else. Record a refundable token when a client reserves a property: it goes into your cash or bank account but is held for the client, not counted as your income, and the property is reserved for them.', where: 'Menu > Customers > Token & Bayana > Receive token', guide: 'brokerage-deals' },

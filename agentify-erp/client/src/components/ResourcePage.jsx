@@ -71,7 +71,7 @@ export function FormModal({ title, fields, initial = {}, onSave, onClose, size =
  */
 export default function ResourcePage({
   title, sub, endpoint, module, columns, fields, defaults = {}, filters = {}, filterUI, rowLink, noun = 'record', createLabel, extraActions,
-  rowActions, transformSave, canDeleteRow, exportName, embedded, tableId, onChanged, toForm, sort, dir, limit = 25, emptyText,
+  rowActions, transformSave, canDeleteRow, exportName, embedded, tableId, onChanged, toForm, sort, dir, limit = 25, emptyText, banner,
 }) {
   const { can } = useAuth();
   const toast = useToast();
@@ -115,6 +115,7 @@ export default function ResourcePage({
         </PageHead>
       )}
       {embedded && fields && can(module, 'create') && <div className="row" style={{ justifyContent: 'flex-end', marginBottom: 8 }}><button className="btn primary sm" onClick={() => setEditing({ ...defaults })}><Icon name="plus" size={13} />{createLabel || `Add ${noun}`}</button></div>}
+      {typeof banner === 'function' ? banner(t) : banner}
       {t.error && <div className="alert err" style={{ marginBottom: 10 }}>{t.error}</div>}
       {body}
       {editing && <FormModal title={editing.id ? `Edit ${noun}` : createLabel || `Add ${noun}`} fields={fields} initial={editing} onSave={save} onClose={() => setEditing(null)} />}

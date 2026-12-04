@@ -20,9 +20,11 @@ export const emptyPayment = { payment_type: 'Installment', method: 'Cash', date:
 
 /** Method-specific payment fields shared by the receipt voucher and the sale booking collection. */
 export function PaymentFields({ p, set, treasury, hideAmount }) {
-  const { list } = useLookups();
+  const { list, L } = useLookups();
   const online = ONLINE.includes(p.method);
-  const defaultAcc = (m) => treasury.find((a) => (m === 'Cash' ? a.subtype === 'cash' : m === 'Cheque' || m === 'Bank Transfer' ? a.subtype === 'bank' : ['JazzCash', 'Easypaisa', 'Online Transfer'].includes(m) ? a.subtype === 'online' : true))?.id;
+  // A bank / wallet payment method linked to its own books account picks that account.
+  const linkedAcc = (m) => { const id = (L.payment_method || []).find((x) => x.value === m)?.meta?.account_id; return treasury.some((a) => a.id === Number(id)) ? Number(id) : null; };
+  const defaultAcc = (m) => linkedAcc(m) || treasury.find((a) => (m === 'Cash' ? a.subtype === 'cash' : m === 'Cheque' || m === 'Bank Transfer' ? a.subtype === 'bank' : ['JazzCash', 'Easypaisa', 'Online Transfer'].includes(m) ? a.subtype === 'online' : true))?.id;
   useEffect(() => { if (!p.account_id) { const d = defaultAcc(p.method); if (d) set('account_id', d); } /* eslint-disable-next-line */ }, [treasury.length]);
   return (
     <div className="form-grid">

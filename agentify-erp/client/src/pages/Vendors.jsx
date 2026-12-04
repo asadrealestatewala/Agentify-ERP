@@ -199,7 +199,7 @@ export function ExpenseForm() {
   const nav = useNavigate();
   const toast = useToast();
   const { can, user } = useAuth();
-  const { projects, expenseAccounts, treasury, list } = useLookups();
+  const { projects, expenseAccounts, treasury, list, L } = useLookups();
   const [vendors, setVendors] = useState([]);
   const [contracts, setContracts] = useState([]);
   const [f, setF] = useState({ date: todayPK(), project_id: Number(sp.get('project')) || '', sale_id: Number(sp.get('sale')) || '', vendor_id: Number(sp.get('vendor')) || '', expense_account_id: '', description: '', quantity: 1, unit_cost: '', amount: '', payment_method: 'Cash', reference_no: '', paid_from_account_id: '', is_credit: false, due_date: '', notes: '', show_paid_from: false, is_asset: false, asset: { units: 1, name: '', category: '', brand_model: '', serial_no: '', warranty_until: '' } });
@@ -248,7 +248,7 @@ export function ExpenseForm() {
           <Field label="Quantity"><input className="input" type="number" min="0" step="any" value={f.quantity} onChange={(e) => { set('quantity', e.target.value); set('amount', ''); }} /></Field>
           <Field label="Unit cost"><CurrencyInput value={f.unit_cost} onChange={(v) => { set('unit_cost', v); set('amount', ''); }} /></Field>
           <Field label="Total amount" hint="Quantity × unit cost, or enter a fixed amount" className="full"><CurrencyInput value={total || ''} onChange={(v) => set('amount', v)} /></Field>
-          <Field label="Payment method"><Select allowEmpty={false} value={f.payment_method} onChange={(v) => set('payment_method', v)} options={list('payment_method')} /></Field>
+          <Field label="Payment method"><Select allowEmpty={false} value={f.payment_method} onChange={(v) => { set('payment_method', v); const id = Number((L.payment_method || []).find((x) => x.value === v)?.meta?.account_id); if (treasury.some((a) => a.id === id)) set('paid_from_account_id', id); }} options={list('payment_method')} /></Field>
           <Field label="Paid from"><Select value={f.paid_from_account_id} onChange={(v) => set('paid_from_account_id', v ? Number(v) : '')} options={treasury.map((a) => ({ value: a.id, label: a.name }))} placeholder="Select account…" /></Field>
           <Field label="Printed voucher" className="full" hint="Vendors usually should not see which company account paid them. The account is always recorded in the books; this only controls whether it is printed on the voucher and PDF."><Check checked={f.show_paid_from} onChange={(v) => set('show_paid_from', v)}>Show “Paid from” on the printed voucher</Check></Field>
           <Field label="Reference number"><input className="input" value={f.reference_no} onChange={(e) => set('reference_no', e.target.value)} /></Field>
