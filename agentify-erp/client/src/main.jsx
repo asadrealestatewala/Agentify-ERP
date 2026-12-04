@@ -18,11 +18,13 @@ import { startNativeShell } from './nativeShell.js';
 import AppUpdateGate from './components/AppUpdateGate.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { onMainSite } from './boot.js';
+import { watchStaleChunks } from './staleChunk.js';
 
 // a screen error shows a message instead of a blank page; opening another screen clears it
 function Guarded({ children }) { const { pathname } = useLocation(); return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>; }
 
 registerSW();
+watchStaleChunks();
 seedHomeEntry();
 watchTables();
 startNativeShell();

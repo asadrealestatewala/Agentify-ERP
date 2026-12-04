@@ -348,8 +348,10 @@ jobs:
             agentify-erp/shared/ "$REMOTE:$APP_DIR/shared/"
 
           echo "==> Uploading built client"
-          rsync_run \
+          # keep the previous versions' page files (assets/) for a while: tabs opened before this update still ask for them
+          rsync_run --filter='P /assets/**' \
             agentify-erp/client/dist/ "$REMOTE:$APP_DIR/client/dist/"
+          remote "find $(q "$APP_DIR/client/dist/assets") -type f -mtime +14 -delete" || echo "::warning::old page files were not pruned"
 
           echo "==> Installing and restarting"
           remote "ERP_BASE_DOMAIN=$(q "$BASE_DOMAIN") bash -s" -- "$APP_DIR" "$SERVICE" "$DOMAIN" < .github/scripts/remote-release.sh

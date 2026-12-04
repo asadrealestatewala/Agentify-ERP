@@ -6,6 +6,12 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.161', date: '2026-12-04', title: 'No more "This screen could not be shown" after an update',
+    items: [
+      { text: 'If you kept Agentify open while we released an update, opening another page (such as Properties) could show "This screen could not be shown" until you reloaded. The app now picks up the new version by itself, and pages you already had open keep working.', where: 'Every page' },
+    ],
+  },
+  {
     version: 'v1.160', date: '2026-12-04', title: 'One sign-in for every workspace',
     items: [
       { text: 'Sign in from the main Agentify website with just your work email and password, or with Google. You no longer need to remember your company\'s address: if you belong to one workspace you go straight in, and if you belong to several you pick one from a list. Your company\'s own sign-in page keeps working as before.', where: 'Agentify website > Sign in', guide: 'main-sign-in' },

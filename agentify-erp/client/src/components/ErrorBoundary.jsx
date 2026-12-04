@@ -2,7 +2,8 @@ import { Component } from 'react';
 
 // A screen that fails to draw no longer blanks the whole app: the person sees a short message and can reload or go home.
 // A new app version that changed a page's file name (lazy-loaded chunk missing after a deploy) is fixed by one reload.
-const isStaleChunk = (e) => /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(String(e?.message || e));
+// One automatic reload per update (not one per tab for ever): see shared/staleChunk.js.
+import { clearReloadMark, isStaleChunk, reloadForNewVersion } from '../staleChunk.js';
 
 export default class ErrorBoundary extends Component {
   constructor(props) { super(props); this.state = { error: null }; }
@@ -11,10 +12,8 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     console.error('[screen error]', error, info?.componentStack);
-    // reload once by itself for a missing chunk after a deploy; a second failure shows the message
-    try {
-      if (isStaleChunk(error) && !sessionStorage.getItem('chunk-reload')) { sessionStorage.setItem('chunk-reload', '1'); window.location.reload(); }
-    } catch { /* storage blocked: the message below still shows */ }
+    // a missing page file after an update: reload by itself; if it fails again within seconds the message shows
+    if (isStaleChunk(error)) reloadForNewVersion();
   }
 
   componentDidUpdate(prev) {
@@ -29,7 +28,7 @@ export default class ErrorBoundary extends Component {
         <h2 style={{ marginBottom: 8 }}>This screen could not be shown</h2>
         <p className="muted" style={{ marginBottom: 20 }}>Something went wrong while drawing this page. Your data is safe. Reload to try again, or go back to the home screen.</p>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-          <button type="button" className="btn primary" onClick={() => { try { sessionStorage.removeItem('chunk-reload'); } catch { /* ignore */ } window.location.reload(); }}>Reload the page</button>
+          <button type="button" className="btn primary" onClick={() => { clearReloadMark(); window.location.reload(); }}>Reload the page</button>
           <a className="btn" href="/">Go to home</a>
         </div>
       </div>
