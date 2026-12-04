@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { customerSearchClause, findDuplicateContacts, matchedText } from '../services/customers.js';
 import { recordAssignment } from '../services/leadFlow.js';
+import { triggerSequences } from '../services/sequences.js';
 import { all, get, run, tx, insert, update } from '../db.js';
 import { can, ownerId, requireStaff, hasPerm } from '../rbac.js';
 import { audit, activity, notify, userName } from '../audit.js';
@@ -198,6 +199,15 @@ export function updateContact(id, body, req) {
       run(`INSERT INTO tasks(entity_type,entity_id,title,due_date,assigned_to,created_by,created_at) VALUES('contact',?,?,?,?,?,?)`, id, 'Follow up', d.followup_date, existing.agent_id ?? req.user.id, req.user.id, now());
     }
   });
+  // automations: follow-up sequences that start when the stage, a tag or the owner changes
+  try {
+    if (d.stage_id !== undefined && d.stage_id && String(d.stage_id) !== String(existing.stage_id ?? '')) triggerSequences('stage_changed', id, { ref: `stage:${d.stage_id}` });
+    if (d.tags !== undefined) {
+      const before = new Set(jparse(existing.tags, []).map((x) => String(x).toLowerCase()));
+      for (const tg of jparse(d.tags, [])) if (!before.has(String(tg).toLowerCase())) triggerSequences('tag_added', id, { ref: `tag:${String(tg).toLowerCase()}` });
+    }
+    if (d.agent_id !== undefined && d.agent_id && String(d.agent_id) !== String(existing.agent_id ?? '')) triggerSequences('lead_assigned', id, { ref: `agent:${d.agent_id}` });
+  } catch (e) { console.error('[automation]', e.message); }
   return get(`${BASE} WHERE c.id=?`, id);
 }
 r.put('/contacts/:id(\\d+)', can('crm', 'edit'), asyncH((req, res) => res.json(updateContact(Number(req.params.id), req.body, req))));

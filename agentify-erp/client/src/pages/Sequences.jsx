@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import { Card, Empty, Field, Loading, Modal, PageHead, Select, StatusBadge, Toggle } from '../components/ui.jsx';
 import { api } from '../api.js';
-import { useAuth, useFetch, useToast } from '../context.jsx';
+import { useAuth, useFetch, useLookups, useToast } from '../context.jsx';
 import { dateTimeUtc, titleCase } from '../format.js';
 
-const TRIGGERS = [{ value: 'manual', label: 'Started by hand' }, { value: 'new_inquiry', label: 'A new website enquiry arrives' }, { value: 'viewing_booked', label: 'A viewing is booked' }, { value: 'viewing_completed', label: 'A viewing is completed' }];
+const TRIGGERS = [{ value: 'manual', label: 'Started by hand' }, { value: 'new_inquiry', label: 'A new website enquiry arrives' }, { value: 'viewing_booked', label: 'A viewing is booked' }, { value: 'viewing_completed', label: 'A viewing is completed' }, { value: 'stage_changed', label: 'The lead moves to a stage' }, { value: 'tag_added', label: 'A tag is added to the lead' }, { value: 'lead_assigned', label: 'The lead is assigned to an agent' }];
 const CONDITIONS = [{ value: 'always', label: 'Always' }, { value: 'no_reply', label: 'Only if the customer has not replied' }, { value: 'no_human_response', label: 'Only if nobody has responded personally' }, { value: 'stage_open', label: 'Only while the lead is open' }];
 const LANGS = { en: 'English', fr: 'French', ar: 'Arabic' };
 const TONE = { active: 'green', paused: 'amber', draft: 'grey' };
@@ -16,6 +16,7 @@ const waitText = (m) => (m === 0 ? 'right away' : m % 1440 === 0 ? `${m / 1440} 
 
 function Editor({ seq, senders, replyDetection, onClose, onSaved }) {
   const toast = useToast();
+  const { stages } = useLookups();
   const [f, setF] = useState(seq ? { name: seq.name, trigger: seq.trigger, sender_id: seq.sender_id || '', config: seq.config } : null);
   const [lang, setLang] = useState('en');
   const [preview, setPreview] = useState(null);
@@ -50,6 +51,8 @@ function Editor({ seq, senders, replyDetection, onClose, onSaved }) {
       <div className="stack" style={{ gap: 14 }}>
         <Field label="Name" required><input className="input" value={f.name} maxLength={80} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="Starts when"><Select allowEmpty={false} value={f.trigger.type} onChange={(v) => setF({ ...f, trigger: { type: v } })} options={TRIGGERS} /></Field>
+        {f.trigger.type === 'stage_changed' && <Field label="Which stages" hint="Leave all off to start on any stage change."><div className="opt-row" data-tour="sequence-trigger-stage">{stages.map((st) => { const on = (f.trigger.stage_ids || []).includes(st.id); return <button type="button" key={st.id} className={`opt ${on ? 'on' : ''}`} onClick={() => setF({ ...f, trigger: { ...f.trigger, stage_ids: on ? f.trigger.stage_ids.filter((x) => x !== st.id) : [...(f.trigger.stage_ids || []), st.id] } })}>{st.value}</button>; })}</div></Field>}
+        {f.trigger.type === 'tag_added' && <Field label="Tag" required hint="The sequence starts when this tag is added to a lead."><input className="input" maxLength={60} value={f.trigger.tag || ''} onChange={(e) => setF({ ...f, trigger: { ...f.trigger, tag: e.target.value } })} /></Field>}
         <Field label="Send from" hint="Only verified sender addresses can be chosen. Set them up in Settings > Email."><Select value={f.sender_id} onChange={(v) => setF({ ...f, sender_id: v })} options={senders.filter((s) => s.can_send).map((s) => ({ value: s.id, label: `${s.display_name || s.local_part} <${s.address}>` }))} placeholder="Default sender" /></Field>
         <div>
           <strong>Steps</strong>

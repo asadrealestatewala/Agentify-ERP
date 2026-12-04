@@ -39,6 +39,7 @@ const NAV = [
     ['Appointments', '/appointments'], ['Follow-up Sequences', '/sequences'], ['Lead Conversion', '/leads/conversion'], ['Lead Scoring', '/leads/scoring'], ['Goals & Rewards', '/goals'], ['Sales Agents', '/agents'], ['Commissions', '/commissions', 'commissions'] ] },
   { label: 'Dialer', icon: 'phone', to: '/dialer', module: 'crm' },
   { label: 'WhatsApp', icon: 'chat', to: '/whatsapp', module: 'crm' },
+  { label: 'Email', icon: 'mail', module: 'crm', children: [['Inbox', '/inbox'], ['Campaigns', '/email/campaigns', 'crm:manage'], ['Templates', '/email/templates', 'crm:manage'], ['Email Reports', '/email/reports']] },
   { label: 'Meetings', icon: 'calendar', to: '/meetings', module: 'crm' },
   { label: 'Recordings', icon: 'file', to: '/recordings', module: 'crm' },
   { label: 'AI Studio', icon: 'star', to: '/ai-studio', module: 'crm' },
@@ -81,7 +82,7 @@ const NAV = [
 ];
 
 /** Menu items the plan can switch off (plan.allowances.flags in services/plans.js FEATURE_GATES). Hidden here for tidiness; the server refuses them either way. */
-const GROUP_FEATURE = { Rentals: 'rentals', Accounting: 'vouchers', Reports: 'reports', Website: 'website', Developers: 'developer_portal', Projects: 'project_inventory', WhatsApp: 'whatsapp', 'Creative Studio': 'ai', 'AI Studio': 'ai' };
+const GROUP_FEATURE = { Rentals: 'rentals', Accounting: 'vouchers', Reports: 'reports', Website: 'website', Developers: 'developer_portal', Projects: 'project_inventory', WhatsApp: 'whatsapp', Email: 'tenant_email', 'Creative Studio': 'ai', 'AI Studio': 'ai' };
 const PATH_FEATURE = { '/payments/installments': 'installments', '/receipts': 'receipts', '/settings/email': 'tenant_email', '/settings/whatsapp': 'whatsapp', '/leads/scoring': 'lead_scoring', '/my/location': 'field_location', '/field': 'field_location' };
 
 /** Pages that belong to the Real Estate product only (the server refuses them for other workspaces too). */
@@ -90,9 +91,10 @@ const KIND_PATHS = { '/projects/construction': 'construction', '/sales/construct
 const PRODUCT_PATHS = { '/listings/approvals': 'real_estate', '/projects/map': 'real_estate', '/properties/new': 'real_estate', '/properties/featured': 'real_estate' };
 
 function useAllowed() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const ok = (spec, fallbackModule) => {
     if (!spec) return can(fallbackModule, 'view');
+    if (spec === 'crm:manage') return can('crm', 'edit') && !user?.own_scope; // campaigns and templates are for managers
     const [m, a = 'view'] = spec.split(':');
     return can(m, a);
   };
@@ -100,6 +102,29 @@ function useAllowed() {
 }
 
 /** The menu groups this person may see (role permissions, plan, product, region). `ok` can be swapped to preview another role's menu. */
+/** Top-bar envelope with the number of unread email conversations (only where email is on for the plan and the person sees CRM). */
+function EmailInboxButton() {
+  const { can } = useAuth();
+  const ent = useFetch('/api/billing/status').data;
+  const on = can('crm', 'view') && ent && ent.limits?.flags?.tenant_email !== false;
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (!on) return undefined;
+    let live = true;
+    const load = () => api.get('/api/email/unread').then((d) => { if (live) setUnread(d.unread || 0); }).catch(() => {});
+    load();
+    const t = setInterval(load, 60000);
+    window.addEventListener('erp:email-read', load);
+    return () => { live = false; clearInterval(t); window.removeEventListener('erp:email-read', load); };
+  }, [on]);
+  if (!on) return null;
+  return (
+    <Link to="/inbox" className="icon-btn bell no-print" data-tour="email-inbox-button" aria-label={`Email inbox${unread ? `, ${unread} unread` : ''}`} title="Email inbox">
+      <Icon name="mail" />{unread > 0 && <span className="badge-dot">{unread > 9 ? '9+' : unread}</span>}
+    </Link>
+  );
+}
+
 export function useNavGroups(ok) {
   const ent = useFetch('/api/billing/status').data;
   const creativeSt = useFetch('/api/creative/status').data; // the menu item always shows when this loads; the page itself says why Creative Studio is unavailable
@@ -296,6 +321,7 @@ export default function Layout() {
           <button className="icon-btn ask-btn no-print" data-tour="ask" onClick={() => window.dispatchEvent(new Event('erp:assistant'))} aria-label="Ask the data assistant"><Icon name="bolt" /></button>
           <button className="icon-btn no-print" data-tour="take-tour" onClick={() => window.dispatchEvent(new CustomEvent('erp:tour', { detail: { manual: true } }))} aria-label="Take the tour" title="Take the tour"><Icon name="help" /></button>
           <span data-tour="appearance" style={{ display: 'contents' }}><Appearance /></span>
+          <EmailInboxButton />
           <span data-tour="notifications" style={{ display: 'contents' }}><NotificationBell /></span>
         </header>
         <main className="content" id="content"><VerifyBanner /><BillingBanner /><Announcements /><Suspense fallback={<Loading />}><Outlet /></Suspense></main>

@@ -8,6 +8,82 @@ import { SCREENS } from '../screens.generated.js';
 import { SCREEN_NOTES } from '../screenNotes.js';
 
 export const GUIDES = {
+  'email-inbox': {
+    title: 'Email contacts from your own domain and read their replies', since: 'v1.158', module: 'CRM',
+    who: 'Everyone who works with leads and customers; admins who set up the addresses',
+    keywords: ['email inbox', 'send email', 'email lead', 'company email', 'own domain', 'personal email address', 'reply to customer', 'email replies', 'sales@', 'gohighlevel email', 'signature', 'saved reply', 'snippet', 'canned response', 'send later', 'schedule email', 'unread email'],
+    steps: [
+      'An admin opens Settings > Email, adds your company domain (for example yourcompany.com), publishes the DNS records it shows at your domain provider and presses Check now until it says Verified.',
+      'Still in Settings > Email, the admin adds addresses on that domain. Under "Used by" choose Whole team for a shared address such as sales@, or one person for their personal address such as ali@.',
+      'Open a contact or lead and press Send email (on the Communication tab, or the envelope icon at the top of the contact). Choose the From address, write a subject and message and press Send email.',
+      'The email goes out from your own address and appears on the contact\'s Communication tab and in Menu > Email > Inbox, with its delivery state (sending, sent, delivered, bounced).',
+      'When the customer replies, the reply arrives in Email > Inbox under the same conversation and on the contact\'s timeline, and the person the conversation is assigned to gets a notification.',
+      'Open the conversation, write your answer and press Send reply. Close a conversation when it is done; a new reply from the customer reopens it.',
+      'Under the message: tick Add my signature (Create a signature the first time), pick Insert saved reply for text you type often, or tick Send later and choose a time. A scheduled email shows "Goes out ..." with a Cancel sending button until then.',
+      'The envelope in the top bar opens the inbox and shows how many conversations have unread replies.',
+    ],
+    limits: [
+      'One email to one person at a time from the inbox. To email many contacts at once use Email > Campaigns.',
+      'Send later works up to 60 days ahead. A signature is plain text up to 1,000 characters.',
+      'Each email counts toward your plan\'s monthly email allowance (operational email).',
+      'A personal address can only be used by the person it belongs to. Sales agents see only conversations assigned to them or about their own leads.',
+      'Replies come back into the app where your plan allows it. Until then they go to your own mailbox (the address you sent from, or its Reply-To), and the page says so.',
+      'This sends and receives email inside the CRM; it is not a full mailbox like Gmail or Outlook. Keep those for the rest of your company mail.',
+    ],
+    faq: [
+      { q: 'Do I have to move my company email to Agentify?', a: 'No. Your Gmail, Outlook or other mailbox keeps working. The DNS records only let Agentify send for your domain.' },
+      { q: 'The Send email button is missing.', a: 'It shows when your plan includes workspace email and you can edit contacts. If the box says no address is available, ask an admin to add a shared address or your personal one in Settings > Email.' },
+      { q: 'Can my team share standard answers?', a: 'Yes. Managers can tick Share with the whole team when saving a reply under Insert saved reply > Manage saved replies. Everyone else\'s saved replies are their own.' },
+      { q: 'A reply says "sent from a different address".', a: 'Someone other than the contact answered (for example a family member or a colleague of the customer). Check before sharing private details.' },
+    ],
+    internal: ['services/emailConversations.js (tenant tables email_threads, email_messages in emailSchema.js). Sends via tenantEmail.enqueue category operational, ref_kind conversation, trackReplies. Replies: emailInbound.handleInbound -> onInbound -> receiveReply; needs console Tenant email > Reply domain (inbound_reply_domain) with Resend receiving on it, else replies go to the sender\'s Reply-To/From. email_senders.user_id = personal address (sendersForUser). API /api/email/compose, /send, /threads (plan feature tenant_email).'],
+  },
+  'email-campaigns': {
+    title: 'Email campaigns, templates and reports', since: 'v1.159', module: 'CRM',
+    who: 'Managers and admins who send newsletters, launches and offers to many contacts; everyone can see email reports for their own email',
+    keywords: ['email campaign', 'bulk email', 'newsletter', 'email blast', 'mass email', 'broadcast', 'email template', 'drag and drop', 'email builder', 'a/b test', 'subject test', 'open rate', 'click rate', 'email report', 'unsubscribe', 'gohighlevel campaign', 'mailchimp'],
+    steps: [
+      'Open Menu > Email > Templates and press New template to design a reusable email: drag Heading, Text, Image, Button, Divider, Space or Property card blocks onto the email, reorder them by dragging (or the arrows), and edit each one on the right. The preview shows exactly what customers get, on desktop or phone.',
+      'Open Menu > Email > Campaigns and press New campaign. Give it a name, choose the From address and write the subject. Tick Test two subject lines to send half the contacts subject A and half subject B.',
+      'Under Who gets it, choose a smart list and/or filter by leads or customers, stage, lead source, tags and assigned person. The count shows how many can receive it and why others are skipped.',
+      'Under Design, start from a template or build the email with blocks. Use {{first_name}} to greet each person by name.',
+      'Under Review and send, press Send me a test, check it in your own mailbox, then press Send now or Schedule.',
+      'Open the campaign to follow it: sent, delivered, opened, clicked, replied, bounced, spam reports and unsubscribes, plus which subject line did better. Stop it at any time; emails not yet sent are cancelled.',
+      'Menu > Email > Email reports shows each team member\'s personal email (sent, opened, replies received) and every campaign side by side.',
+    ],
+    limits: [
+      'Only contacts with recorded marketing consent receive campaigns. Unsubscribed, bounced and spam-reporting addresses are skipped automatically, now and later.',
+      'Your business address (Settings > Receipts & Branding) and an unsubscribe link are added to every campaign; a campaign cannot be sent without the address.',
+      'Up to 20,000 contacts per campaign. Every email counts toward your plan\'s marketing email allowance; a campaign pauses when the allowance runs out and can be resumed.',
+      'A new sending domain warms up for 30 days: campaigns send 50 emails on day one, rising each day, and the rest go out automatically on the next days.',
+      'Opens and clicks are counted only when switched on for your domain, and opens are estimates (some mail apps block pictures, others load them automatically).',
+      'Sales agents cannot send campaigns or edit templates; they see email reports for their own email.',
+    ],
+    faq: [
+      { q: 'Why are so many contacts skipped?', a: 'Most often there is no recorded marketing consent. Importing contacts never counts as consent. Record consent on the contact, or collect it through your website forms.' },
+      { q: 'Where do replies to a campaign go?', a: 'Into Email > Inbox as a conversation with that contact, where your plan has reply capture; otherwise to the From address\'s mailbox.' },
+      { q: 'The campaign says "Warming up the domain".', a: 'That is normal for a new domain. Sending slowly at first protects your reputation with Gmail, Outlook and Yahoo. Nothing needs doing; the rest goes out over the next days.' },
+    ],
+    internal: ['services/emailCampaigns.js (tables email_templates, email_campaigns, email_campaign_recipients in emailSchema.js), blocks renderer shared/emailBlocks.js. Runner runCampaigns() in the 60 s lead tick: materialise + shuffle recipients, A/B alternate, warm-up cap per domain (emailSenders.WARMUP_SCHEDULE) counted from email_queue marketing rows today, batch 300, enqueue marketing with List-Unsubscribe headers, idem camp:<id>:<contact>, ref_kind campaign, trackReplies. Opens/clicks need Resend webhook events email.opened/email.clicked (operator: press Register webhook again) and per-domain open_tracking/click_tracking (PATCH /domains/:id). Campaign replies become inbox threads (receiveReply ref_kind campaign).'],
+  },
+  'email-deliverability': {
+    title: 'Email deliverability: tracking, warm-up and the domain check', since: 'v1.159', module: 'Settings',
+    who: 'Admins who manage Settings > Email',
+    keywords: ['deliverability', 'spam', 'junk', 'dmarc', 'spf', 'dkim', 'warm up', 'warmup', 'bounce rate', 'spam complaints', 'open tracking', 'click tracking', 'email health', 'inbox placement'],
+    steps: [
+      'Open Settings > Email. Under each verified domain, tick Count opens and Count link clicks to see opens and clicks in campaign reports and on sent emails.',
+      'Leave Warm up campaigns ticked for a new domain. For 30 days campaigns send in growing daily portions (50 on day one up to 10,000 a day), which keeps your mail out of spam folders.',
+      'Press Check deliverability. It checks the domain records, your SPF and DMARC records, whether your domain can receive mail, and your bounce and spam complaint rates over 30 days.',
+      'Anything marked Fix this or Check comes with "What to do", such as the exact DMARC record to add at your domain provider.',
+      'Bounced addresses and spam complaints are blocked automatically and listed under Do-not-email list.',
+    ],
+    limits: ['The check only reads; it never changes your DNS.', 'Gmail and Yahoo expect a DMARC record and a spam complaint rate under 0.3%; the check warns from 0.1%.', 'Some strict spam filters dislike rewritten links; switch off click counting if campaigns land in spam.'],
+    faq: [
+      { q: 'My campaigns go to spam. What first?', a: 'Run Check deliverability and fix anything red, add a DMARC record if missing, only email people who agreed, and keep warm-up on for a new domain.' },
+      { q: 'Does counting opens slow down my email?', a: 'No. It adds a tiny invisible picture to each email; nothing else changes.' },
+    ],
+    internal: ['services/emailDeliverability.js checkDomainHealth (DNS via node:dns, injectable with setDnsResolver), sendingRates from email_queue (committed, 30 d). Options PUT /api/email/domains/:id/options -> emailSenders.setDomainOptions -> provider.updateDomain (Resend PATCH /domains/:id open_tracking/click_tracking).'],
+  },
   'partner-certificate': {
     title: 'Agentify Partner Network certificate and badges', since: 'v1.134', module: 'Plan & billing',
     who: 'Paying workspaces; the owner or a staff member who can edit settings gets the certificate, anyone who can view settings can download it',
@@ -624,10 +700,10 @@ export const GUIDES = {
   'follow-up-sequences': {
     title: 'Follow-up sequences', since: 'v1.15', module: 'CRM',
     who: 'Sales teams that email or message leads automatically',
-    keywords: ['sequence', 'sequences', 'follow-up', 'follow up', 'drip', 'automatic email', 'nurture', 'reminder', 'sender', 'verified sender'],
+    keywords: ['sequence', 'sequences', 'follow-up', 'follow up', 'drip', 'automatic email', 'nurture', 'reminder', 'sender', 'verified sender', 'workflow', 'automation', 'stage changed', 'tag added', 'lead assigned', 'trigger'],
     steps: [
       'Open CRM > Follow-up Sequences and start from a ready template (new inquiry, viewing follow-up, long-term nurture).',
-      'Set what starts it: by hand, a new website enquiry, a viewing booked or a viewing completed. Add steps: emails or tasks with waits.',
+      'Set what starts it: by hand, a new website enquiry, a viewing booked or completed, the lead moving to a stage you choose, a tag being added (for example VIP), or the lead being assigned to an agent. Add steps: emails or tasks with waits.',
       'Verify your company domain and create a sender address under Settings > Email. Only verified senders can send.',
       'Check the first message with a test send to yourself, then switch the sequence on.',
     ],

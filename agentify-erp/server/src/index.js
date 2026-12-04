@@ -93,6 +93,7 @@ import whatsappRoutes from './routes/whatsapp.js';
 import supportRoutes from './routes/support.js';
 import { runLeadSla } from './services/leadFlow.js';
 import { runSequences } from './services/sequences.js';
+import { runCampaigns } from './services/emailCampaigns.js';
 import emailPublic from './routes/emailPublic.js';
 import { runEmailQueue, syncProviderUsage } from './services/tenantEmail.js';
 import { runActivation } from './services/activation.js';
@@ -357,7 +358,7 @@ if (isMain) {
   const emailTick = () => runEmailQueue().then(() => markJob('email-queue')).catch((e) => markJob('email-queue', e));
   setInterval(emailTick, 20 * 1000).unref();
   // lead response targets (reminders, manager alerts, capped reassignment) and follow-up sequences, per workspace
-  const leadTick = () => forEachTenantAsync(async () => { runLeadSla(); await runSequences(); }).then(() => markJob('lead-flow')).catch((e) => markJob('lead-flow', e));
+  const leadTick = () => forEachTenantAsync(async () => { runLeadSla(); await runSequences(); try { runCampaigns(); } catch (e) { console.error('[campaigns]', e.message); } }).then(() => markJob('lead-flow')).catch((e) => markJob('lead-flow', e));
   setInterval(leadTick, 60 * 1000).unref();
   // platform-wide: daily metric snapshot (for period comparisons) and super-admin alerts
   const platformTick = () => { refreshFxIfStale(); syncProviderUsage().catch(() => {}); runActivation().then(() => markJob('activation')).catch((e) => markJob('activation', e)); try { snapshot(); announcePlatformRelease(); generateNotifications(null, true); markJob('platform-jobs'); } catch (e) { console.error('[platform jobs]', e); markJob('platform-jobs', e); }

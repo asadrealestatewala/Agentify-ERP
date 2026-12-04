@@ -63,6 +63,8 @@ export const resendProvider = {
   getDomain: (id) => call('GET', `/domains/${encodeURIComponent(id)}`),
   verifyDomain: (id) => call('POST', `/domains/${encodeURIComponent(id)}/verify`, { body: {} }),
   removeDomain: (id) => call('DELETE', `/domains/${encodeURIComponent(id)}`),
+  /** Open / click tracking for a domain (Resend rewrites links and adds a pixel only when these are on). */
+  updateDomain: (id, { open_tracking, click_tracking }) => call('PATCH', `/domains/${encodeURIComponent(id)}`, { body: { open_tracking: !!open_tracking, click_tracking: !!click_tracking } }),
   /** Account usage and limits as Resend documents them. Plan names, invoices and prices are NOT part of it. */
   getUsage: () => call('GET', '/usage'),
   listDomains: () => call('GET', '/domains'),

@@ -21,7 +21,7 @@ import { onReply } from './emailInbound.js';
 import { addEvent, recordAutomated, leadIsOpen, utc } from './leadFlow.js';
 import { sequenceTemplates } from '../../../shared/sequenceTemplates.js';
 
-const TRIGGERS = ['manual', 'new_inquiry', 'viewing_booked', 'viewing_completed'];
+const TRIGGERS = ['manual', 'new_inquiry', 'viewing_booked', 'viewing_completed', 'stage_changed', 'tag_added', 'lead_assigned'];
 const CONDITIONS = ['always', 'no_reply', 'no_human_response', 'stage_open'];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_STEPS = 12, MAX_DELAY = 60 * 24 * 365;
@@ -63,7 +63,11 @@ export function cleanConfig(c = {}) {
 export function cleanTrigger(t = {}) {
   const type = TRIGGERS.includes(t.type) ? t.type : 'manual';
   const sources = (t.sources || []).map((x) => String(x).trim()).filter(Boolean).slice(0, 20);
-  return { type, ...(sources.length ? { sources } : {}) };
+  // v1.159 automation triggers: which stage(s) or tag starts it (empty = any)
+  const stage_ids = type === 'stage_changed' ? (t.stage_ids || []).map(Number).filter((x) => Number.isInteger(x) && x > 0).slice(0, 20) : [];
+  const tag = type === 'tag_added' ? String(t.tag || '').trim().slice(0, 60) : '';
+  if (type === 'tag_added' && !tag) throw bad('Choose the tag that starts this sequence');
+  return { type, ...(sources.length ? { sources } : {}), ...(stage_ids.length ? { stage_ids } : {}), ...(tag ? { tag } : {}) };
 }
 
 /** {{variables}} in a template; unknown ones become empty so nothing odd reaches a customer. */
@@ -162,7 +166,7 @@ export function enroll(sequenceId, contactId, { ref = '', user = null, atMs = Da
   activity(contactId, user, 'Added to follow-up sequence', { detail: s.name });
   return { enrolled: true, id };
 }
-/** Start every active sequence whose trigger fits this event. Used by the website intake and the appointments. */
+/** Start every active sequence whose trigger fits this event. Used by the website intake, the appointments and contact changes (stage, tag, owner). */
 export function triggerSequences(type, contactId, { ref = '', atMs = Date.now() } = {}) {
   const c = get('SELECT * FROM contacts WHERE id=?', contactId);
   if (!c) return [];
@@ -171,6 +175,8 @@ export function triggerSequences(type, contactId, { ref = '', atMs = Date.now() 
     const t = jparse(s.trigger, {});
     if (t.type !== type) continue;
     if (t.sources?.length && !t.sources.map((x) => x.toLowerCase()).includes(String(c.lead_source || '').toLowerCase())) continue;
+    if (type === 'stage_changed' && t.stage_ids?.length && !t.stage_ids.includes(Number(c.stage_id))) continue;
+    if (type === 'tag_added' && String(t.tag || '').toLowerCase() !== String(ref).replace(/^tag:/, '').toLowerCase()) continue;
     try { const r = enroll(s.id, contactId, { ref, atMs }); if (r.enrolled) out.push(s.id); } catch (e) { console.error('[sequence trigger]', e.message); }
   }
   return out;

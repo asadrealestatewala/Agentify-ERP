@@ -356,7 +356,8 @@ test('reply detection: signed address, sender check, auto-replies ignored, dupli
   const seen = []; In.onReply((r) => seen.push(r));
   const q = send(t, { idemKey: 'r1', to: 'lead@x.test', trackReplies: true, refKind: 'test_seq', refId: '9' });
   assert.equal(q.reply_tracked, true);
-  const addr = row(q.id).reply_to;
+  assert.match(row(q.id).reply_to, /^"Acme Homes" <reply\+\d+\.[\w-]{12}@reply\.erp\.test>$/, 'the sender name shows on the reply address');
+  const addr = row(q.id).reply_to.replace(/^.*<|>$/g, '');
   assert.match(addr, /^reply\+\d+\.[\w-]{12}@reply\.erp\.test$/);
   assert.equal(In.parseReplyAddress(addr.replace(/\.[\w-]{12}@/, '.AAAAAAAAAAAA@')), null, 'forged token rejected');
   fake.received = {

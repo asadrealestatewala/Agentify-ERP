@@ -26,15 +26,52 @@ function Allowance({ a }) {
   );
 }
 
+const HEALTH_TONE = { ok: 'green', warn: 'amber', fail: 'red', info: 'grey' };
+const HEALTH_LABEL = { ok: 'Good', warn: 'Check', fail: 'Fix this', info: 'Note' };
+/** Deliverability check for one verified domain: DNS, bounce and complaint rates, warm-up. Read-only. */
+function Health({ d }) {
+  const toast = useToast();
+  const [h, setH] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const check = async () => { setBusy(true); try { setH(await api.get(`/api/email/domains/${d.id}/health`)); } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); } };
+  return (
+    <div style={{ marginTop: 10 }} data-tour="email-deliverability">
+      <button className="btn sm" disabled={busy} onClick={check}>{busy ? 'Checking…' : h ? 'Check again' : 'Check deliverability'}</button>
+      {h && <div className="stack" style={{ gap: 6, marginTop: 8 }}>
+        {h.items.map((i) => (
+          <div key={i.key} className="row" style={{ gap: 10, alignItems: 'flex-start', borderBottom: '1px solid var(--line, #e5e7eb)', paddingBottom: 6 }}>
+            <StatusBadge tone={HEALTH_TONE[i.state]} label={HEALTH_LABEL[i.state]} />
+            <div style={{ minWidth: 0 }}><b>{i.label}</b><div className="muted" style={{ fontSize: 13 }}>{i.detail}</div>{i.fix && <div style={{ fontSize: 13, marginTop: 2, wordBreak: 'break-word' }}>What to do: {i.fix}</div>}</div>
+          </div>))}
+      </div>}
+    </div>
+  );
+}
+
+function DomainOptions({ d, can, run }) {
+  const set = (patch) => run(`o${d.id}`, () => api.put(`/api/email/domains/${d.id}/options`, { open_tracking: !!d.open_tracking, click_tracking: !!d.click_tracking, warmup: d.warmup !== false && d.warmup !== 0, ...patch }), 'Saved');
+  const w = d.warmup_state;
+  return (
+    <div className="row wrap" style={{ gap: 16, marginTop: 8 }} data-tour="email-domain-options">
+      <label className="row" style={{ gap: 6 }}><input type="checkbox" disabled={!can} checked={!!d.open_tracking} onChange={(e) => set({ open_tracking: e.target.checked })} /> Count opens</label>
+      <label className="row" style={{ gap: 6 }}><input type="checkbox" disabled={!can} checked={!!d.click_tracking} onChange={(e) => set({ click_tracking: e.target.checked })} /> Count link clicks</label>
+      <label className="row" style={{ gap: 6 }}><input type="checkbox" disabled={!can} checked={d.warmup !== false && d.warmup !== 0} onChange={(e) => set({ warmup: e.target.checked })} /> Warm up campaigns{w?.active ? ` (day ${w.day} of ${w.days}, up to ${w.daily_cap} today)` : ''}</label>
+    </div>
+  );
+}
+
 function Domains({ data, can, reload }) {
   const toast = useToast();
   const [domain, setDomain] = useState('');
   const [busy, setBusy] = useState(null);
-  const [s, setS] = useState({ domain_id: '', local_part: '', display_name: '', reply_to: '' });
+  const empty = { domain_id: '', local_part: '', display_name: '', reply_to: '', user_id: '' };
+  const [s, setS] = useState(empty);
+  const people = useFetch('/api/email/people').data || [];
+  const nameOf = (id) => people.find((p) => p.id === id)?.name || 'A team member';
   const run = async (key, fn, ok) => { setBusy(key); try { await fn(); if (ok) toast(ok, 'ok'); reload(); } catch (e) { toast(e.message, 'err'); } finally { setBusy(null); } };
   return (
     <Card title="Sender domain and addresses">
-      <p className="muted" style={{ marginTop: 0 }}>Add a domain your company owns, publish the DNS records below at your domain provider, then check. Only addresses on a verified domain can send.</p>
+      <p className="muted" style={{ marginTop: 0 }}>Add a domain your company owns, publish the DNS records below at your domain provider, then check. Only addresses on a verified domain can send. Give each team member a personal address (for example ali@yourcompany.com) under "Used by", or share one address such as sales@ with the whole team. Your team sends from these addresses on a contact's page and in the Email inbox.</p>
       {data.domains.map((d) => (
         <div key={d.id} style={{ borderTop: '1px solid var(--line, #e5e7eb)', paddingTop: 10, marginTop: 10 }}>
           <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -44,6 +81,8 @@ function Domains({ data, can, reload }) {
               {can && <button className="btn sm danger" onClick={() => window.confirm(`Remove ${d.domain}? Its sender addresses stop working.`) && run(`r${d.id}`, () => api.del(`/api/email/domains/${d.id}`))}>Remove</button>}</span>
           </div>
           {d.error && !d.verified && <div className="alert warn" style={{ marginTop: 8 }}>{d.error}</div>}
+          {d.verified && <DomainOptions d={d} can={can} run={run} />}
+          {d.verified && <Health d={d} />}
           {!d.verified && <div className="table-wrap"><table className="t"><thead><tr><th>Type</th><th>Name</th><th>Value</th><th>Status</th></tr></thead><tbody>
             {d.records.map((r, i) => <tr key={i}><td>{r.type}</td><td className="mono">{r.name}</td><td className="mono" style={{ wordBreak: 'break-all' }}>{r.priority != null ? `${r.priority} ` : ''}{r.value}</td><td>{String(r.status).replace('_', ' ')}</td></tr>)}
           </tbody></table></div>}
@@ -53,11 +92,13 @@ function Domains({ data, can, reload }) {
         <button className="btn primary" disabled={!domain || busy === 'add'} onClick={() => run('add', async () => { await api.post('/api/email/domains', { domain }); setDomain(''); }, 'Domain added. Publish the DNS records, then check.')}>Add domain</button>
       </div>}
       <h4 style={{ margin: '18px 0 6px' }}>Sender addresses</h4>
-      {data.senders.length ? <div className="table-wrap"><table className="t"><thead><tr><th>Address</th><th>Name</th><th>Reply-To</th><th>State</th><th /></tr></thead><tbody>
-        {data.senders.map((x) => <tr key={x.id}><td className="mono">{x.address}{x.is_default ? ' (default)' : ''}</td><td>{x.display_name || '—'}</td><td>{x.reply_to || '—'}</td>
+      {data.senders.length ? <div className="table-wrap"><table className="t"><thead><tr><th>Address</th><th>Name</th><th>Used by</th><th>Reply-To</th><th>State</th><th /></tr></thead><tbody>
+        {data.senders.map((x) => <tr key={x.id}><td className="mono">{x.address}{x.is_default ? ' (default)' : ''}</td><td>{x.display_name || '—'}</td>
+          <td>{can ? <select className="input" style={{ width: 'auto' }} value={x.user_id || ''} onChange={(e) => run(`u${x.id}`, () => api.put(`/api/email/senders/${x.id}`, { user_id: e.target.value ? Number(e.target.value) : null }), 'Saved')} aria-label={`Who uses ${x.address}`}><option value="">Whole team</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name} only</option>)}</select> : x.user_id ? nameOf(x.user_id) : 'Whole team'}</td>
+          <td>{x.reply_to || '—'}</td>
           <td><StatusBadge tone={x.can_send ? 'green' : 'amber'} label={x.can_send ? 'Can send' : x.domain_status !== 'verified' ? 'Domain not verified' : 'Off'} /></td>
           <td>{can && <span className="row"><button className="btn sm" onClick={() => run(`a${x.id}`, () => api.put(`/api/email/senders/${x.id}`, { active: !x.active }))}>{x.active ? 'Turn off' : 'Turn on'}</button>
-            {!x.is_default && <button className="btn sm" onClick={() => run(`d${x.id}`, () => api.put(`/api/email/senders/${x.id}`, { is_default: true }))}>Make default</button>}
+            {!x.is_default && !x.user_id && <button className="btn sm" onClick={() => run(`d${x.id}`, () => api.put(`/api/email/senders/${x.id}`, { is_default: true }))}>Make default</button>}
             <button className="btn sm danger" onClick={() => run(`x${x.id}`, () => api.del(`/api/email/senders/${x.id}`))}>Delete</button></span>}</td></tr>)}
       </tbody></table></div> : <Empty title="No sender address yet" hint="Add a domain, verify it, then create an address such as hello@yourcompany.com." />}
       {can && data.domains.length > 0 && <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 10, marginTop: 10 }}>
@@ -65,7 +106,8 @@ function Domains({ data, can, reload }) {
         <Field label="Address (before @)"><input className="input" value={s.local_part} onChange={(e) => setS({ ...s, local_part: e.target.value })} placeholder="hello" /></Field>
         <Field label="Sender name"><input className="input" value={s.display_name} onChange={(e) => setS({ ...s, display_name: e.target.value })} placeholder="Your company" /></Field>
         <Field label="Reply-To (optional)"><input className="input" value={s.reply_to} onChange={(e) => setS({ ...s, reply_to: e.target.value })} placeholder="sales@yourcompany.com" /></Field>
-        <div style={{ alignSelf: 'end' }}><button className="btn primary" disabled={!s.domain_id || !s.local_part} onClick={() => run('sender', async () => { await api.post('/api/email/senders', s); setS({ domain_id: '', local_part: '', display_name: '', reply_to: '' }); }, 'Address added')}>Add address</button></div>
+        <Field label="Used by" hint="A personal address can only be used by that person"><select className="input" value={s.user_id} onChange={(e) => setS({ ...s, user_id: e.target.value })} data-tour="email-sender-owner"><option value="">Whole team (shared)</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name} (personal)</option>)}</select></Field>
+        <div style={{ alignSelf: 'end' }}><button className="btn primary" disabled={!s.domain_id || !s.local_part} onClick={() => run('sender', async () => { await api.post('/api/email/senders', { ...s, user_id: s.user_id ? Number(s.user_id) : null }); setS(empty); }, 'Address added')}>Add address</button></div>
       </div>}
     </Card>
   );

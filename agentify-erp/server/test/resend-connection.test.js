@@ -82,7 +82,7 @@ test('webhook registration: creates our endpoint once, stores the signing secret
   let created = 0;
   routes = {
     'GET /webhooks': () => reply(200, { data: calls.length && created ? [{ id: 'wh_1', endpoint: 'https://erp.example.com/api/platform/webhooks/resend' }] : [] }),
-    'POST /webhooks': (init) => { created++; const b = JSON.parse(init.body); assert.equal(b.endpoint, 'https://erp.example.com/api/platform/webhooks/resend'); assert.ok(b.events.includes('email.received') && b.events.includes('email.bounced') && !b.events.includes('email.opened') && !b.events.includes('email.clicked')); return reply(201, { id: 'wh_1', signing_secret: 'whsec_AbCdEfGhIjKlMnOpQrStUvWx' }); },
+    'POST /webhooks': (init) => { created++; const b = JSON.parse(init.body); assert.equal(b.endpoint, 'https://erp.example.com/api/platform/webhooks/resend'); assert.ok(b.events.includes('email.received') && b.events.includes('email.bounced') && b.events.includes('email.opened') && b.events.includes('email.clicked')); return reply(201, { id: 'wh_1', signing_secret: 'whsec_AbCdEfGhIjKlMnOpQrStUvWx' }); },
   };
   await assert.rejects(conn.registerWebhook('http://localhost:4000', 'op'), /public https/);
   const r = await conn.registerWebhook('https://erp.example.com', 'op');
