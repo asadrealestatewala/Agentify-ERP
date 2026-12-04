@@ -6,6 +6,16 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.178', date: '2026-12-05', title: 'Rent agreements and agreements to sell, in English and Urdu',
+    items: [
+      { text: 'Prepare a tenancy agreement (kraya nama) from a lease. Owner, tenant, rent, due days, term, yearly increase, security deposit, notice period and the police registration clause are filled in for you; add the e-stamp details and two witnesses, then download it in English, Urdu or both, on your letterhead or laid out for e-stamp paper.', where: 'Rentals > Leases & tenants > a lease > Agreement', guide: 'agreements' },
+      { text: 'Prepare an agreement to sell from a Token & Bayana deal: seller, buyer, property, price, bayana received, balance, transfer deadline, what happens if the buyer backs out (bayana forfeited) or the seller refuses (pays double), transfer fee and taxes, and the seller\'s ten assurances.', where: 'Customers > Token & Bayana > a deal', guide: 'agreements' },
+      { text: 'Upload the signed copy to file it in Documents and lock the agreement. An unsigned agreement warns you before its e-stamp lapses.', where: 'Agreement tab or card', guide: 'agreements' },
+      { text: 'Deals now have a balance and transfer deadline with reminders 7, 3 and 1 days before and alerts after it passes, a checklist of the seller\'s assurances, and Refund / cancel asks who backed out. The deal list shows the deadline.', where: 'Customers > Token & Bayana', guide: 'agreements' },
+      { text: 'Leases now record the notice period and police registration (pending, submitted, registered) with the police station and receipt number; you are reminded while it is pending.', where: 'Rentals > a lease > Edit', guide: 'agreements' },
+    ],
+  },
+  {
     version: 'v1.176', date: '2026-12-04', title: 'Delete an asset from Assets & inventory',
     items: [
       { text: 'Assets now have a Delete button, in the list and in the asset\'s own window. An asset that nobody holds, with no purchase voucher and no assignment history, is deleted after a quick confirm.', where: 'Menu > Assets & inventory', guide: 'delete-linked-records' },

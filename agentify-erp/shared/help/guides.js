@@ -106,6 +106,32 @@ export const GUIDES = {
     ],
     internal: ['v1.173 services/paymentMethodAccounts.js. lookups(type=payment_method).meta.account_id links to accounts.id; meta.account_auto=1 when the method created it (rename follows). New accounts go under 1200 Bank, codes 1240..1290 then any free 12xx; kind Bank -> subtype bank, Wallet/Online -> online. An active cash/bank account with the same name is reused. Body field account_choice on POST/PUT /api/settings/lookups: new | <account id> | none. GET /api/settings/payment-methods/unlinked, POST /api/settings/payment-methods/link-accounts (settings:edit). Paid from lists come from meta.accounts filtered by subtype cash/bank/custody/online; staff without accounting/payments/vendors view get an empty list.'],
   },
+  agreements: {
+    title: 'Tenancy agreements and agreements to sell (with e-stamp, witnesses and deadlines)', since: 'v1.178', module: 'Rentals',
+    who: 'Agencies that write a rent agreement (kraya nama) for a lease or an agreement to sell (iqrar nama / bayana agreement) for a Token & Bayana deal. Rent agreements follow Rentals permissions; sale agreements follow the deal (agents on their own deals).',
+    keywords: ['agreement', 'rent agreement', 'tenancy agreement', 'kraya nama', 'kiraya nama', 'iqrar nama', 'agreement to sell', 'bayana agreement', 'sale agreement', 'e-stamp', 'estamp', 'stamp paper', 'psid', 'witness', 'witnesses', 'urdu agreement', 'police registration', 'notice period', 'transfer deadline', 'double bayana', 'forfeit', 'seller assurances', 'signed copy'],
+    steps: [
+      'For a rent agreement open the lease (Rentals > Leases & tenants) and go to the Agreement tab. For a sale open the deal (Customers > Token & Bayana).',
+      'Press Prepare agreement. Everything is filled from the records: owner and tenant (or seller and buyer) with father name, CNIC and address, rent and due days, term, yearly increase, deposit and notice; or price, bayana, balance, deadline and penalties. Correct any wording on the form.',
+      'Enter the e-stamp number, PSID, value, issue date and valid-until date, and the two witnesses (name, S/O, CNIC, address). Add any extra clause, one per line.',
+      'Choose English, Urdu or both, and Our letterhead or E-stamp paper (the top of page 1 is left blank for the stamp). Press Prepare agreement, then download the PDF and print it.',
+      'After both parties and the witnesses sign and put their thumbs, press Upload signed copy. The scan is filed in Documents and the agreement shows Signed and can no longer be edited.',
+      'On a deal, set Deadline and penalties: balance and transfer date, buyer backs out (bayana forfeited or refunded), seller refuses (pays double, or another multiple), who pays the transfer fee and taxes, and the seller\'s title document. Tick the seller\'s assurances as you check them.',
+      'On a lease, set the notice period and the police registration status (pending, submitted, registered) with the police station and receipt number.',
+    ],
+    limits: [
+      'Reminders go to the agent and to staff who can see payments: 7, 3 and 1 days before the deal deadline, on the day, then 1, 3, 7, 14 and 30 days after while it is open; 3 and 1 days before an unsigned agreement\'s e-stamp lapses; 3, 10 and 30 days after a lease starts while police registration is pending.',
+      'A signed agreement cannot be edited. Cancel it with a reason and prepare a new one (for example on renewal).',
+      'Urdu agreements and police registration are for Pakistan workspaces; other countries get the English agreement with their own ID name and a stamp duty / registration reference.',
+      'The agreement is a standard template. Have a lawyer check unusual deals.',
+    ],
+    faq: [
+      { q: 'If I change the rent or the tenant\'s CNIC later, does the agreement change?', a: 'No. Each agreement keeps the text it was prepared with. Edit the draft, or cancel a signed one and prepare a new one.' },
+      { q: 'The seller backed out. What do I record?', a: 'Press Refund / cancel on the deal and choose The seller under Who backed out. Refund the buyer what you hold; the deal then shows what the seller still owes the buyer under the double-bayana clause.' },
+      { q: 'Where is the signed copy?', a: 'In the lease\'s or deal\'s Documents, under Tenancy agreement (signed) or Agreement to sell (signed), and linked from the agreement row.' },
+    ],
+    internal: ['v1.178 services/agreements.js, routes/agreements.js (/api/agreements?lease_id|deal_id, POST, PUT /:id, GET /:id/pdf?lang=en|ur|both, POST /:id/signed {document_id}, POST /:id/cancel). Table agreements (data JSON snapshot, estamp_no, estamp_valid_until, status draft|signed|cancelled, numbers TA-/AS-). Leases: notice_months, police_status/police_station/police_ref/police_date. Deals: balance_due_date, buyer_default, seller_default_multiple, costs_by, title_reference, assurances JSON {checked, by, at}, default_by (set on cancel). PUT /api/deals/:id/terms. Ticks runDealDeadlineTick + runAgreementTick run with the 30-minute rent job; alerts dedupe per day. Documents entity_type deal added (sales permission).'],
+  },
   'brokerage-deals': {
     title: 'Token, bayana and paying the seller (deals where you are the middleman)', since: 'v1.171', module: 'Sales',
     who: 'Agencies selling a property that belongs to an owner (seller). Agents record the token and confirm bayana on their own leads; finance staff refund, pay the seller and reverse entries; staff who can create sales close the deal.',

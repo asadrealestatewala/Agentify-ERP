@@ -219,7 +219,7 @@ function chunks(doc, tokens, size, bold) {
 }
 const gapOf = (size) => size * 0.32;
 /** One line of Urdu (with any English inside) whose right edge is at xRight. Returns its width. */
-function urLine(doc, text, xRight, y, { size = 11, color = INK, bold = false } = {}) {
+export function urLine(doc, text, xRight, y, { size = 11, color = INK, bold = false } = {}) {
   registerArabic(doc);
   const cs = chunks(doc, tokensOf(text), size, bold);
   let x = xRight;
@@ -230,9 +230,9 @@ function urLine(doc, text, xRight, y, { size = 11, color = INK, bold = false } =
   }
   return xRight - x - gapOf(size);
 }
-const urWidth = (doc, text, size = 11) => { registerArabic(doc); const cs = chunks(doc, tokensOf(text), size, false); return cs.reduce((a, c) => a + c.w, 0) + Math.max(0, cs.length - 1) * gapOf(size); };
+export const urWidth = (doc, text, size = 11) => { registerArabic(doc); const cs = chunks(doc, tokensOf(text), size, false); return cs.reduce((a, c) => a + c.w, 0) + Math.max(0, cs.length - 1) * gapOf(size); };
 /** A right-to-left paragraph wrapped to `width`; returns the y below it. */
-function urPara(doc, text, xRight, y, width, size = 12) {
+export function urPara(doc, text, xRight, y, width, size = 12) {
   const words = String(text).split(/\s+/).filter(Boolean);
   const lines = [];
   let line = '';

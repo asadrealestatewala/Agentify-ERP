@@ -10,6 +10,7 @@ import { api, download } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast } from '../context.jsx';
 import { date, money, cur, getRegion } from '../format.js';
 import DeleteLinksDialog, { checkThenDelete } from '../components/DeleteLinks.jsx';
+import AgreementPanel from '../components/AgreementPanel.jsx';
 
 /** Rent collection for agencies: leases, rent charges, the tenant ledger, payments to verify and reminders. */
 const FREQ = { monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Every 6 months', yearly: 'Yearly' };
@@ -229,6 +230,14 @@ export function LeaseForm({ lease, onClose, onSaved }) {
           <input className="input" style={{ maxWidth: 80 }} type="number" min="0" max="28" placeholder="Day" aria-label="Due day of the month" value={f.due_day || ''} onChange={set('due_day')} />
           <select className="input" aria-label="Which month" value={f.due_next_month ? '1' : '0'} onChange={(e) => setF({ ...f, due_next_month: e.target.value === '1' })}><option value="0">of the same month</option><option value="1">of the following month</option></select></div></Field>
         <Field label="Agreement expiry" hint="You are reminded 60, 30 and 7 days before"><input className="input" type="date" value={f.agreement_expiry || ''} onChange={set('agreement_expiry')} /></Field>
+        <Field label="Notice either side (months)" hint="Printed on the tenancy agreement"><input className="input" type="number" min="0" max="24" value={f.notice_months ?? ''} placeholder="2" onChange={set('notice_months')} /></Field>
+        {getRegion()?.isPK !== false && <Field label="Police registration" className="full"><div className="form-grid" data-tour="rent-police">
+          <Field label="Status"><select className="input" value={f.police_status || ''} onChange={set('police_status')}><option value="">Not tracked</option>{Object.entries(POLICE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+          <Field label="Police station"><input className="input" value={f.police_station || ''} onChange={set('police_station')} /></Field>
+          <Field label="Registration / receipt no."><input className="input" value={f.police_ref || ''} onChange={set('police_ref')} /></Field>
+          <Field label="Date registered"><input className="input" type="date" value={f.police_date || ''} onChange={set('police_date')} /></Field>
+          {f.police_status === 'pending' && <div className="muted full" style={{ fontSize: 12.5 }}>You are reminded 3, 10 and 30 days after the start date while it is pending.</div>}
+        </div></Field>}
         <Field label="End date (optional)" hint="Rent stops after this date"><input className="input" type="date" value={f.end_date || ''} onChange={set('end_date')} /></Field>
         <Field label="Yearly increase (%)" hint="For example 10; 0 for none"><input className="input" type="number" min="0" max="100" step="0.5" value={f.raise_percent ?? ''} onChange={set('raise_percent')} /></Field>
         {Number(f.raise_percent) > 0 && <Field label="Next increase from" hint="Default: one year after the start"><input className="input" type="month" value={f.next_raise || (f.start_date ? addYearMonth(f.start_date, 12) : '')} onChange={set('next_raise')} /></Field>}
@@ -339,9 +348,11 @@ export function RentLease() {
         ['In inventory', l.property_id ? <Link to={`/properties/${l.property_id}`}>{l.property_code || 'Open property'}</Link> : null], ['Family / occupants', l.family_members ? <span style={{ whiteSpace: 'pre-wrap' }}>{l.family_members}</span> : null], ['Property', l.title], ['Lease', `${date(l.start_date)}${l.end_date ? ` to ${date(l.end_date)}` : ', no end date'}`],
         ['Rent plan', custom ? 'Custom plan (your own amounts and dates)' : null], ['Rent due', custom ? null : dueRule(l)], ['Agreement expiry', l.agreement_expiry ? date(l.agreement_expiry) : null], ['Yearly increase', l.raise_percent > 0 && !custom ? `${l.raise_percent}%, next from ${monthName(l.next_raise)}` : null],
         ['Management fee', l.mgmt_fee_pct > 0 ? `${l.mgmt_fee_pct}% of rent` : null],
+        ['Notice', l.notice_months ? `${l.notice_months} month(s) either side` : null], ['Police registration', l.police_status ? [POLICE[l.police_status], l.police_station, l.police_ref, l.police_date && date(l.police_date)].filter(Boolean).join(' · ') : null],
         ['Security deposit', money(l.deposit)], ['Late fee', l.late_fee ? `${money(l.late_fee)} after ${l.grace_days} day(s)` : 'None'], ['Rent belongs to', l.collect_for === 'owner' ? `Owner${l.owner_name ? `: ${l.owner_name}` : ''}` : 'Us'],
         ['Reminders', [l.email_reminders ? 'email' : null, l.whatsapp_reminders ? (l.whatsapp_consent_at ? 'WhatsApp' : 'WhatsApp (needs consent)') : null].filter(Boolean).join(', ') || 'Off'], ['Portal', l.has_portal ? 'Has access' : 'No access yet'], ['Notes', l.notes]].filter((x) => x[1])} /></Card>
-      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'charges', label: 'Open charges', count: charges.length }, { key: 'ledger', label: 'Ledger' }, { key: 'payments', label: 'Payments', count: payments.length }, { key: 'followups', label: 'Follow-ups' }, { key: 'documents', label: 'Documents', count: documents.reduce((a, d) => a + d.n, 0) }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'charges', label: 'Open charges', count: charges.length }, { key: 'ledger', label: 'Ledger' }, { key: 'payments', label: 'Payments', count: payments.length }, { key: 'followups', label: 'Follow-ups' }, { key: 'agreement', label: 'Agreement' }, { key: 'documents', label: 'Documents', count: documents.reduce((a, d) => a + d.n, 0) }]} />
+      {tab === 'agreement' && <AgreementPanel kind="rent" recordId={l.id} docCategory="Tenancy agreement (signed)" onChange={reload} />}
       {tab === 'documents' && <Card><DocumentsPanel entityType="lease" entityId={l.id} canEdit={can('payments', 'edit')} categories={LEASE_DOCS} onChange={reload} /></Card>}
       {tab === 'charges' && <Card flush>{!charges.length ? <Empty icon="check" title="All paid up" /> : (<>
         {canWaive && picked.length > 0 && <div className="row wrap" data-tour="rent-bulk-waive" style={{ gap: 8, padding: '10px 14px', borderBottom: '1px solid var(--line)', alignItems: 'center' }}>
@@ -387,6 +398,7 @@ export function RentLease() {
 }
 
 const ordinal = (n) => `${n}${[, 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'}`;
+const POLICE = { pending: 'Pending', submitted: 'Submitted to police', registered: 'Registered', not_required: 'Not required' };
 const LEASE_DOCS = ['Tenancy agreement (signed)', 'CNIC front', 'CNIC back', 'Police registration', 'E-stamp paper', 'Family CNICs', 'Property photos', 'Meter readings', 'Other'];
 const UNIT_LABELS = { portion: 'Portion', size: 'Size', bedrooms: 'Bedrooms', furnished: 'Furnishing', electricity_meter: 'Electricity meter', gas_meter: 'Gas meter', water_meter: 'Water meter', keys: 'Keys handed over', parking: 'Parking', other: 'Other details' };
 const dueRule = (l) => (l.due_day ? `On the ${ordinal(l.due_day)} of ${l.due_next_month ? 'the following month' : 'the month'}` : l.due_next_month ? 'At the end of each period' : 'At the start of each period');
