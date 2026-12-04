@@ -314,6 +314,29 @@ export function forEachTenant(fn) {
   }
 }
 
+/**
+ * The other half of a customer's domain. A workspace connects one address (say www.owreb.com), but visitors also type
+ * the bare owreb.com (or the www form of a bare domain). Returns the connected address when `hostname` is that twin,
+ * so the request can be sent there instead of falling through to the marketing site.
+ */
+export function customDomainTwin(hostname) {
+  if (!isMultiTenant()) return null;
+  const host = cleanHost(hostname);
+  if (!host || !host.includes('.') || (BASE_DOMAIN && (host === BASE_DOMAIN || host.endsWith(`.${BASE_DOMAIN}`))) || isSitesHost(host)) return null;
+  if (host.startsWith('www.www.')) return null;
+  const twin = host.startsWith('www.') ? host.slice(4) : `www.${host}`;
+  const t = pget("SELECT custom_domain FROM tenants WHERE custom_domain=? AND status='active'", twin);
+  return t ? String(t.custom_domain).toLowerCase() : null;
+}
+
+/** Express middleware: sends the twin of a connected custom domain (bare <-> www) to the connected address. */
+export function customDomainTwinRedirect(req, res, next) {
+  let target = null;
+  try { if (!resolveTenant(req.hostname)) target = customDomainTwin(req.hostname); } catch { /* unknown host */ }
+  if (!target) return next();
+  res.redirect(req.method === 'GET' || req.method === 'HEAD' ? 301 : 308, `https://${target}${req.originalUrl}`);
+}
+
 /** Express middleware: resolve the tenant from the host and run the rest of the request inside it. */
 export function tenantContext(req, res, next) {
   let tenant;

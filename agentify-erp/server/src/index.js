@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { uploadDir, get } from './db.js';
 import { scheduleBackups } from './services/backup.js';
-import { tenantContext, bootstrapTenants, forEachTenant, forEachTenantAsync, isMultiTenant, resolveTenant, BASE_DOMAIN, getTenant } from './platform.js';
+import { tenantContext, customDomainTwinRedirect, bootstrapTenants, forEachTenant, forEachTenantAsync, isMultiTenant, resolveTenant, BASE_DOMAIN, getTenant } from './platform.js';
 import { runDuePosts } from './integrations/social.js';
 import { runBlogAgent, fillMissingPhotos, dripPublish } from './services/blogAgent.js';
 import { injectMeta, platformSitemap, platformRobots, MARKETING_ROUTES, blogSlugOf } from './services/marketing.js';
@@ -139,6 +139,8 @@ export function createApp() {
 
   // Everything below runs inside the tenant that owns the request's host name. Placed after the body parsers so the
   // tenant context is not lost in stream callbacks.
+  // owreb.com when the workspace connected www.owreb.com (and the other way round): send visitors to the connected address
+  app.use(customDomainTwinRedirect);
   // maintenance mode closes every workspace; the platform console (mounted above) keeps working
   app.use('/api', maintenanceGate);
   // the main (marketing) domain has its own sitemap and robots rules; workspaces keep theirs
