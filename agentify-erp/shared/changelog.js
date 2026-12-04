@@ -6,6 +6,15 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.170', date: '2026-12-04', title: 'Token, bayana and seller payout for deals where you are the middleman',
+    items: [
+      { text: 'New Token & Bayana page for selling a property that belongs to someone else. Record a refundable token when a client reserves a property: it goes into your cash or bank account but is held for the client, not counted as your income, and the property is reserved for them.', where: 'Menu > Customers > Token & Bayana > Receive token', guide: 'brokerage-deals' },
+      { text: 'If the client backs off, refund the token in full, or keep a deduction. Only the deduction becomes income and the property is available again. When the client confirms, press Confirm bayana: the token becomes part of the bayana, and you can add more bayana money.', where: 'Menu > Customers > Token & Bayana > open a deal', guide: 'brokerage-deals' },
+      { text: 'Close sale asks for the total value of the property, the agent commission from the buyer and from the seller, and other charges (CDA, documentation, transfer fee, government fees, miscellaneous, other) and works out the gross payable. Only your commission, and the charges you keep, are booked as income; the property value is owed to the seller.', where: 'Menu > Customers > Token & Bayana > open a deal > Close sale', guide: 'brokerage-deals' },
+      { text: 'Pay the seller from your account once your commission and charges are covered, or record that the buyer paid the seller directly so the money never passes through your account. Each deal shows the token, the bayana (token included), the sale price, what the buyer still owes and what the seller is still owed. Every step can be reversed and is kept in the audit log.', where: 'Menu > Customers > Token & Bayana > open a deal > Pay seller', guide: 'brokerage-deals' },
+    ],
+  },
+  {
     version: 'v1.169', date: '2026-12-04', title: 'See what a record is linked to, and delete it with those records',
     items: [
       { text: 'When a contact, property or lease cannot be deleted because other records use it, a window now opens listing each one by name (sales, receipts, leases as tenant or owner, rent payments, allotment letters, estimates) with a link to open it, instead of a short message. You no longer need to search other modules to find what is holding it.', where: 'Contacts > open a contact > Delete contact; Properties > Delete; Rentals > open a lease > Delete', guide: 'delete-linked-records' },

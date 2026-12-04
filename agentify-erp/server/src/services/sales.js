@@ -4,7 +4,7 @@ import { ensureCustomerCode } from './customers.js';
 import crypto from 'node:crypto';
 import { get, all, run, tx, nextNo } from '../db.js';
 import { now, today, bad, int, addMonths, notFound, curCode } from '../util.js';
-import { postJournal } from './accounting.js';
+import { postJournal, reverseJournal } from './accounting.js';
 import { generateCommission, cancelCommission, isSellerRole } from './commissions.js';
 import { receivePayment } from './payments.js';
 import { recordDeveloperPayment } from './developerRebates.js';
@@ -163,9 +163,12 @@ function createSaleTx(inp, req) {
 
   // a developer file is the developer's contract: the company owes and is owed nothing on it, so no sale journal is posted
   const offBooks = !!dev && dev.holder === 'customer';
+  const bk = inp.brokerage; // a brokerage deal closing (services/deals.js): the property value is the seller's, only commission is income
+  if (bk) run('UPDATE sales SET deal_id=?, brokerage=1, property_value=?, commission_buyer=?, commission_seller=?, charges_total=? WHERE id=?', bk.deal_id, bk.property_value, bk.commission_buyer, bk.commission_seller, bk.charges_total, id);
   const jid = offBooks ? null : postJournal({
-    date: body.sale_date, memo: `${KIND_LABEL[kind]} ${saleNo} — ${label}`, refType: 'sale', refId: id, projectId, userId: user.id,
-    lines: [{ account: '1300', debit: plan.net, contactId: contact.id, saleId: id }, { account: dev ? '2610' : incomeAccount(kind), credit: plan.net, contactId: contact.id, saleId: id }],
+    date: body.sale_date, memo: `${bk ? 'Brokerage sale' : KIND_LABEL[kind]} ${saleNo} — ${label}`, refType: 'sale', refId: id, projectId, userId: user.id,
+    lines: bk ? [{ account: '1300', debit: plan.net, contactId: contact.id, saleId: id }, ...bk.lines.map((l) => ({ ...l, saleId: id }))]
+      : [{ account: '1300', debit: plan.net, contactId: contact.id, saleId: id }, { account: dev ? '2610' : incomeAccount(kind), credit: plan.net, contactId: contact.id, saleId: id }],
   });
   if (jid) run('UPDATE sales SET journal_id=? WHERE id=?', jid, id);
   if (inp.linked_sale_id) joinBundle(id, Number(inp.linked_sale_id), contact.id);
@@ -217,7 +220,11 @@ export function cancelSale(id, reason, req) {
     }
     const comm = get("SELECT id FROM commissions WHERE sale_id=? AND status<>'cancelled'", id);
     if (comm) cancelCommission(comm.id, req);
-    if (s.journal_id) {
+    if (s.deal_id && get("SELECT 1 FROM deal_entries WHERE deal_id=? AND kind IN ('seller_payout','charge_paid') AND status='valid'", s.deal_id)) {
+      throw bad('Money was already paid to the seller or an authority on this deal. Reverse those payments on the deal first.');
+    }
+    if (s.journal_id && s.brokerage) reverseJournal(s.journal_id, `Sale ${s.sale_no} cancelled`, req.user.id);
+    else if (s.journal_id) {
       postJournal({
         memo: `Sale ${s.sale_no} cancelled`, refType: 'sale', refId: id, projectId: s.project_id, userId: req.user.id, reversalOf: s.journal_id,
         lines: [{ account: s.developer_id ? '2610' : incomeAccount(s.kind), debit: s.net_price, contactId: s.contact_id, saleId: id }, { account: '1300', credit: s.net_price, contactId: s.contact_id, saleId: id }],
@@ -225,13 +232,17 @@ export function cancelSale(id, reason, req) {
     }
     if (s.developer_id) logFileEvent(id, 'cancelled', { from: s.file_state, to: 'cancelled', user: req.user, note: reason });
     run("UPDATE sales SET status='cancelled', notes=COALESCE(notes,'')||? WHERE id=?", `\nCancelled: ${reason || ''}`, id);
-    if (s.kind === 'property' && s.property_id) run("UPDATE properties SET status='available', updated_at=? WHERE id=?", now(), s.property_id);
+    // a brokerage deal's sale: the deal goes back to bayana and the property stays reserved for the buyer
+    if (s.deal_id) {
+      run("UPDATE deals SET status='bayana', sale_id=NULL, closed_at=NULL, updated_at=? WHERE id=?", now(), s.deal_id);
+      if (s.property_id) run("UPDATE properties SET status='reserved', reserved_contact_id=?, updated_at=? WHERE id=?", s.contact_id, now(), s.property_id);
+    } else if (s.kind === 'property' && s.property_id) run("UPDATE properties SET status='available', updated_at=? WHERE id=?", now(), s.property_id);
     if (!get("SELECT 1 FROM sales WHERE contact_id=? AND status='confirmed'", s.contact_id)) run('UPDATE contacts SET is_customer=0 WHERE id=?', s.contact_id);
     activity(s.contact_id, req.user, 'Sale cancelled', { detail: `${s.sale_no} ${reason || ''}` });
     audit(req, 'Cancelled sale', 'sale', id, `${s.sale_no} ${reason || ''}`);
   });
-  const s = get('SELECT property_id, kind FROM sales WHERE id=?', id);
-  if (s.kind === 'property' && s.property_id) fireWebhook(s.property_id, 'property.available');
+  const s = get('SELECT property_id, kind, deal_id FROM sales WHERE id=?', id);
+  if (s.kind === 'property' && s.property_id && !s.deal_id) fireWebhook(s.property_id, 'property.available');
 }
 
 /** Tables that, if they hold rows for a sale, mean real money or a customer request passed through it: such a sale is never purged. */

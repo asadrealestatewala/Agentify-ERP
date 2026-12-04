@@ -46,7 +46,11 @@ export function applyAllocation(installmentId, delta, date) {
  * Records one receipt voucher. It can settle a single sale (`sale_id`), several sales of one customer at once
  * (`splits: [{sale_id, amount}]` — e.g. plot + house construction paid with one monthly cheque), or be a plain advance.
  */
-export function receivePayment(inp, req) {
+/**
+ * `opts.clearing` (server-side only, never from a request body): settle the sale from a holding account instead of cash —
+ * '2680' applies a brokerage deal's token and bayana already held, '2690' records money the buyer paid the seller directly.
+ */
+export function receivePayment(inp, req, opts = {}) {
   const user = req.user;
   const type = inp.payment_type || 'Installment';
   if (!PAYMENT_TYPES.includes(type)) throw bad('Invalid payment type');
@@ -77,7 +81,8 @@ export function receivePayment(inp, req) {
       return { sale, amount: w.amount, allocations: [], settled: 0, advance: 0 };
     });
     // a developer-approved payment never touches the company's cash: it clears the developer clearing account (2610)
-    const acc = inp.developerApproval && !inp.developerHeld ? (get("SELECT * FROM accounts WHERE code='2610'") || (() => { throw bad('The developer clearing account (2610) is missing'); })()) : assertTreasury(inp.account_id);
+    const acc = opts.clearing ? (get('SELECT * FROM accounts WHERE code=?', opts.clearing) || (() => { throw bad(`Account ${opts.clearing} is missing`); })())
+      : inp.developerApproval && !inp.developerHeld ? (get("SELECT * FROM accounts WHERE code='2610'") || (() => { throw bad('The developer clearing account (2610) is missing'); })()) : assertTreasury(inp.account_id);
     if (inp.txn_id && get("SELECT id FROM receipts WHERE txn_id=? AND status='valid'", inp.txn_id)) throw bad('This transaction ID has already been recorded');
 
     if (isRefund) {
@@ -130,7 +135,7 @@ export function receivePayment(inp, req) {
     if (isRefund) {
       lines = [{ account: '1300', debit: amount, contactId: contact.id, saleId: parts[0].sale.id, projectId: parts[0].sale.project_id }, { account: acc.id, credit: amount }];
     } else {
-      lines = [{ account: acc.id, debit: amount }];
+      lines = [{ account: acc.id, debit: amount, contactId: opts.clearingContactId ?? undefined }];
       if (inp.developerHeld) {
         // the company holds this money for the developer: it owes it on (Developer Clearing), it is not income
         lines.push({ account: '2610', credit: amount, contactId: contact.id, saleId: parts[0]?.sale.id, projectId: parts[0]?.sale.project_id });

@@ -18,6 +18,14 @@ export const TOURS = {
       { target: 'take-tour', title: 'See this again any time', text: 'Press this button whenever you want the tour again.' },
     ],
   },
+  deals: {
+    title: 'Token & bayana tour', guide: 'brokerage-deals', version: 1, autostart: true, path: '/sales/deals',
+    steps: [
+      { target: 'deal-new', title: 'Receive a token', text: 'When a client reserves a property, record the refundable token here. It is held for the client, not counted as your income.' },
+      { target: 'deal-list', title: 'Your deals', text: 'Each deal shows the token, the bayana (token included), the sale price, what has been received and what is still owed to the seller. Open one to confirm bayana, close the sale or pay the seller.' },
+      { target: 'take-tour', title: 'See this again', text: 'Press this button to replay the tour for the page you are on.' },
+    ],
+  },
   deleteRequests: {
     title: 'Delete requests tour', guide: 'delete-linked-records', version: 1, autostart: false, path: '/delete-requests',
     steps: [

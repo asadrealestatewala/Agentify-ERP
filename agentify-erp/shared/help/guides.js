@@ -84,6 +84,33 @@ export const GUIDES = {
     ],
     internal: ['services/emailDeliverability.js checkDomainHealth (DNS via node:dns, injectable with setDnsResolver), sendingRates from email_queue (committed, 30 d). Options PUT /api/email/domains/:id/options -> emailSenders.setDomainOptions -> provider.updateDomain (Resend PATCH /domains/:id open_tracking/click_tracking).'],
   },
+  'brokerage-deals': {
+    title: 'Token, bayana and paying the seller (deals where you are the middleman)', since: 'v1.170', module: 'Sales',
+    who: 'Agencies selling a property that belongs to an owner (seller). Agents record the token and confirm bayana on their own leads; finance staff refund, pay the seller and reverse entries; staff who can create sales close the deal.',
+    keywords: ['token', 'bayana', 'biyana', 'earnest money', 'refundable token', 'reserve', 'seller', 'owner', 'seller payout', 'pay seller', 'brokerage', 'middleman', 'commission', 'gross payable', 'cda charges', 'transfer fee', 'government fee', 'documentation charges', 'paid directly to seller', 'deduction', 'forfeit'],
+    steps: [
+      'Open Menu > Customers > Token & Bayana and press Receive token. Pick the buyer, the property and, if you know them, the seller (owner). Enter the token amount and where it was deposited.',
+      'The property is now reserved for the buyer. The token sits in your bank or cash but is held for the client: it is not your income.',
+      'If the client backs off, press Refund / cancel. Split what is held into a refund to the buyer, a deduction you keep, and (after bayana) a part passed to the seller. The three must add up to what is held.',
+      'When the client confirms, press Confirm bayana. The token becomes part of the bayana, and you can record extra bayana money at the same time.',
+      'Press Close sale. Enter the total value of the property, the agent commission from the buyer and/or from the seller, and any other charges. For each charge choose We pay it on (CDA, transfer, government) or We keep it (documentation). The gross payable is worked out for you; the token and bayana count towards it.',
+      'Record the buyer\'s further payments with Record buyer payment. Press Pay seller to pay the owner from your account: your commission and charges are kept back first.',
+      'If the buyer paid the seller directly, press Buyer paid seller directly. Nothing moves through your accounts; it clears what the buyer owes and what the seller is owed.',
+      'Press Pay a charge on when you pay CDA, transfer or government fees to the authority.',
+    ],
+    limits: [
+      'Only your commission and the charges you keep are income. The token, bayana and seller\'s money are always shown as money held, not income.',
+      'You cannot pay the seller more than they are owed, or before your commission and charges are covered by what the buyer has paid you.',
+      'The agent\'s own commission on these sales is worked out on the agency\'s commission, not on the full property price.',
+      'Your normal sales of your own property (Sales & Bookings) work as before.',
+    ],
+    faq: [
+      { q: 'Is the token my income?', a: 'No. Until the sale closes the token and bayana are client money held in your account. If the client backs off, only the deduction you keep becomes income.' },
+      { q: 'How do I undo a mistake?', a: 'Press Reverse next to a token, bayana, seller payment or charge payment. A cancelled deal can be reopened. A closed sale can be undone by voiding its Token & bayana applied receipt and cancelling the sale; the deal goes back to bayana with the money held.' },
+      { q: 'Can the seller be paid straight by the buyer?', a: 'Yes. Use Buyer paid seller directly. Your account only receives your commission and charges.' },
+    ],
+    internal: ['v1.170 services/deals.js, routes/deals.js (/api/deals), tables deals + deal_entries, sales.deal_id/brokerage/property_value/commission_buyer/commission_seller/charges_total. Accounts (added on first use): 2680 Client Deposits (token & bayana), 2690 Seller Payable, 2695 Charges Collected for Authorities, 4700 Brokerage Commission Income, 4710 Deal Service Charges Income, 4510 Cancellation Deduction Income. Token/bayana: Dr bank / Cr 2680. Close: Dr 1300 gross / Cr 2690 (value - seller commission), 4700, 2695, 4710; held deposits applied by a receipt from account 2680. Direct to seller: receipt from 2690 (Dr 2690 / Cr 1300). Payout: Dr 2690 / Cr bank, capped at min(seller balance, cash in - commission - charges - payouts). Cancel: Dr 2680 / Cr bank refund, 4510 kept, 2690 to seller. Setting brokerage_commission_base (commission | price, default commission) sets the staff commission base.'],
+  },
   'commission-earners': {
     title: 'Let any staff member earn commission on a sale', since: 'v1.168', module: 'Commissions',
     who: 'Workspaces where managers, finance staff, admins or the owner also sell. Only the workspace owner can change the settings; anyone who can view settings can see them.',

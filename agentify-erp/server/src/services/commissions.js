@@ -113,11 +113,13 @@ export function generateCommission(saleId, user) {
   const property = sale.property_id ? get('SELECT * FROM properties WHERE id=?', sale.property_id) : null;
   const own = sellerRate(sale.agent_id);
   const rule = own ? null : pickRule(sale, property);
-  const c = own ? { ...own, amount: Math.round((sale.net_price * own.value) / 100) } : computeCommission(rule, sale.net_price);
+  // a brokerage sale: the agency only earns its commission, so the seller's share is worked out on that (setting brokerage_commission_base = 'price' keeps the full price)
+  const base = sale.brokerage && getSetting('brokerage_commission_base', 'commission') !== 'price' ? (sale.commission_buyer || 0) + (sale.commission_seller || 0) : sale.net_price;
+  const c = own ? { ...own, amount: Math.round((base * own.value) / 100) } : computeCommission(rule, base);
   const no = nextNo('CM', 'CM');
   const r = run(`INSERT INTO commissions(commission_no,sale_id,agent_id,contact_id,property_id,project_id,base_amount,rule_id,rate_type,rate_value,amount,status,created_at)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, no, saleId, sale.agent_id, sale.contact_id, sale.property_id, sale.project_id,
-  sale.net_price, rule?.id ?? null, c.type, c.value, c.amount, 'pending', now());
+  base, rule?.id ?? null, c.type, c.value, c.amount, 'pending', now());
   const id = Number(r.lastInsertRowid);
   activity(sale.contact_id, user, 'Commission generated', { detail: `${no} — ${moneyText(c.amount)}`, entityType: 'commission', entityId: id });
   notify(sale.agent_id, 'commission', 'Commission generated', `${no}: ${moneyText(c.amount)} pending approval`, `/commissions`);
