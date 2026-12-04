@@ -6,6 +6,13 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.162', date: '2026-12-04', title: 'Clear reason when a contact cannot be deleted',
+    items: [
+      { text: 'Deleting a contact who is a tenant or owner on a lease, or has rent payments, owner account entries, allotment letters or estimates, showed "Internal server error". Agentify now keeps the contact and tells you what it is linked to, because those records need it for their history and accounts. Contacts with nothing linked delete as before, and Delete on several selected contacts removes the others and tells you how many were kept.', where: 'Menu > Contacts' },
+      { text: 'Merging two contacts now also moves leases and owner account entries where the merged contact was the owner.', where: 'Settings > Lead Routing > Duplicates' },
+    ],
+  },
+  {
     version: 'v1.161', date: '2026-12-04', title: 'No more "This screen could not be shown" after an update',
     items: [
       { text: 'If you kept Agentify open while we released an update, opening another page (such as Properties) could show "This screen could not be shown" until you reloaded. The app now picks up the new version by itself, and pages you already had open keep working.', where: 'Every page' },
