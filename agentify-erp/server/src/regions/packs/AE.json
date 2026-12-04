@@ -29,7 +29,11 @@
   },
   "sub_region_label": "Emirate",
   "sub_regions": [ "Abu Dhabi", "Dubai", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah" ],
+  "deal_charge_labels": {"cda": "DLD transfer fee", "transfer": "Trustee office fee", "government": "Title deed and other government fees"},
   "terminology": {
+    "deal_token": "Booking deposit",
+    "deal_bayana": "MOU deposit",
+    "deal_page": "Booking & MOU deposits",
     "customer": "Client"
   },
   "identity": {

@@ -6,6 +6,13 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.177', date: '2026-12-04', title: 'Deposit words for each country on deals where you are the middleman',
+    items: [
+      { text: 'Pakistan workspaces are unchanged: Token & Bayana, with CDA, transfer and government charges. Workspaces in other countries now see their own words on the same page: Holding deposit and Earnest money in the US, Holding and Exchange deposit in the UK, Booking and MOU deposit in the UAE, and Holding and Offer deposit in Canada.', where: 'Menu > Customers > Token & Bayana (or your country\'s name for it)', guide: 'brokerage-deals' },
+      { text: 'The charges asked when a deal closes use the country\'s own fees too: Title & escrow, transfer tax and recording fees in the US; Land Registry, Stamp Duty and search fees in the UK; DLD transfer, trustee office and title deed fees in the UAE; land transfer tax, title registration and municipal fees in Canada.', where: 'Token & Bayana > open a deal > Close sale', guide: 'brokerage-deals' },
+    ],
+  },
+  {
     version: 'v1.176', date: '2026-12-04', title: 'Delete an asset from Assets & inventory',
     items: [
       { text: 'Assets now have a Delete button, in the list and in the asset\'s own window. An asset that nobody holds, with no purchase voucher and no assignment history, is deleted after a quick confirm.', where: 'Menu > Assets & inventory', guide: 'delete-linked-records' },

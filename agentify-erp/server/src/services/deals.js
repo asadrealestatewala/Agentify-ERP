@@ -14,11 +14,20 @@
  * Every step is a balanced journal; every step can be reversed by a reversal journal, and is written to the audit log.
  */
 import { get, all, run, tx, nextNo, getSetting } from '../db.js';
-import { now, today, bad, notFound, forbidden, int, moneyText, jparse } from '../util.js';
+import { now, today, bad as badRaw, notFound, forbidden, int, moneyText, jparse } from '../util.js';
 import { postJournal, reverseJournal, assertTreasury, assertFunds } from './accounting.js';
 import { receivePayment, PAYMENT_METHODS } from './payments.js';
 import { createSale, saleSummary } from './sales.js';
-import { audit, activity, notify, notifyPerm } from '../audit.js';
+import { audit as auditRaw, activity as activityRaw, notify as notifyRaw, notifyPerm as notifyPermRaw } from '../audit.js';
+import { currentRegion } from '../regions/runtime.js';
+
+/** This country's words for the token and bayana (Pakistan: unchanged). Outside a workspace the text is returned as is. */
+export function dw(text) { try { return currentRegion().dealText(text); } catch { return text; } }
+const bad = (m) => badRaw(dw(m));
+const audit = (req, action, type, id, detail) => auditRaw(req, dw(action), type, id, dw(detail));
+const activity = (cid, user, title, o = {}) => activityRaw(cid, user, dw(title), { ...o, detail: dw(o.detail) });
+const notify = (ids, kind, title, body, ...rest) => notifyRaw(ids, kind, dw(title), dw(body), ...rest);
+const notifyPerm = (m, a, kind, title, body, ...rest) => notifyPermRaw(m, a, kind, dw(title), dw(body), ...rest);
 
 const DEAL_ACCOUNTS = [
   ['2680', 'Client Deposits (token & bayana)', 'liability', '2000'],
@@ -32,12 +41,12 @@ const DEAL_ACCOUNTS = [
 export function ensureDealAccounts() {
   for (const [code, name, type, parent] of DEAL_ACCOUNTS) {
     if (get('SELECT id FROM accounts WHERE code=?', code)) continue;
-    run('INSERT INTO accounts(code,name,type,subtype,parent_id,is_system,active) VALUES(?,?,?,?,?,1,1)', code, name, type, null, get('SELECT id FROM accounts WHERE code=?', parent)?.id ?? null);
+    run('INSERT INTO accounts(code,name,type,subtype,parent_id,is_system,active) VALUES(?,?,?,?,?,1,1)', code, dw(name), type, null, get('SELECT id FROM accounts WHERE code=?', parent)?.id ?? null);
   }
 }
 
 /** The charges asked for when a sale closes. `keep` is the usual default: kept by the agency as income, or paid on to an authority. */
-export const CHARGE_TYPES = [
+const CHARGE_BASE = [
   { key: 'cda', label: 'CDA charges', keep: false },
   { key: 'documentation', label: 'Documentation charges', keep: true },
   { key: 'transfer', label: 'Transfer fee', keep: false },
@@ -45,8 +54,16 @@ export const CHARGE_TYPES = [
   { key: 'misc', label: 'Miscellaneous charges', keep: true },
   { key: 'other', label: 'Other charges', keep: false },
 ];
+/** The charges for this workspace's country: same keys everywhere, labels from the region pack (Pakistan: CDA ...). */
+export function chargeTypes() {
+  let reg = null; try { reg = currentRegion(); } catch { /* outside a workspace */ }
+  return CHARGE_BASE.map((t) => ({ ...t, label: reg ? reg.dealChargeLabel(t.key, t.label) : t.label }));
+}
+/** Kept for older callers: the Pakistan list. */
+export const CHARGE_TYPES = CHARGE_BASE;
 export const DEAL_STATUS = ['token', 'bayana', 'closed', 'cancelled'];
-const ENTRY_LABEL = { token: 'Token received', bayana: 'Bayana received', refund: 'Refunded to buyer', kept: 'Deduction kept', to_seller: 'Passed to seller', seller_payout: 'Paid to seller', charge_paid: 'Charge paid on' };
+const ENTRY_LABEL_PK = { token: 'Token received', bayana: 'Bayana received', refund: 'Refunded to buyer', kept: 'Deduction kept', to_seller: 'Passed to seller', seller_payout: 'Paid to seller', charge_paid: 'Charge paid on' };
+const ENTRY_LABEL = new Proxy(ENTRY_LABEL_PK, { get: (o, k) => (typeof k === 'string' && k in o ? dw(o[k]) : o[k]) });
 const ONLINE = ['Bank Transfer', 'Online Transfer', 'JazzCash', 'Easypaisa'];
 
 function checkMoney(inp, { needAccount = true } = {}) {
@@ -308,8 +325,9 @@ export function reopenDeal(id, reason, req) {
 /** Clean the charges list from the close form. */
 function cleanCharges(list) {
   if (!Array.isArray(list)) return [];
+  const types = chargeTypes();
   return list.map((c) => {
-    const t = CHARGE_TYPES.find((x) => x.key === c.type) || CHARGE_TYPES.find((x) => x.key === 'other');
+    const t = types.find((x) => x.key === c.type) || types.find((x) => x.key === 'other');
     const amount = int(c.amount);
     if (amount < 0) throw bad('Charges cannot be negative');
     return { type: t.key, label: String(c.label || t.label).trim().slice(0, 80) || t.label, amount, keep: c.keep === undefined ? t.keep : !!c.keep };
@@ -363,7 +381,7 @@ export function closeDeal(id, inp, req) {
     const saleId = out.id;
     if (f.held > 0) {
       receivePayment({ contact_id: d.contact_id, sale_id: saleId, amount: f.held, payment_type: 'Booking Payment', method: 'Other', date: saleDate,
-        notes: `Token and bayana held on ${d.deal_no} applied to the sale` }, req, { clearing: '2680', clearingContactId: d.contact_id });
+        notes: dw(`Token and bayana held on ${d.deal_no} applied to the sale`) }, req, { clearing: '2680', clearingContactId: d.contact_id });
     }
     run("UPDATE deals SET status='closed', sale_id=?, property_value=?, commission_buyer=?, commission_seller=?, charges=?, gross_payable=?, closed_at=?, updated_at=? WHERE id=?",
       saleId, c.property_value, c.commission_buyer, c.commission_seller, JSON.stringify(c.charges), c.gross_payable, now(), now(), d.id);

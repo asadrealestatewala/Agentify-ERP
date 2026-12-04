@@ -4,15 +4,17 @@ import Icon from '../components/Icon.jsx';
 import { BackLink, Card, CurrencyInput, Empty, Field, Loading, Modal, PageHead, Select, StatusBadge } from '../components/ui.jsx';
 import { api } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast } from '../context.jsx';
-import { date, money, todayPK } from '../format.js';
+import { date, money, todayPK, getRegion } from '../format.js';
 import { PaymentFields, emptyPayment } from './Receipts.jsx';
 import CustomerPicker from '../components/CustomerPicker.jsx';
 import PropertyPicker from '../components/PropertyPicker.jsx';
 
 /* Brokerage deals (v1.171): token (refundable) -> bayana (token included) -> close sale -> pay the seller. Server: services/deals.js */
 
+/** This country's words for the token and bayana (Pakistan: unchanged). */
+const W = (t) => getRegion().dealText(t);
 const STAGE = { token: { label: 'Token', tone: 'amber' }, bayana: { label: 'Bayana', tone: 'blue' }, closed: { label: 'Sale closed', tone: 'green' }, cancelled: { label: 'Cancelled', tone: 'red' } };
-const StagePill = ({ s }) => <span className={`pill ${STAGE[s]?.tone || ''}`}>{STAGE[s]?.label || s}</span>;
+const StagePill = ({ s }) => <span className={`pill ${STAGE[s]?.tone || ''}`}>{W(STAGE[s]?.label || s)}</span>;
 const Box = ({ l, v, tone, hint }) => <div className="sum-box"><div className="l">{l}</div><div className={`v ${tone || ''}`}>{v}</div>{hint && <div className="muted" style={{ fontSize: 12 }}>{hint}</div>}</div>;
 
 export function DealList() {
@@ -23,17 +25,17 @@ export function DealList() {
   const { data, error } = useFetch(`/api/deals?status=${status}&q=${encodeURIComponent(q)}`);
   return (
     <div>
-      <PageHead title="Token & bayana" sub="Deals where you are the middleman: the token and bayana are held for the client, and only your commission is income">
-        {(can('crm', 'edit') || can('payments', 'create')) && <Link className="btn primary" to="/sales/deals/new" data-tour="deal-new"><Icon name="plus" size={14} />Receive token</Link>}
+      <PageHead title={W('Token & bayana')} sub={W('Deals where you are the middleman: the token and bayana are held for the client, and only your commission is income')}>
+        {(can('crm', 'edit') || can('payments', 'create')) && <Link className="btn primary" to="/sales/deals/new" data-tour="deal-new"><Icon name="plus" size={14} />{W('Receive token')}</Link>}
       </PageHead>
       <Card flush>
         <div className="toolbar">
           <input className="input" style={{ maxWidth: 280 }} placeholder="Search deal, buyer, seller, property…" value={q} onChange={(e) => setQ(e.target.value)} />
-          <div style={{ width: 170 }}><Select value={status} onChange={setStatus} placeholder="Open and closed" options={[{ value: 'token', label: 'Token' }, { value: 'bayana', label: 'Bayana' }, { value: 'closed', label: 'Sale closed' }, { value: 'cancelled', label: 'Cancelled' }, { value: 'all', label: 'All' }]} /></div>
+          <div style={{ width: 170 }}><Select value={status} onChange={setStatus} placeholder="Open and closed" options={[{ value: 'token', label: W('Token') }, { value: 'bayana', label: W('Bayana') }, { value: 'closed', label: 'Sale closed' }, { value: 'cancelled', label: 'Cancelled' }, { value: 'all', label: 'All' }]} /></div>
         </div>
         {error && <div className="alert err">{error}</div>}
-        {!data ? <Loading /> : !data.rows.length ? <Empty title="No deals yet" hint="Record a token when a client reserves a property. It stays refundable until the bayana is confirmed." /> : (
-          <div className="table-wrap"><table className="t" data-tour="deal-list"><thead><tr><th>Deal</th><th>Property</th><th>Buyer</th><th>Seller</th><th className="num">Token</th><th className="num">Bayana (incl. token)</th><th className="num">Sale price</th><th className="num">Received</th><th className="num">Owed to seller</th><th>Stage</th></tr></thead>
+        {!data ? <Loading /> : !data.rows.length ? <Empty title="No deals yet" hint={W('Record a token when a client reserves a property. It stays refundable until the bayana is confirmed.')} /> : (
+          <div className="table-wrap"><table className="t" data-tour="deal-list"><thead><tr><th>Deal</th><th>Property</th><th>Buyer</th><th>Seller</th><th className="num">{W('Token')}</th><th className="num">{W('Bayana (incl. token)')}</th><th className="num">Sale price</th><th className="num">Received</th><th className="num">Owed to seller</th><th>Stage</th></tr></thead>
             <tbody>{data.rows.map((d) => <tr key={d.id} className="click" onClick={() => nav(`/sales/deals/${d.id}`)}>
               <td>{d.deal_no}</td><td>{d.property_title}</td><td>{d.customer_name}</td><td>{d.seller_name || <span className="muted">not set</span>}</td>
               <td className="num mono">{money(d.token)}</td><td className="num mono">{d.bayana ? money(d.bayana) : '—'}</td><td className="num mono">{money(d.sale_price)}</td>
@@ -56,27 +58,27 @@ export function DealForm() {
   const setPay = (k, v) => setP((x) => ({ ...x, [k]: v }));
   const save = async () => {
     setBusy(true);
-    try { const d = await api.post('/api/deals', { ...f, ...p }); toast(`${d.deal_no}: ${f.stage === 'token' ? 'token' : 'bayana'} recorded, property reserved`, 'ok'); nav(`/sales/deals/${d.id}`); }
+    try { const d = await api.post('/api/deals', { ...f, ...p }); toast(W(`${d.deal_no}: ${f.stage === 'token' ? 'token' : 'bayana'} recorded, property reserved`), 'ok'); nav(`/sales/deals/${d.id}`); }
     catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
   return (
     <div>
-      <BackLink to="/sales/deals">Token & bayana</BackLink>
-      <PageHead title="Receive token" sub="The money is held for the client and stays refundable. It is not income." />
+      <BackLink to="/sales/deals">{W('Token & bayana')}</BackLink>
+      <PageHead title={W('Receive token')} sub="The money is held for the client and stays refundable. It is not income." />
       <Card>
         <div className="form-grid">
           <Field label="Buyer (client)" required><CustomerPicker value={f.contact_id} onChange={(v) => set('contact_id', v)} /></Field>
           <Field label="Property" required hint="Available, or already reserved for this client"><PropertyPicker value={f.property_id} statuses={['available', 'featured', 'reserved']} onChange={(v, prop) => { set('property_id', v); if (prop && !f.agreed_price) set('agreed_price', prop.total_price || ''); }} /></Field>
           <Field label="Seller (owner)" hint="Can be added later, needed before the sale closes"><CustomerPicker value={f.seller_contact_id} onChange={(v) => set('seller_contact_id', v)} placeholder="Type the owner's name or phone…" /></Field>
-          <Field label="Stage"><Select allowEmpty={false} value={f.stage} onChange={(v) => set('stage', v)} options={[{ value: 'token', label: 'Token (refundable, deal not yet confirmed)' }, { value: 'bayana', label: 'Bayana (deal confirmed)' }]} /></Field>
+          <Field label="Stage"><Select allowEmpty={false} value={f.stage} onChange={(v) => set('stage', v)} options={[{ value: 'token', label: W('Token (refundable, deal not yet confirmed)') }, { value: 'bayana', label: W('Bayana (deal confirmed)') }]} /></Field>
           <Field label="Agreed price"><CurrencyInput value={f.agreed_price} onChange={(v) => set('agreed_price', v)} /></Field>
-          {f.stage === 'token' && <Field label="Token valid until"><input className="input" type="date" value={f.token_until} onChange={(e) => set('token_until', e.target.value)} /></Field>}
-          <Field label={f.stage === 'token' ? 'Token amount' : 'Bayana amount'} required><CurrencyInput value={p.amount} onChange={(v) => setPay('amount', v)} /></Field>
+          {f.stage === 'token' && <Field label={W('Token valid until')}><input className="input" type="date" value={f.token_until} onChange={(e) => set('token_until', e.target.value)} /></Field>}
+          <Field label={W(f.stage === 'token' ? 'Token amount' : 'Bayana amount')} required><CurrencyInput value={p.amount} onChange={(v) => setPay('amount', v)} /></Field>
           <Field label="Date"><input className="input" type="date" value={p.date} onChange={(e) => setPay('date', e.target.value)} /></Field>
         </div>
         <PaymentFields p={p} set={setPay} treasury={treasury} hideAmount />
         <Field label="Notes"><textarea className="input" rows={2} value={f.deal_notes} onChange={(e) => set('deal_notes', e.target.value)} /></Field>
-        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn primary" disabled={busy || !f.contact_id || !f.property_id || !p.amount} onClick={save}>{f.stage === 'token' ? 'Record token' : 'Record bayana'}</button></div>
+        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn primary" disabled={busy || !f.contact_id || !f.property_id || !p.amount} onClick={save}>{W(f.stage === 'token' ? 'Record token' : 'Record bayana')}</button></div>
       </Card>
     </div>
   );
@@ -136,7 +138,7 @@ function CloseModal({ d, types, onClose, onDone }) {
       {pv && (
         <div className="grid g4" style={{ marginTop: 12 }}>
           <Box l="Gross payable by buyer" v={money(pv.gross_payable)} hint="Value + commission + charges" />
-          <Box l="Already held (token + bayana)" v={money(held)} />
+          <Box l={W('Already held (token + bayana)')} v={money(held)} />
           <Box l="Balance the buyer owes" v={money(balance)} tone="warn" />
           <Box l="Owed to the seller" v={money(pv.seller_gets)} hint={`Your commission ${money(pv.commission)}`} />
         </div>
@@ -166,7 +168,7 @@ function CancelModal({ d, onClose, onDone }) {
       <div className="form-grid">
         <Field label="Refund to buyer"><CurrencyInput value={f.refund} onChange={(v) => set('refund', v)} /></Field>
         <Field label="Deduction we keep"><CurrencyInput value={f.kept} onChange={(v) => set('kept', v)} /></Field>
-        {d.seller_contact_id && <Field label="Pass to seller" hint="e.g. a forfeited bayana"><CurrencyInput value={f.to_seller} onChange={(v) => set('to_seller', v)} /></Field>}
+        {d.seller_contact_id && <Field label="Pass to seller" hint={W('e.g. a forfeited bayana')}><CurrencyInput value={f.to_seller} onChange={(v) => set('to_seller', v)} /></Field>}
         <Field label="Reason" required><input className="input" value={f.reason} onChange={(e) => set('reason', e.target.value)} /></Field>
       </div>
       {total !== held && <div className="alert warn">Adds up to {money(total)}, needs {money(held)}</div>}
@@ -199,12 +201,12 @@ export function DealDetail() {
   const agentOk = can('crm', 'edit') || can('payments', 'create');
   return (
     <div>
-      <BackLink to="/sales/deals">Token & bayana</BackLink>
+      <BackLink to="/sales/deals">{W('Token & bayana')}</BackLink>
       <PageHead title={<span>{d.deal_no} <StagePill s={d.status} /></span>}
         sub={<span><Link to={`/properties/${d.property_id}`}>{d.property_title}</Link> · buyer <Link to={`/contacts/${d.contact_id}`}>{d.customer_name}</Link> · seller {d.seller_contact_id ? <Link to={`/contacts/${d.seller_contact_id}`}>{d.seller_name}</Link> : 'not set'}{d.sale_id && <> · sale <Link to={`/sales/${d.sale_id}`}>{d.sale_no}</Link></>}</span>}>
-        {d.status === 'token' && agentOk && <button className="btn" onClick={() => setOpen('more')}>Add to token</button>}
-        {d.status === 'token' && agentOk && <button className="btn primary" data-tour="deal-confirm" onClick={() => setOpen('confirm')}>Confirm bayana</button>}
-        {d.status === 'bayana' && agentOk && <button className="btn" onClick={() => setOpen('more')}>Add to bayana</button>}
+        {d.status === 'token' && agentOk && <button className="btn" onClick={() => setOpen('more')}>{W('Add to token')}</button>}
+        {d.status === 'token' && agentOk && <button className="btn primary" data-tour="deal-confirm" onClick={() => setOpen('confirm')}>{W('Confirm bayana')}</button>}
+        {d.status === 'bayana' && agentOk && <button className="btn" onClick={() => setOpen('more')}>{W('Add to bayana')}</button>}
         {openStage && can('sales', 'create') && <button className="btn primary" data-tour="deal-close" onClick={() => setOpen('close')}>Close sale</button>}
         {openStage && can('payments', 'create') && <button className="btn danger" onClick={() => setOpen('cancel')}>Refund / cancel</button>}
         {f.seller_balance > 0 && can('payments', 'create') && <button className="btn primary" data-tour="deal-pay-seller" onClick={() => setOpen('payseller')}>Pay seller</button>}
@@ -216,8 +218,8 @@ export function DealDetail() {
 
       <Card title="Deal money">
         <div className="grid g4" data-tour="deal-figures">
-          <Box l="Token received" v={money(f.token)} hint="Refundable until bayana" />
-          <Box l="Bayana received" v={f.bayana ? money(f.bayana) : '—'} hint={f.bayana ? `Token of ${money(f.token)} included` : 'Not confirmed yet'} />
+          <Box l={W('Token received')} v={money(f.token)} hint={W('Refundable until bayana')} />
+          <Box l={W('Bayana received')} v={f.bayana ? money(f.bayana) : '—'} hint={f.bayana ? W(`Token of ${money(f.token)} included`) : 'Not confirmed yet'} />
           <Box l="Sale price" v={money(f.sale_price)} hint={d.status === 'closed' ? 'Total value of property' : 'Agreed price'} />
           <Box l="Held for the client" v={money(f.held)} hint="Not income" />
         </div>
@@ -246,16 +248,16 @@ export function DealDetail() {
                 <td className="num mono">{money(e.amount)}</td><td><StatusBadge status={e.status} /></td>
                 <td>{e.status === 'valid' && can('payments', 'delete') && (['seller_payout', 'charge_paid'].includes(e.kind) || (openStage && ['token', 'bayana'].includes(e.kind))) && <button className="btn sm" onClick={() => reverse(e)}>Reverse</button>}</td></tr>)}
               {d.receipts.map((r) => <tr key={`r${r.id}`}><td><Link to={`/receipts/${r.id}`}>{r.receipt_no}</Link></td><td>{date(r.date)}</td>
-                <td>{r.account_code === '2680' ? 'Token & bayana applied to the sale' : r.account_code === '2690' ? 'Buyer paid the seller directly' : `Buyer payment (${r.payment_type})`}</td>
+                <td>{r.account_code === '2680' ? W('Token & bayana applied to the sale') : r.account_code === '2690' ? 'Buyer paid the seller directly' : `Buyer payment (${r.payment_type})`}</td>
                 <td>{r.account_name}</td><td>{r.method}</td><td className="num mono">{money(r.amount)}</td><td><StatusBadge status={r.status} /></td><td /></tr>)}
             </tbody></table>)}
       </Card>
       {d.charges?.length > 0 && <><div style={{ height: 12 }} /><Card title="Charges at close" flush><table className="t"><thead><tr><th>Charge</th><th>Who keeps it</th><th className="num">Amount</th></tr></thead>
         <tbody>{d.charges.map((c, i) => <tr key={i}><td>{c.label}</td><td>{c.keep ? 'We keep it' : 'Paid on to authority'}</td><td className="num mono">{money(c.amount)}</td></tr>)}</tbody></table></Card></>}
 
-      {open === 'more' && <MoneyModal title={d.status === 'token' ? 'Add to token' : 'Add to bayana'} okLabel="Record" onClose={() => setOpen(null)} onSave={post('money', 'Recorded')} />}
-      {open === 'confirm' && <MoneyModal title="Confirm bayana" label="Extra bayana received now (0 if none)" okLabel="Confirm bayana" onClose={() => setOpen(null)}
-        onSave={(b) => post('confirm', 'Bayana confirmed: the token is now part of it')({ ...b, amount: Number(b.amount) || 0 })}
+      {open === 'more' && <MoneyModal title={W(d.status === 'token' ? 'Add to token' : 'Add to bayana')} okLabel="Record" onClose={() => setOpen(null)} onSave={post('money', 'Recorded')} />}
+      {open === 'confirm' && <MoneyModal title={W('Confirm bayana')} label={W('Extra bayana received now (0 if none)')} okLabel={W('Confirm bayana')} onClose={() => setOpen(null)}
+        onSave={(b) => post('confirm', W('Bayana confirmed: the token is now part of it'))({ ...b, amount: Number(b.amount) || 0 })}
         extra={!d.seller_contact_id ? (x, set) => <Field label="Seller (owner)"><CustomerPicker value={x.seller_contact_id} onChange={(v) => set('seller_contact_id', v)} /></Field> : null} />}
       {open === 'close' && meta && <CloseModal d={d} types={meta.charge_types} onClose={() => setOpen(null)} onDone={async (b) => { setD(await api.post(`/api/deals/${d.id}/close`, b)); toast('Sale closed. Commission recorded.', 'ok'); setOpen(null); reload(); }} />}
       {open === 'cancel' && <CancelModal d={d} onClose={() => setOpen(null)} onDone={async (b) => { setD(await api.post(`/api/deals/${d.id}/cancel`, b)); toast('Deal cancelled', 'ok'); setOpen(null); }} />}

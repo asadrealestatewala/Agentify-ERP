@@ -32,6 +32,23 @@ function localizeTerms(text, terms) {
   return out;
 }
 
+/** Lower-cases a term for use mid-sentence, leaving acronyms alone ("Holding deposit" -> "holding deposit", "MOU deposit" stays). */
+const midSentence = (w) => (/^[A-Z][A-Z]/.test(w) ? w : w.charAt(0).toLowerCase() + w.slice(1));
+/**
+ * Brokerage deal words (v1.177). Pakistan uses Token and Bayana; other countries name the two deposits in their own words
+ * through terminology.deal_token / deal_bayana (and deal_page for the menu and page title). Only used on deal screens,
+ * where "token" never means an API or sign-in token.
+ */
+function dealTextFor(text, terms) {
+  if (typeof text !== 'string' || !terms?.deal_token || !terms?.deal_bayana) return text;
+  const tok = terms.deal_token, bay = terms.deal_bayana;
+  const page = terms.deal_page || `${tok} & ${midSentence(bay)}`;
+  return text.replace(/\bToken & [Bb]ayana\b/g, page).replace(/\btoken & bayana\b/g, midSentence(page))
+    .replace(/\bTokens\b/g, `${tok}s`).replace(/\btokens\b/g, `${midSentence(tok)}s`)
+    .replace(/\bToken\b/g, tok).replace(/\btoken\b/g, midSentence(tok))
+    .replace(/\bBayana\b/g, bay).replace(/\bbayana\b/g, midSentence(bay));
+}
+
 export function buildRegion(cfg = {}) {
   const c = { ...PK_DEFAULTS, ...cfg, phone: { ...PK_DEFAULTS.phone, ...(cfg.phone || {}) } };
   return {
@@ -47,7 +64,11 @@ export function buildRegion(cfg = {}) {
     /** True for Pakistan, where the CNIC is stored on the contact itself. */
     isPK: (c.region || 'PK') === 'PK',
     /** Rewrites generic English labels with this country's own words ("Customers" -> "Clients"). Pakistan has no terms, so text is returned unchanged. */
-    localize: (text) => localizeTerms(text, c.terminology),
+    localize: (text) => localizeTerms(/^Token & Bayana$/.test(text) ? dealTextFor(text, c.terminology) : text, c.terminology),
+    /** Deal screens: swaps Token / Bayana for this country's deposit words. Pakistan has none, so text is unchanged. */
+    dealText: (text) => dealTextFor(text, c.terminology),
+    /** Labels for the charges asked at a deal's close, by key (cda, transfer, government ...). Pakistan keeps its own. */
+    dealChargeLabel: (key, fallback) => c.deal_charge_labels?.[key] ?? fallback,
     /** Terminology with a fallback to the given English default: term('agent', 'Sales Agent'). */
     term: (key, fallback) => c.terminology?.[key] ?? fallback ?? key,
   };

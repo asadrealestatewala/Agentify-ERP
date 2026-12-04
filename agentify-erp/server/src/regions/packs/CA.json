@@ -28,7 +28,11 @@
   },
   "sub_region_label": "Province / territory",
   "sub_regions": [ "Alberta", "British Columbia", "Manitoba", "New Brunswick", "Newfoundland and Labrador", "Northwest Territories", "Nova Scotia", "Nunavut", "Ontario", "Prince Edward Island", "Quebec", "Saskatchewan", "Yukon" ],
+  "deal_charge_labels": {"cda": "Land transfer tax", "transfer": "Title registration fee", "government": "Municipal and government fees"},
   "terminology": {
+    "deal_token": "Holding deposit",
+    "deal_bayana": "Offer deposit",
+    "deal_page": "Holding & offer deposits",
     "customer": "Client"
   },
   "identity": {
