@@ -8,6 +8,7 @@ import { normTxn, systemActor, depositAccount } from './claims.js';
 import { currentTenant } from '../context.js';
 import { currentRegion } from '../regions/runtime.js';
 import { portionFrom } from '../../../shared/rentPortions.js';
+import { removeRef } from './storage.js';
 
 /**
  * Rent collection. In this code base "tenant" means a workspace, so the people who rent are "renters" here (the screens say tenants).
@@ -129,7 +130,8 @@ function cleanLease(b, old = {}) {
   out.notes = String(pick('notes') || '').trim().slice(0, 1000) || null;
   out.property_id = int(pick('property_id')) || null;
   if (out.property_id && !get('SELECT id FROM properties WHERE id=?', out.property_id)) throw notFound('Property not found');
-  out.owner_contact_id = int(pick('owner_contact_id')) || null;
+  // an agency's own property has no owner: switching "Rent belongs to" to us removes the owner from the lease
+  out.owner_contact_id = out.collect_for === 'owner' ? int(pick('owner_contact_id')) || null : null;
   if (out.owner_contact_id && !get('SELECT id FROM contacts WHERE id=?', out.owner_contact_id)) throw notFound('Owner not found');
   out.agent_id = int(pick('agent_id')) || null;
   out.email_reminders = pick('email_reminders') === undefined ? 1 : (pick('email_reminders') ? 1 : 0);
@@ -211,11 +213,25 @@ function setRenterCnic(contactId, v) {
   run('UPDATE contacts SET cnic=? WHERE id=?', cnic, contactId);
 }
 
+/**
+ * Taking the owner off a lease (or changing to another owner) is refused while that owner's account still has
+ * live entries for this lease (fees, commission, deductions, payouts): they would stay on the old owner's statement
+ * with no lease behind them. The message names each kind so staff know what to void first on the owner's page.
+ */
+function ownerChangeBlockers(old) {
+  const rows = all("SELECT kind, COUNT(*) n, SUM(amount) amt FROM owner_entries WHERE lease_id=? AND owner_contact_id=? AND status='active' GROUP BY kind ORDER BY kind", old.id, old.owner_contact_id);
+  if (!rows.length) return;
+  const name = get('SELECT full_name FROM contacts WHERE id=?', old.owner_contact_id)?.full_name || 'The owner';
+  const list = rows.map((r) => `${r.n} ${(OWNER_ENTRY_KINDS[r.kind] || r.kind).toLowerCase()} (${money(r.amt)})`).join(', ');
+  throw bad(`${name}'s owner account has entries for this lease: ${list}. Void them on Rentals > Owners > ${name} first, then remove or change the owner.`);
+}
+
 export function updateLease(id, b, req) {
   const old = lease(id);
   if (old.status !== 'active') throw bad('This lease has ended');
   const f = cleanLease(b, old);
   if (f.start_date !== old.start_date && get("SELECT 1 FROM rent_charges WHERE lease_id=? AND kind='rent'", id)) throw bad('Rent has already been raised from the old start date; end this lease and create a new one to change it');
+  if (old.owner_contact_id && f.owner_contact_id !== old.owner_contact_id) ownerChangeBlockers(old);
   const consent = b.whatsapp_consent === undefined ? old.whatsapp_consent_at : b.whatsapp_consent ? (old.whatsapp_consent_at || now()) : null;
   run(`UPDATE leases SET rent=?,frequency=?,end_date=?,deposit=?,late_fee=?,grace_days=?,collect_for=?,unit=?,notes=?,property_id=?,owner_contact_id=?,agent_id=?,email_reminders=?,whatsapp_reminders=?,whatsapp_consent_at=?,updated_at=?,
       due_day=?,due_next_month=?,raise_percent=?,next_raise=?,agreement_expiry=?,mgmt_fee_pct=?,pay_route=?,default_account_id=?,occupation=?,family_members=?,emergency_name=?,emergency_phone=?,unit_details=? WHERE id=?`,
@@ -229,7 +245,9 @@ export function updateLease(id, b, req) {
     run('UPDATE rent_charges SET amount=?, status=? WHERE id=?', f.deposit, chargeStatus(dep.paid, f.deposit), dep.id);
   } else if (!dep && f.deposit > 0) run("INSERT INTO rent_charges(lease_id,kind,gen_key,due_date,amount,note,created_by,created_at) VALUES(?,'deposit','deposit',?,?,?,?,?)", id, old.start_date, f.deposit, 'Security deposit', req.user?.id ?? null, now());
   generateCharges(id);
-  audit(req, 'Updated lease', 'lease', id, `${old.lease_no}${f.rent !== old.rent ? ` rent ${money(old.rent)} → ${money(f.rent)} (from the next period)` : ''}`);
+  const ownerNote = old.owner_contact_id && f.owner_contact_id !== old.owner_contact_id
+    ? `; owner ${get('SELECT full_name FROM contacts WHERE id=?', old.owner_contact_id)?.full_name || old.owner_contact_id} ${f.owner_contact_id ? `→ ${get('SELECT full_name FROM contacts WHERE id=?', f.owner_contact_id)?.full_name}` : 'removed'}` : '';
+  audit(req, 'Updated lease', 'lease', id, `${old.lease_no}${f.rent !== old.rent ? ` rent ${money(old.rent)} → ${money(f.rent)} (from the next period)` : ''}${ownerNote}`);
   return lease(id);
 }
 
@@ -245,6 +263,45 @@ export function endLease(id, b, req) {
   activity(l.contact_id, req.user, 'Lease ended', { detail: `${l.lease_no}${reason ? ` — ${reason}` : ''}`, entityType: 'lease', entityId: id });
   audit(req, 'Ended lease', 'lease', id, `${l.lease_no} on ${date}${reason ? `: ${reason}` : ''}`);
   return lease(id);
+}
+
+/**
+ * Delete a lease entered by mistake (wrong tenant, test, duplicate). Refused while money is recorded against it:
+ * confirmed or open rent payments, or live owner-account entries; the message names them so staff can void them
+ * first (or use End lease to keep the history). Charges, reminders, plan rows and raises go with the lease;
+ * declined/voided payments (already reversed) and the lease's documents are removed; voided owner entries stay
+ * on the owner's history without the lease. The tenant's contact is kept.
+ */
+export function deleteLease(id, req) {
+  const l = lease(id);
+  const blockers = [];
+  const pays = all("SELECT status, COUNT(*) n, SUM(amount) amt, GROUP_CONCAT(receipt_no, ', ') receipts FROM rent_payments WHERE lease_id=? AND status NOT IN ('rejected','void') GROUP BY status", id);
+  for (const p of pays) {
+    if (p.status === 'approved') blockers.push(`${p.n} confirmed rent payment(s) of ${money(p.amt)}${p.receipts ? ` (${p.receipts})` : ''}: void them on the lease's Payments first`);
+    else blockers.push(`${p.n} rent payment(s) of ${money(p.amt)} waiting to be checked: decline them in Rentals > Rent Payments first`);
+  }
+  const entries = all("SELECT kind, COUNT(*) n, SUM(amount) amt FROM owner_entries WHERE lease_id=? AND status='active' GROUP BY kind ORDER BY kind", id);
+  if (entries.length) blockers.push(`owner account entries for ${l.owner_name || 'the owner'}: ${entries.map((e) => `${e.n} ${(OWNER_ENTRY_KINDS[e.kind] || e.kind).toLowerCase()} (${money(e.amt)})`).join(', ')}: void them on Rentals > Owners first`);
+  if (blockers.length) throw bad(`${l.lease_no} cannot be deleted because it has ${blockers.join('; ')}. To keep the history instead, use End lease.`);
+  const docs = all("SELECT path FROM documents WHERE entity_type='lease' AND entity_id=?", id);
+  tx(() => {
+    const dead = all('SELECT id FROM rent_payments WHERE lease_id=?', id).map((p) => p.id);
+    for (const pid of dead) run('DELETE FROM rent_allocations WHERE payment_id=?', pid);
+    run('DELETE FROM rent_allocations WHERE charge_id IN (SELECT id FROM rent_charges WHERE lease_id=?)', id);
+    run('DELETE FROM rent_payments WHERE lease_id=?', id);
+    run('UPDATE owner_entries SET lease_id=NULL WHERE lease_id=?', id);
+    run('UPDATE pay_checkouts SET lease_id=NULL WHERE lease_id=?', id);
+    run("DELETE FROM documents WHERE entity_type='lease' AND entity_id=?", id);
+    run('DELETE FROM rent_charges WHERE lease_id=?', id);
+    run('DELETE FROM rent_followups WHERE lease_id=?', id);
+    run('DELETE FROM rent_plan_items WHERE lease_id=?', id);
+    run('DELETE FROM lease_raises WHERE lease_id=?', id);
+    run('DELETE FROM leases WHERE id=?', id);
+  });
+  for (const d of docs) removeRef(d.path).catch(() => {});
+  activity(l.contact_id, req.user, 'Lease deleted', { detail: l.lease_no, entityType: 'contact', entityId: l.contact_id });
+  audit(req, 'Deleted lease', 'lease', id, `${l.lease_no} · ${l.renter} · ${l.title}${l.owner_name ? ` · owner ${l.owner_name}` : ''}`);
+  return { ok: true };
 }
 
 export function lease(id) {

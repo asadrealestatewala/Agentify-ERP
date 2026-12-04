@@ -46,7 +46,7 @@ export function register(month) {
     const mine = entries.filter((e) => e.lease_id === l.id);
     const arrears = get("SELECT COALESCE(SUM(amount-paid),0) n FROM rent_charges WHERE lease_id=? AND status IN ('pending','partial') AND due_date<=?", l.id, t).n;
     return {
-      sr: i + 1, lease_id: l.id, lease_no: l.lease_no, renter: l.renter, phone: l.phone, title: leaseTitle(l), owner_id: l.owner_contact_id, owner_name: l.owner_name || (l.collect_for === 'agency' ? 'Our property' : ''),
+      sr: i + 1, lease_id: l.id, lease_no: l.lease_no, renter: l.renter, phone: l.phone, title: leaseTitle(l), owner_id: l.collect_for === 'owner' ? l.owner_contact_id : null, owner_name: l.collect_for === 'agency' ? 'Our property' : l.owner_name || '',
       collect_for: l.collect_for, month: m, rent: charges.length ? rent : l.rent, due_date: c0?.due_date || null, status, received: paid, balance: Math.max(0, rent - paid), arrears,
       transfer: charges.map((c) => transferText(c.id)).filter(Boolean).join(', '),
       expiry: l.agreement_expiry || l.end_date || null, next_raise: l.raise_percent > 0 ? l.next_raise : null, raise_percent: l.raise_percent,

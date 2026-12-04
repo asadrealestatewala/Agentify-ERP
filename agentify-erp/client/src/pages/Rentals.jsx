@@ -173,6 +173,8 @@ export function LeaseForm({ lease, onClose, onSaved }) {
     try {
       const body = { ...f, rent: Number(f.rent), deposit: Number(f.deposit || 0), late_fee: Number(f.late_fee || 0), grace_days: Number(f.grace_days || 0), due_day: Number(f.due_day || 0), raise_percent: Number(f.raise_percent || 0),
         mgmt_fee_pct: Number(f.mgmt_fee_pct || 0), commission_tenant: Number(f.commission_tenant || 0), commission_owner: Number(f.commission_owner || 0), opening_balance: Number(f.opening_balance || 0), default_account_id: Number(f.default_account_id || 0) || null };
+      // names and email shown on the lease are read-only here; sending them back would re-check another person's name
+      if (editing) for (const k of ['owner_name', 'agent_name', 'renter', 'email', 'whatsapp', 'phone']) delete body[k];
       const r = editing ? await api.put(`/api/rentals/leases/${lease.id}`, body) : await api.post('/api/rentals/leases', body);
       toast(editing ? 'Lease updated' : `Lease ${r.lease_no} created`, 'ok');
       onSaved?.(r);
@@ -226,7 +228,7 @@ export function LeaseForm({ lease, onClose, onSaved }) {
         <Field label={`Security deposit (${cur()})`}><input className="input" type="number" min="0" value={f.deposit ?? ''} onChange={set('deposit')} /></Field>
         <Field label={`Late fee (${cur()})`} hint="Added once per late rent; 0 for none"><input className="input" type="number" min="0" value={f.late_fee ?? ''} onChange={set('late_fee')} /></Field>
         <Field label="Grace days before the late fee"><input className="input" type="number" min="0" max="60" value={f.grace_days ?? ''} onChange={set('grace_days')} /></Field>
-        <Field label="Rent belongs to"><select className="input" value={f.collect_for} onChange={set('collect_for')}><option value="agency">Us (our own property)</option><option value="owner">The owner (we collect on their behalf)</option></select></Field>
+        <Field label="Rent belongs to" hint={editing && f.collect_for === 'owner' ? 'To remove the owner from this lease, choose Us' : undefined}><select className="input" value={f.collect_for} onChange={set('collect_for')}><option value="agency">Us (our own property)</option><option value="owner">The owner (we collect on their behalf)</option></select></Field>
         {f.collect_for === 'owner' && <Field label="Owner" required><CustomerPicker value={f.owner_contact_id} onChange={(v) => setF({ ...f, owner_contact_id: v })} /></Field>}
         {f.collect_for === 'owner' && <Field label="Rent usually goes"><select className="input" value={f.pay_route || 'agency'} onChange={set('pay_route')}><option value="agency">To us (we pass it on to the owner)</option><option value="owner_direct">Straight to the owner</option></select></Field>}
         <Field label="Usually received in" hint="Picked first when you record rent"><select className="input" value={f.default_account_id || ''} onChange={set('default_account_id')}><option value="">Any account</option>{treasury.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
@@ -281,6 +283,7 @@ export function RentLease() {
   const { id } = useParams();
   const { can } = useAuth();
   const toast = useToast();
+  const nav = useNavigate();
   const { data, loading, reload } = useFetch(`/api/rentals/leases/${id}`, undefined, [id]);
   const [tab, setTab] = useState('charges');
   const [modal, setModal] = useState(null);
@@ -311,6 +314,7 @@ export function RentLease() {
         {active && can('payments', 'create') && <button className="btn" onClick={() => setModal({ kind: 'charge' })}>Add charge</button>}
         {active && can('payments', 'edit') && <button className="btn" data-tour="rent-plan" onClick={() => setModal({ kind: 'plan' })}>Rent plan</button>}
         {active && can('payments', 'edit') && <button className="btn ghost danger" onClick={() => setModal({ kind: 'end' })}>End lease</button>}
+        {can('payments', 'delete') && <button className="btn ghost danger" onClick={() => setModal({ kind: 'delete' })}>Delete</button>}
       </PageHead>
       <div className="grid g4">
         <Stat label="Overdue" value={money(l.overdue)} tone={l.overdue ? 'neg' : ''} />
@@ -366,6 +370,8 @@ export function RentLease() {
       {modal?.kind === 'bulkwaive' && <BulkWaive lease={l} rows={modal.rows} onClose={() => setModal(null)} onDone={() => { setModal(null); setSel([]); reload(); }} />}
       {modal?.kind === 'editcharge' && <EditCharge c={modal.c} onClose={() => setModal(null)} onDone={() => { setModal(null); reload(); }} />}
       {modal?.kind === 'plan' && <RentPlan lease={l} onClose={() => setModal(null)} onDone={() => { setModal(null); setSel([]); reload(); }} />}
+      {modal?.kind === 'delete' && <ConfirmDialog danger title={`Delete ${l.lease_no} (${l.renter})?`} message={`Use this for a lease entered by mistake. Removed for good: the lease, all its rent charges and ledger lines, reminders, rent plan, declined or voided payments${documents.length ? ` and ${documents.reduce((a, d) => a + d.n, 0)} document(s)` : ''}. It leaves the Rent Register and no longer blocks deleting its property. The tenant's contact is kept. A lease with confirmed payments, payments waiting to be checked or owner account entries is not deleted: you are told what to void first.`} confirmLabel="Delete lease" onCancel={() => setModal(null)}
+        onConfirm={async () => { try { await api.del(`/api/rentals/leases/${l.id}`); setModal(null); toast('Lease deleted', 'ok'); nav('/rentals/leases'); } catch (e) { toast(e.message, 'err'); } }} />}
       {modal?.kind === 'end' && <ConfirmDialog danger reason title="End this lease?" message="Rent stops after today. Unpaid rent for later periods is cancelled; anything already owed stays on the ledger." confirmLabel="End lease" onCancel={() => setModal(null)}
         onConfirm={async (reason) => { try { await api.post(`/api/rentals/leases/${l.id}/end`, { reason }); setModal(null); reload(); } catch (e) { toast(e.message, 'err'); } }} />}
     </div>
