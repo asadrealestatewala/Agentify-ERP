@@ -163,7 +163,7 @@ export function voidVoucher(id, { reason, confirm_no } = {}, req) {
     if (!['approved', 'partial', 'paid'].includes(v.status)) throw bad('Draft, submitted and rejected vouchers are deleted, not voided');
     if (!String(reason || '').trim()) throw bad('A reason is required to void a voucher');
     if (String(confirm_no || '').trim() !== v.voucher_no) throw bad(`Type the voucher number (${v.voucher_no}) to confirm`);
-    if (get('SELECT 1 FROM assets WHERE voucher_id=?', id)) throw bad('This voucher created assets in the Asset Library. Remove or dispose of those assets first.');
+    if (get('SELECT 1 FROM assets WHERE voucher_id=?', id)) throw bad('This voucher created assets in the Asset Library. Delete those assets first under Assets & inventory (the purchase stays booked until you void this voucher).');
     const why = `Void of ${v.voucher_no}: ${String(reason).trim()}`;
     for (const p of all('SELECT * FROM vendor_payments WHERE voucher_id=? AND voided=0', id)) {
       if (p.journal_id) reverseJournal(p.journal_id, why, req.user.id);

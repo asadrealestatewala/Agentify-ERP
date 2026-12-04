@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FormModal } from '../components/ResourcePage.jsx';
 import Icon from '../components/Icon.jsx';
-import { Card, Empty, Loading, Modal, PageHead, Select, Stat, StatusBadge, Tabs } from '../components/ui.jsx';
+import { Card, ConfirmDialog, Empty, Loading, Modal, PageHead, Select, Stat, StatusBadge, Tabs } from '../components/ui.jsx';
+import DeleteLinksDialog, { checkThenDelete } from '../components/DeleteLinks.jsx';
 import { LeaveActionModal } from './MySpace.jsx';
 import { api, download } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast } from '../context.jsx';
@@ -161,6 +162,11 @@ export function Assets() {
   const [assign, setAssign] = useState(null);
   const [ret, setRet] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [del, setDel] = useState(null);
+  const [linked, setLinked] = useState(null);
+  // HR or Finance: a plain asset is deleted after a confirm; a linked one opens "What is it linked to?" (v1.174)
+  const canDelete = can('hrm', 'delete') || can('accounting', 'delete') || canEditLib;
+  const startDelete = (a) => { setDetail(null); checkThenDelete('asset', a.id, { onClear: () => setDel(a), onLinked: setLinked }).catch((e) => toast(e.message, 'err')); };
   const empOpts = (emps.data?.rows || []).map((e) => ({ value: e.id, label: `${e.name} (${e.emp_code})` }));
   const s = data?.summary;
   const openDetail = async (a) => setDetail(await api.get(`/api/staff/assets/${a.id}`));
@@ -184,7 +190,7 @@ export function Assets() {
               <tr key={a.id}><td className="mono"><button className="linklike" onClick={() => openDetail(a)}>{a.asset_no}</button></td><td><b>{a.name}</b><div className="cell-sub">{[a.brand_model, a.serial_no, a.vendor_name && `from ${a.vendor_name}`].filter(Boolean).join(' · ')}</div>{a.details_missing && <span className="pill amber">Details missing</span>}</td><td>{a.category}</td>
                 <td>{a.employee_name ? <Link to={`/hrm/employees/${a.employee_id}`}>{a.employee_name}</Link> : '—'}</td><td>{date(a.assigned_date)}</td><td className="num mono">{money(a.cost)}</td>
                 <td>{a.voucher_no ? (can('accounting', 'view') ? <Link to={`/expenses/${a.voucher_id}`} className="mono">{a.voucher_no}</Link> : <span className="mono">{a.voucher_no}</span>) : <span className="muted">—</span>}</td><td><StatusBadge status={a.status} label={ASSET_STATUS[a.status]?.[0]} tone={ASSET_STATUS[a.status]?.[1]} /></td>
-                <td className="right nowrap">{canEditLib && <button className="btn sm" onClick={() => setEdit({ ...a })}>Details</button>} {can('hrm', 'edit') && (a.status === 'assigned' ? <button className="btn sm" onClick={() => setRet(a)}>Return</button> : ['in_stock'].includes(a.status) && <button className="btn sm primary" onClick={() => setAssign({ asset: a, date: todayPK(), instructions: a.instructions || '' })}>Assign</button>)}</td></tr>))}</tbody></table></div>
+                <td className="right nowrap">{canEditLib && <button className="btn sm" onClick={() => setEdit({ ...a })}>Details</button>} {can('hrm', 'edit') && (a.status === 'assigned' ? <button className="btn sm" onClick={() => setRet(a)}>Return</button> : ['in_stock'].includes(a.status) && <button className="btn sm primary" onClick={() => setAssign({ asset: a, date: todayPK(), instructions: a.instructions || '' })}>Assign</button>)} {canDelete && <button className="btn sm ghost danger" data-tour="asset-delete" onClick={() => startDelete(a)}>Delete</button>}</td></tr>))}</tbody></table></div>
         )}
       </Card>
       {add && (
@@ -211,13 +217,14 @@ export function Assets() {
       {edit && (
         <FormModal title={`${edit.asset_no} — asset details`} initial={edit} submitLabel="Save details"
           fields={[{ name: 'name', label: 'Asset name', required: true }, { name: 'category', label: 'Category', type: 'select', lookup: 'asset_category' }, { name: 'brand_model', label: 'Brand / model' }, { name: 'serial_no', label: 'Serial / IMEI' },
-            { name: 'warranty_until', label: 'Warranty until', type: 'date' }, ...(edit.voucher_id ? [] : [{ name: 'purchase_date', label: 'Purchase date', type: 'date' }, { name: 'cost', label: 'Cost', type: 'money' }]),
+            { name: 'warranty_until', label: 'Warranty until', type: 'date' },
+            ...(edit.status === 'assigned' ? [] : [{ name: 'status', label: 'Status', type: 'select', allowEmpty: false, options: ['in_stock', 'repair', 'retired'].map((v) => ({ value: v, label: ASSET_STATUS[v][0] })), hint: 'Retired keeps a broken, lost or sold asset on file with its history.' }]), ...(edit.voucher_id ? [] : [{ name: 'purchase_date', label: 'Purchase date', type: 'date' }, { name: 'cost', label: 'Cost', type: 'money' }]),
             { name: 'instructions', label: 'Default instructions for the holder', type: 'textarea', full: true }, { name: 'notes', label: 'Notes', type: 'textarea', full: true }]}
           extra={edit.voucher_id ? <div className="alert info">Cost ({money(edit.cost)}), purchase date and vendor come from expense voucher <b>{edit.voucher_no}</b> and are not entered again.</div> : null}
           onClose={() => setEdit(null)} onSave={async (f) => { await api.put(`/api/staff/assets/${edit.id}`, f); toast('Asset details saved', 'ok'); setEdit(null); reload(); }} />
       )}
       {detail && (
-        <Modal title={`${detail.asset_no} — ${detail.name}`} onClose={() => setDetail(null)}>
+        <Modal title={`${detail.asset_no} — ${detail.name}`} onClose={() => setDetail(null)} footer={canDelete ? <><button className="btn" onClick={() => setDetail(null)}>Close</button><button className="btn danger" onClick={() => startDelete(detail)}>Delete asset</button></> : undefined}>
           <div className="stack">
             <div className="muted">{[detail.category, detail.brand_model, detail.serial_no && `S/N ${detail.serial_no}`].filter(Boolean).join(' · ')}</div>
             <div>Cost {money(detail.cost)} · purchased {date(detail.purchase_date)}{detail.vendor_name && <> from {detail.vendor_name}</>}{detail.warranty_until && <> · warranty until {date(detail.warranty_until)}</>}{detail.voucher_no && <> · {can('accounting', 'view') ? <Link to={`/expenses/${detail.voucher_id}`} className="mono">{detail.voucher_no}</Link> : <span className="mono">{detail.voucher_no}</span>} ({detail.voucher_status})</>}</div>
@@ -227,6 +234,9 @@ export function Assets() {
           </div>
         </Modal>
       )}
+      {linked && <DeleteLinksDialog kind="asset" id={linked.id} onClose={() => setLinked(null)} onDeleted={reload} />}
+      {del && <ConfirmDialog danger title="Delete asset" message={`Delete ${del.asset_no} (${del.name})? It is not assigned to anyone and has no purchase voucher.`} confirmLabel="Delete"
+        onCancel={() => setDel(null)} onConfirm={async () => { try { await api.del(`/api/staff/assets/${del.id}`); toast(`${del.asset_no} deleted`, 'ok'); setDel(null); reload(); } catch (e) { if (e?.data?.linked) { setDel(null); setLinked(e.data.linked); } else toast(e.message, 'err'); } }} />}
     </div>
   );
 }

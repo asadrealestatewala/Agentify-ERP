@@ -5,8 +5,7 @@
 import { all, get, run } from '../db.js';
 import { bad, forbidden, notFound, now } from '../util.js';
 import { audit, notify } from '../audit.js';
-import { hasPerm } from '../rbac.js';
-import { inspect, forceDelete, kindOf, summary } from './deleteLinks.js';
+import { inspect, forceDelete, kindOf, kindPerm, summary } from './deleteLinks.js';
 
 const superAdmins = () => all("SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id WHERE u.active=1 AND r.name='Super Admin'").map((u) => u.id);
 
@@ -14,7 +13,7 @@ export function createRequest(b, req) {
   const kind = String(b.kind || '');
   const k = kindOf(kind);
   if (req.user.isSuper) throw bad('As the Super Admin you can delete it yourself from the same window.');
-  if (!hasPerm(req.user, k.module, 'delete') && !hasPerm(req.user, k.module, 'edit')) throw forbidden(`You need permission to edit ${k.noun === 'property' ? 'properties' : `${k.noun}s`} to ask for a delete.`);
+  if (!kindPerm(req.user, kind, 'delete') && !kindPerm(req.user, kind, 'edit')) throw forbidden(`You need permission to edit ${k.noun === 'property' ? 'properties' : `${k.noun}s`} to ask for a delete.`);
   const report = inspect(kind, Number(b.id), req.user);
   if (report.pending_request) throw bad(`A delete request for ${report.name} is already waiting for the Super Admin (sent by ${report.pending_request.requested_by_name}).`);
   const reason = String(b.reason || '').trim().slice(0, 500);

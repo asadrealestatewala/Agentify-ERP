@@ -5,6 +5,7 @@ import { audit, notify } from '../audit.js';
 import { asyncH, bad, forbidden, notFound, int, now, today, jparse, moneyText, curCode } from '../util.js';
 import { acct } from '../services/accounting.js';
 import { createVoucher } from '../services/expenses.js';
+import { inspect, removeAsset } from '../services/deleteLinks.js';
 import { sendPdf } from '../services/pdf.js';
 import { uploader } from './helpers.js';
 import { removeRef } from '../services/storage.js';
@@ -283,12 +284,14 @@ r.post('/assets/:id(\\d+)/return', can('hrm', 'edit'), asyncH((req, res) => {
   audit(req, 'Asset returned', 'asset', a.id, a.asset_no);
   res.json({ ok: true });
 }));
-r.delete('/assets/:id(\\d+)', can('hrm', 'delete'), asyncH((req, res) => {
+r.delete('/assets/:id(\\d+)', libraryAccess('delete'), asyncH((req, res) => {
   const a = get('SELECT * FROM assets WHERE id=?', req.params.id);
   if (!a) throw notFound();
-  if (a.status === 'assigned') throw bad('Return the asset before deleting it');
-  if (get("SELECT 1 FROM asset_history WHERE asset_id=? AND action='assigned'", a.id)) throw bad('This asset has an assignment history — mark it Retired instead');
-  run('DELETE FROM assets WHERE id=?', a.id);
+  // held by someone, bought on a voucher or with an assignment history: the screen opens "What is it linked to?" (v1.174)
+  const report = inspect('asset', a.id, req.user);
+  if (report.linked) throw bad(`${a.asset_no} is linked to other records, so it cannot be deleted by itself.`, { linked: { kind: 'asset', id: a.id } });
+  tx(() => removeAsset(a, req));
+  audit(req, 'Deleted asset', 'asset', a.id, `${a.asset_no} ${a.name}`);
   res.json({ ok: true });
 }));
 

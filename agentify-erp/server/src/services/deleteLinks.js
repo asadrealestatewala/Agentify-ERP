@@ -29,6 +29,13 @@ export const KINDS = {
   contact: { module: 'crm', noun: 'contact', path: (id) => `/contacts/${id}` },
   property: { module: 'properties', noun: 'property', path: (id) => `/properties/${id}` },
   lease: { module: 'payments', noun: 'lease', path: (id) => `/rentals/leases/${id}` },
+  // the Asset Library is shared by HR (who assign) and Finance (who buy), as in routes/staff.js
+  asset: { module: 'hrm', also: 'accounting', noun: 'asset', path: () => '/assets' },
+};
+/** The record's area permission, or the shared area's where it has one (assets: HR or Finance). */
+export const kindPerm = (user, kind, action) => {
+  const k = kindOf(kind);
+  return hasPerm(user, k.module, action) || (!!k.also && hasPerm(user, k.also, action));
 };
 export function kindOf(kind) {
   const k = KINDS[kind];
@@ -47,6 +54,11 @@ function target(kind, id) {
     const p = get('SELECT id, code, title, status, agent_id FROM properties WHERE id=?', id);
     if (!p) throw notFound('Property not found');
     return { id: p.id, name: p.title || p.code, ref: p.code, row: p };
+  }
+  if (kind === 'asset') {
+    const a = get('SELECT a.*, e.name employee_name FROM assets a LEFT JOIN employees e ON e.id=a.employee_id WHERE a.id=?', id);
+    if (!a) throw notFound('Asset not found');
+    return { id: a.id, name: `${a.asset_no} (${a.name})`, ref: a.asset_no, row: a };
   }
   const l = get(`SELECT l.*, c.full_name renter, p.title property_title, p.code property_code FROM leases l JOIN contacts c ON c.id=l.contact_id
     LEFT JOIN properties p ON p.id=l.property_id WHERE l.id=?`, id);
@@ -214,13 +226,61 @@ function leasePlan(id) {
   return groups;
 }
 
-const PLANS = { contact: contactPlan, property: propertyPlan, lease: leasePlan };
+// ---------------------------------------------------------------- assets
+const DRAFT_VOUCHER = ['created', 'submitted', 'rejected'];
+/** What happens to an asset's purchase voucher when the asset goes. Money already booked is never touched here. */
+function assetVoucherPlan(a) {
+  if (!a.voucher_id) return null;
+  const v = get('SELECT id, voucher_no, status, amount, paid_amount FROM expense_vouchers WHERE id=?', a.voucher_id);
+  if (!v) return null;
+  const others = all('SELECT asset_no FROM assets WHERE voucher_id=? AND id<>? ORDER BY id', v.id, a.id);
+  let action;
+  if (others.length) action = `Unlink only. The voucher stays because it also covers ${names(others, 'asset_no')}`;
+  else if (DRAFT_VOUCHER.includes(v.status)) action = 'Delete this voucher too (it was never approved, so nothing was booked; approving it later would add the asset back)';
+  else if (v.status === 'void') action = 'Unlink only (the voucher is already void)';
+  else action = `Unlink only. The purchase of ${money(v.amount)} stays in your accounts. If it never happened, void the voucher afterwards under Expenses: its entries are reversed${v.paid_amount ? ' and the payment comes back to the account it was paid from' : ''}`;
+  return { v, others, drop: !others.length && DRAFT_VOUCHER.includes(v.status), action };
+}
+function assetPlan(id) {
+  const a = get('SELECT a.*, e.name employee_name FROM assets a LEFT JOIN employees e ON e.id=a.employee_id WHERE a.id=?', id);
+  const groups = [];
+  if (a.status === 'assigned' && a.employee_id) {
+    groups.push({ key: 'holder', label: 'Held by', items: [{ type: 'employee', id: a.employee_id, ref: a.employee_name || 'Employee', label: a.employee_name || 'Employee', path: `/hrm/employees/${a.employee_id}`,
+      detail: `Assigned${a.assigned_date ? ` on ${a.assigned_date}` : ''}`, action: 'Take it back from this employee (it leaves their profile)', blocked: null }] });
+  }
+  const vp = assetVoucherPlan(a);
+  if (vp) {
+    groups.push({ key: 'voucher', label: 'Purchase voucher', items: [{ type: 'expense', id: vp.v.id, ref: vp.v.voucher_no, label: vp.v.voucher_no, path: `/expenses/${vp.v.id}`,
+      detail: `${vp.v.status[0].toUpperCase()}${vp.v.status.slice(1)} voucher of ${money(vp.v.amount)}${vp.v.paid_amount ? `, ${money(vp.v.paid_amount)} paid` : ''}`, action: vp.action, blocked: null }] });
+  }
+  const hist = all("SELECT h.action, h.date, e.name FROM asset_history h LEFT JOIN employees e ON e.id=h.employee_id WHERE h.asset_id=? AND h.action IN ('assigned','returned') ORDER BY h.id", id);
+  if (hist.length) {
+    const people = [...new Set(hist.map((h) => h.name).filter(Boolean))];
+    groups.push({ key: 'history', label: 'Assignment history', items: [{ type: 'asset_history', id, ref: 'History', label: plural(hist.length, 'assignment entry', 'assignment entries'), path: '/assets',
+      detail: people.length ? `with ${people.slice(0, 4).join(', ')}${people.length > 4 ? ` and ${people.length - 4} more` : ''}` : '', action: 'Removed with the asset (the Audit Log keeps a note of the delete)', blocked: null }] });
+  }
+  return groups;
+}
+
+/** Delete an asset with its history; drop its never-approved purchase voucher when no other asset uses it. Call inside tx(). */
+export function removeAsset(a, req) {
+  const vp = assetVoucherPlan(a);
+  run('DELETE FROM asset_history WHERE asset_id=?', a.id);
+  run('DELETE FROM assets WHERE id=?', a.id);
+  if (vp?.drop) {
+    run('DELETE FROM expense_vouchers WHERE id=?', vp.v.id);
+    audit(req, 'Deleted Expense Voucher', 'expense', vp.v.id, `${vp.v.voucher_no} (never approved) with asset ${a.asset_no}`);
+  }
+}
+
+const PLANS = { contact: contactPlan, property: propertyPlan, lease: leasePlan, asset: assetPlan };
 
 /** What also goes without being listed (the record's own timeline, photos, charges). */
 const QUIET = {
   contact: "The contact's own notes, tasks, timeline and customer portal sign-in also go.",
   property: "The property's photos and videos also go.",
   lease: "The lease's charges, reminders, rent plan and documents also go. The tenant's contact stays.",
+  asset: 'Approved or paid purchase vouchers are never changed here: the money spent stays in your accounts until you void the voucher yourself.',
 };
 
 // ---------------------------------------------------------------- public
@@ -237,7 +297,7 @@ export function inspect(kind, id, user) {
     blocked_count: blocked.length,
     can_force: !!user?.isSuper && blocked.length === 0,
     is_super: !!user?.isSuper,
-    can_request: !user?.isSuper && (hasPerm(user, k.module, 'delete') || hasPerm(user, k.module, 'edit')),
+    can_request: !user?.isSuper && (kindPerm(user, kind, 'delete') || kindPerm(user, kind, 'edit')),
     pending_request: pending || null,
   };
 }
@@ -266,6 +326,7 @@ export function forceDelete(kind, id, req, { confirm, requestId = null } = {}) {
     tx(() => {
       if (kind === 'contact') removeContactCascade(t, req, files);
       else if (kind === 'property') removePropertyCascade(t, req, files);
+      else if (kind === 'asset') removeAsset(t.row, req);
       else removeLeaseCascade(t, req, files);
       audit(req, `Deleted ${report.noun} with linked records`, kind, report.id, `${what}${requestId ? ` (delete request #${requestId})` : ''}`);
     });

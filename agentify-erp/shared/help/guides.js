@@ -239,10 +239,10 @@ export const GUIDES = {
   },
   'delete-linked-records': {
     title: 'Delete a record that other records use (see what it is linked to)', since: 'v1.169', module: 'Contacts',
-    who: 'Anyone whose role can edit or delete contacts, properties or leases; only the workspace owner (the top role) deletes with the linked records',
-    keywords: ['delete', 'cannot delete', 'linked', 'linked to', 'kept because', 'delete contact', 'delete customer', 'delete tenant', 'delete owner', 'delete property', 'delete lease', 'deletion', 'ask to delete', 'force delete'],
+    who: 'Anyone whose role can edit or delete contacts, properties, leases or assets; only the workspace owner (the top role) deletes with the linked records',
+    keywords: ['delete', 'cannot delete', 'linked', 'linked to', 'kept because', 'delete contact', 'delete customer', 'delete tenant', 'delete owner', 'delete property', 'delete lease', 'delete asset', 'remove asset', 'asset delete', 'deletion', 'ask to delete', 'force delete'],
     steps: [
-      'Press Delete on the contact, property or lease as usual. If nothing uses it, it is deleted the normal way.',
+      'Press Delete on the contact, property, lease or asset (Menu > Assets & inventory) as usual. If nothing uses it, it is deleted the normal way.',
       'If other records use it, the window "What is it linked to?" opens. Each sale, receipt, lease, rent payment, allotment letter or estimate is listed by name with a link; open any of them to look.',
       'Workspace owner: each line says what will happen to it (for example "Delete lease: voids 1 confirmed rent payment"). Type the name or reference shown and press Delete these too.',
       'Anyone else: write why it should go and press Request deletion. The workspace owner is notified.',
@@ -253,13 +253,15 @@ export const GUIDES = {
       'Money is reversed, never dropped: confirmed rent payments and owner account entries are voided first, so the books stay balanced. Voided receipts are removed with their reversal.',
       'A sale that still holds money (valid receipts, payment claims, money with the developer, paid commission) is not deleted. Its line says what to void or refund first.',
       'An owner who still has rent held or live account entries is not removed from their leases until that is settled under Rentals > Owners.',
+      'Assets: the holder, the purchase voucher and the assignment history are listed. Deleting takes the asset back from its holder and removes its history. A voucher that was never approved is deleted with it; an approved or paid voucher stays booked (void it afterwards under Expenses if the purchase never happened). A voucher that covers other assets too always stays.',
       'Deleting cannot be undone. Every delete with linked records, and every request, approval and rejection, is written to Settings > Audit Log.',
     ],
     faq: [
       { q: 'I am an Admin. Why can I not delete it myself?', a: 'Deleting records that hold history or money is kept for the workspace owner. Press Request deletion with your reason; they see exactly what is linked and decide.' },
+      { q: 'Should I delete an asset that broke or was lost?', a: 'No. Press Details, set Status to Retired and save, so the record and its history stay. Delete is for an asset entered by mistake or twice.' },
       { q: 'Deleting a tenant: does it delete the property or the owner?', a: 'No. The tenant\'s leases go (their rent payments are voided first). The property and the owner stay; only the lease that tied them is removed.' },
     ],
-    internal: ['GET /api/delete-links/:kind/:id (contact|property|lease) lists groups/items with blocked reasons (services/deleteLinks.js). POST /api/delete-links/:kind/:id/force {confirm} is Super Admin only, one transaction: sales cancel+purgeSale (void receipts dropped with their reversal journal), leases: voidRentPayment + voidOwnerEntry then purgeLeaseRows, owner leases unlinked (refused while ownerHeld != 0 or active owner entries), letters/estimates/bundles deleted; audit "Deleted <noun> with linked records". DELETE routes return { linked: {kind,id} } when blocked. Requests: table delete_requests, /api/delete-requests (create needs edit or delete on the area; approve/reject Super Admin; notify type delete_request).'],
+    internal: ['Assets (v1.174): kind asset (perm hrm or accounting, services/deleteLinks.js assetPlan/removeAsset); DELETE /api/staff/assets/:id returns { linked } when held, voucher-linked or with assigned/returned history. voidVoucher still refuses while assets link to the voucher.', 'GET /api/delete-links/:kind/:id (contact|property|lease|asset) lists groups/items with blocked reasons (services/deleteLinks.js). POST /api/delete-links/:kind/:id/force {confirm} is Super Admin only, one transaction: sales cancel+purgeSale (void receipts dropped with their reversal journal), leases: voidRentPayment + voidOwnerEntry then purgeLeaseRows, owner leases unlinked (refused while ownerHeld != 0 or active owner entries), letters/estimates/bundles deleted; audit "Deleted <noun> with linked records". DELETE routes return { linked: {kind,id} } when blocked. Requests: table delete_requests, /api/delete-requests (create needs edit or delete on the area; approve/reject Super Admin; notify type delete_request).'],
   },
   'delete-test-records': {
     title: 'Delete test or wrongly entered sales, plots and projects', since: 'v1.126', module: 'Sales',
