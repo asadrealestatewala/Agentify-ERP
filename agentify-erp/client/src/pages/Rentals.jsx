@@ -284,24 +284,32 @@ export function RentLease() {
   const { data, loading, reload } = useFetch(`/api/rentals/leases/${id}`, undefined, [id]);
   const [tab, setTab] = useState('charges');
   const [modal, setModal] = useState(null);
+  const [sel, setSel] = useState([]);
   if (loading && !data) return <Loading />;
   if (!data) return <Empty title="Lease not found" />;
   const { lease: l, charges, ledger, payments, followups, documents = [] } = data;
   const has = (cat) => documents.some((d) => d.category === cat);
   const active = l.status === 'active';
+  const custom = l.billing === 'custom';
+  const canWaive = active && can('payments', 'approve');
+  const waivable = charges.filter((c) => !c.paid && !['in_process', 'verifying'].includes(c.state));
+  const picked = waivable.filter((c) => sel.includes(c.id));
+  const allPicked = waivable.length > 0 && picked.length === waivable.length;
+  const toggle = (cid) => setSel(sel.includes(cid) ? sel.filter((x) => x !== cid) : [...sel, cid]);
   const portal = async () => {
     try { const r = await api.post(`/api/rentals/leases/${l.id}/portal-access`); setModal({ kind: 'portal', r }); reload(); } catch (e) { toast(e.message, 'err'); }
   };
   return (
     <div className="stack">
       <BackLink to="/rentals/leases">Leases</BackLink>
-      <PageHead title={`${l.lease_no} · ${l.renter}`} sub={`${l.title} · ${money(l.rent)} ${FREQ[l.frequency].toLowerCase()}${active ? '' : ' · ended'}`}>
+      <PageHead title={`${l.lease_no} · ${l.renter}`} sub={`${l.title} · ${custom ? 'custom rent plan' : `${money(l.rent)} ${FREQ[l.frequency].toLowerCase()}`}${active ? '' : ' · ended'}`}>
         {active && can('payments', 'create') && <button className="btn primary" data-tour="rent-record" onClick={() => setModal({ kind: 'pay' })}>Record payment</button>}
         {active && can('payments', 'create') && <button className="btn success" onClick={() => setModal({ kind: 'remind', channel: 'whatsapp' })}>WhatsApp reminder</button>}
         {active && can('payments', 'create') && l.email && <button className="btn" onClick={() => setModal({ kind: 'remind', channel: 'email' })}>Email reminder</button>}
         {!l.has_portal && can('customers', 'edit') && <button className="btn" data-tour="rent-portal" onClick={portal}>Give portal access</button>}
         {active && can('payments', 'edit') && <button className="btn" onClick={() => setModal({ kind: 'edit' })}>Edit</button>}
         {active && can('payments', 'create') && <button className="btn" onClick={() => setModal({ kind: 'charge' })}>Add charge</button>}
+        {active && can('payments', 'edit') && <button className="btn" data-tour="rent-plan" onClick={() => setModal({ kind: 'plan' })}>Rent plan</button>}
         {active && can('payments', 'edit') && <button className="btn ghost danger" onClick={() => setModal({ kind: 'end' })}>End lease</button>}
       </PageHead>
       <div className="grid g4">
@@ -318,17 +326,24 @@ export function RentLease() {
         ['Emergency contact', [l.emergency_name, l.emergency_phone].filter(Boolean).join(' · ')],
         ...Object.entries(l.unit_details || {}).map(([k, v]) => [UNIT_LABELS[k] || k, v]),
         ['In inventory', l.property_id ? <Link to={`/properties/${l.property_id}`}>{l.property_code || 'Open property'}</Link> : null], ['Family / occupants', l.family_members ? <span style={{ whiteSpace: 'pre-wrap' }}>{l.family_members}</span> : null], ['Property', l.title], ['Lease', `${date(l.start_date)}${l.end_date ? ` to ${date(l.end_date)}` : ', no end date'}`],
-        ['Rent due', dueRule(l)], ['Agreement expiry', l.agreement_expiry ? date(l.agreement_expiry) : null], ['Yearly increase', l.raise_percent > 0 ? `${l.raise_percent}%, next from ${monthName(l.next_raise)}` : null],
+        ['Rent plan', custom ? 'Custom plan (your own amounts and dates)' : null], ['Rent due', custom ? null : dueRule(l)], ['Agreement expiry', l.agreement_expiry ? date(l.agreement_expiry) : null], ['Yearly increase', l.raise_percent > 0 && !custom ? `${l.raise_percent}%, next from ${monthName(l.next_raise)}` : null],
         ['Management fee', l.mgmt_fee_pct > 0 ? `${l.mgmt_fee_pct}% of rent` : null],
         ['Security deposit', money(l.deposit)], ['Late fee', l.late_fee ? `${money(l.late_fee)} after ${l.grace_days} day(s)` : 'None'], ['Rent belongs to', l.collect_for === 'owner' ? `Owner${l.owner_name ? `: ${l.owner_name}` : ''}` : 'Us'],
         ['Reminders', [l.email_reminders ? 'email' : null, l.whatsapp_reminders ? (l.whatsapp_consent_at ? 'WhatsApp' : 'WhatsApp (needs consent)') : null].filter(Boolean).join(', ') || 'Off'], ['Portal', l.has_portal ? 'Has access' : 'No access yet'], ['Notes', l.notes]].filter((x) => x[1])} /></Card>
       <Tabs value={tab} onChange={setTab} tabs={[{ key: 'charges', label: 'Open charges', count: charges.length }, { key: 'ledger', label: 'Ledger' }, { key: 'payments', label: 'Payments', count: payments.length }, { key: 'followups', label: 'Follow-ups' }, { key: 'documents', label: 'Documents', count: documents.reduce((a, d) => a + d.n, 0) }]} />
       {tab === 'documents' && <Card><DocumentsPanel entityType="lease" entityId={l.id} canEdit={can('payments', 'edit')} categories={LEASE_DOCS} onChange={reload} /></Card>}
-      {tab === 'charges' && <Card flush>{!charges.length ? <Empty icon="check" title="All paid up" /> : (
-        <table className="t"><thead><tr><th>Due</th><th>For</th><th className="num">Amount</th><th className="num">Paid</th><th>Status</th><th /></tr></thead>
-          <tbody>{charges.map((c) => <tr key={c.id}><td>{date(c.due_date)}</td><td>{c.label}</td><td className="num mono">{money(c.amount)}</td><td className="num mono">{money(c.paid)}</td>
+      {tab === 'charges' && <Card flush>{!charges.length ? <Empty icon="check" title="All paid up" /> : (<>
+        {canWaive && picked.length > 0 && <div className="row wrap" data-tour="rent-bulk-waive" style={{ gap: 8, padding: '10px 14px', borderBottom: '1px solid var(--line)', alignItems: 'center' }}>
+          <b>{picked.length} selected</b><span className="muted">· {money(picked.reduce((a, c) => a + c.remaining, 0))}</span>
+          <button className="btn sm primary" onClick={() => setModal({ kind: 'bulkwaive', rows: picked })}>Waive selected</button>
+          <button className="btn sm ghost" onClick={() => setSel([])}>Clear</button></div>}
+        <table className="t"><thead><tr>{canWaive && <th style={{ width: 32 }}><input type="checkbox" aria-label="Select all charges that can be waived" disabled={!waivable.length} checked={allPicked} onChange={() => setSel(allPicked ? [] : waivable.map((c) => c.id))} /></th>}
+          <th>Due</th><th>For</th><th className="num">Amount</th><th className="num">Paid</th><th>Status</th><th /></tr></thead>
+          <tbody>{charges.map((c) => <tr key={c.id}>{canWaive && <td><input type="checkbox" aria-label={`Select ${c.label}`} disabled={!waivable.includes(c)} title={waivable.includes(c) ? '' : 'Part paid or a payment is being checked'} checked={sel.includes(c.id)} onChange={() => toggle(c.id)} /></td>}
+            <td>{date(c.due_date)}</td><td>{c.label}</td><td className="num mono">{money(c.amount)}</td><td className="num mono">{money(c.paid)}</td>
             <td><StatusBadge status={c.state} tone={STATE[c.state]?.[0]} label={STATE[c.state]?.[1]} /></td>
-            <td className="right">{can('payments', 'approve') && !c.paid && <button className="btn sm ghost" onClick={() => setModal({ kind: 'waive', c })}>Waive</button>}</td></tr>)}</tbody></table>)}</Card>}
+            <td className="right" style={{ whiteSpace: 'nowrap' }}>{canWaive && !['in_process', 'verifying'].includes(c.state) && <button className="btn sm ghost" onClick={() => setModal({ kind: 'editcharge', c })}>Edit</button>}
+              {canWaive && !c.paid && <button className="btn sm ghost" onClick={() => setModal({ kind: 'waive', c })}>Waive</button>}</td></tr>)}</tbody></table></>)}</Card>}
       {tab === 'ledger' && <Card flush>{!ledger.length ? <Empty title="No entries yet" /> : (
         <table className="t"><thead><tr><th>Date</th><th>Description</th><th>Receipt</th><th className="num">Charge</th><th className="num">Paid</th><th className="num">Balance</th></tr></thead>
           <tbody>{ledger.map((r) => <tr key={`${r.type}${r.id}`}><td>{date(r.date)}</td><td>{r.description}</td><td>{r.ref}</td><td className="num mono">{r.debit ? money(r.debit) : ''}</td><td className="num mono">{r.credit ? money(r.credit) : ''}</td><td className="num mono">{money(r.balance)}</td></tr>)}</tbody></table>)}</Card>}
@@ -348,6 +363,9 @@ export function RentLease() {
       </Modal>}
       {modal?.kind === 'waive' && <ConfirmDialog reason title="Waive this charge?" message={`${modal.c.label}: ${money(modal.c.amount)} will no longer be owed.`} confirmLabel="Waive" onCancel={() => setModal(null)}
         onConfirm={async (reason) => { try { await api.post(`/api/rentals/charges/${modal.c.id}/waive`, { reason }); setModal(null); reload(); } catch (e) { toast(e.message, 'err'); } }} />}
+      {modal?.kind === 'bulkwaive' && <BulkWaive lease={l} rows={modal.rows} onClose={() => setModal(null)} onDone={() => { setModal(null); setSel([]); reload(); }} />}
+      {modal?.kind === 'editcharge' && <EditCharge c={modal.c} onClose={() => setModal(null)} onDone={() => { setModal(null); reload(); }} />}
+      {modal?.kind === 'plan' && <RentPlan lease={l} onClose={() => setModal(null)} onDone={() => { setModal(null); setSel([]); reload(); }} />}
       {modal?.kind === 'end' && <ConfirmDialog danger reason title="End this lease?" message="Rent stops after today. Unpaid rent for later periods is cancelled; anything already owed stays on the ledger." confirmLabel="End lease" onCancel={() => setModal(null)}
         onConfirm={async (reason) => { try { await api.post(`/api/rentals/leases/${l.id}/end`, { reason }); setModal(null); reload(); } catch (e) { toast(e.message, 'err'); } }} />}
     </div>
@@ -393,6 +411,135 @@ function RecordPayment({ lease, charges, onClose, onDone }) {
           {!direct && ONLINE.includes(f.method) && <Field label="Transaction ID" required><input className="input" value={f.txn_id} onChange={set('txn_id')} /></Field>}
           {!direct && f.method === 'Cheque' && <Field label="Cheque no." required><input className="input" value={f.cheque_no} onChange={set('cheque_no')} /></Field>}
         </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** Waive several open charges at once: shows what will be waived and the total, needs one reason. */
+function BulkWaive({ lease, rows, onClose, onDone }) {
+  const toast = useToast();
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const total = rows.reduce((a, c) => a + c.remaining, 0);
+  const go = async () => {
+    setBusy(true);
+    try {
+      const r = await api.post(`/api/rentals/leases/${lease.id}/charges/waive`, { charge_ids: rows.map((c) => c.id), reason });
+      toast(`${r.waived} charge(s) waived (${money(r.amount)})${r.skipped.length ? `; ${r.skipped.length} left as they are: ${r.skipped.map((x) => `${x.label} (${x.reason})`).join(', ')}` : ''}`, r.skipped.length ? 'warn' : 'ok');
+      onDone();
+    } catch (e) { toast(e.message, 'err'); setBusy(false); }
+  };
+  return (
+    <Modal title={`Waive ${rows.length} charge${rows.length === 1 ? '' : 's'}?`} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn danger" disabled={busy || !reason.trim()} onClick={go}>{busy ? 'Waiving…' : `Waive ${money(total)}`}</button></>}>
+      <div className="stack">
+        <div>{lease.renter} will no longer owe these. This cannot be undone; if you change your mind, add the charge again.</div>
+        <div style={{ maxHeight: 260, overflow: 'auto' }}><table className="t"><tbody>{rows.map((c) => <tr key={c.id}><td>{c.label}<div className="cell-sub">due {date(c.due_date)}</div></td><td className="num mono">{money(c.remaining)}</td></tr>)}
+          <tr><td><b>Total</b></td><td className="num mono"><b>{money(total)}</b></td></tr></tbody></table></div>
+        <Field label="Reason" required hint="Saved on every waived charge and in the audit log."><input className="input" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Owner agreed to forgive these months" /></Field>
+      </div>
+    </Modal>
+  );
+}
+
+/** Change one open charge: amount, due date, what it says. */
+function EditCharge({ c, onClose, onDone }) {
+  const toast = useToast();
+  const [f, setF] = useState({ amount: String(c.amount), due_date: c.due_date, note: c.note || '', reason: '' });
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  return (
+    <Modal title={`Change · ${c.label}`} size="sm" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!f.reason.trim() || !(Number(f.amount) > 0)} onClick={async () => { try { await api.put(`/api/rentals/charges/${c.id}`, { ...f, amount: Number(f.amount) }); toast('Charge updated', 'ok'); onDone(); } catch (e) { toast(e.message, 'err'); } }}>Save charge</button></>}>
+      <div className="stack">
+        <Field label={`Amount (${cur()})`} required hint={c.paid ? `${money(c.paid)} is already paid on this charge.` : undefined}><input className="input" type="number" min={Math.max(1, c.paid)} value={f.amount} onChange={set('amount')} /></Field>
+        <Field label="Due date" required><input className="input" type="date" value={f.due_date} onChange={set('due_date')} /></Field>
+        <Field label="Shown as" hint={c.kind === 'rent' ? 'Leave empty to show the month, for example "Rent Jan 2026".' : undefined}><input className="input" value={f.note} onChange={set('note')} placeholder={c.kind === 'rent' ? c.label : ''} /></Field>
+        <Field label="Reason" required><input className="input" value={f.reason} onChange={set('reason')} placeholder="Discount agreed for repairs" /></Field>
+      </div>
+    </Modal>
+  );
+}
+
+const lastDay = (ym) => { const [y, m] = ym.split('-').map(Number); return `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`; };
+const STEP_MONTHS = { 1: 'every month', 3: 'every 3 months', 6: 'every 6 months', 12: 'every year' };
+
+/**
+ * Custom rent plan for one lease: the agency's own rows (amount, due date, label) instead of the same rent every period.
+ * "Add months" fills rows quickly (use it again for a step-up); every row stays editable; extra one-off charges can sit in the plan too.
+ */
+function RentPlan({ lease, onClose, onDone }) {
+  const toast = useToast();
+  const { data, loading } = useFetch(`/api/rentals/leases/${lease.id}/plan`, undefined, [lease.id]);
+  const [mode, setMode] = useState(null);
+  const [rows, setRows] = useState(null);
+  const [fill, setFill] = useState(null);
+  const [busy, setBusy] = useState(false);
+  if (loading || !data) return <Modal title="Rent plan" size="xl" onClose={onClose}><Loading /></Modal>;
+  const billing = mode || data.billing;
+  const charged = data.items.filter((i) => i.charged);
+  const list = rows ?? data.items.filter((i) => !i.charged).map((i) => ({ kind: i.kind, amount: String(i.amount), due_date: i.due_date, period_start: i.period_start || '', period_end: i.period_end || '', label: i.label || '' }));
+  const dueDay = lease.due_day || Math.min(28, Number(String(lease.start_date).slice(8, 10)) || 1);
+  const lastMonth = [data.last_rent_month, ...list.filter((r) => r.kind === 'rent').map((r) => (r.period_start || r.due_date).slice(0, 7))].filter(Boolean).sort().pop();
+  const f = fill || { from: lastMonth ? addYearMonth(`${lastMonth}-01`, 1) : String(lease.start_date).slice(0, 7), count: '12', amount: String(lease.rent || ''), step: '1', day: String(dueDay), next: !!lease.due_next_month };
+  const setF = (k) => (e) => setFill({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const setRow = (i, k) => (e) => setRows(list.map((r, j) => (j === i ? { ...r, [k]: e.target.value } : r)));
+  const addRows = () => {
+    const n = Math.min(120, Math.max(1, Number(f.count) || 0)), step = Number(f.step) || 1, day = String(Math.min(28, Math.max(1, Number(f.day) || 1))).padStart(2, '0');
+    if (!/^\d{4}-\d{2}$/.test(f.from) || !(Number(f.amount) > 0)) { toast('Choose the first month and the rent', 'err'); return; }
+    const add = Array.from({ length: n }, (_, k) => {
+      const ps = addYearMonth(`${f.from}-01`, k * step);
+      const due = f.next ? addYearMonth(`${ps}-01`, step) : ps;
+      return { kind: 'rent', amount: String(f.amount), period_start: `${ps}-01`, period_end: lastDay(addYearMonth(`${ps}-01`, step - 1)), due_date: `${due}-${day}`, label: '' };
+    });
+    setRows([...list, ...add].sort((a, b) => a.due_date.localeCompare(b.due_date)));
+    setFill({ ...f, from: addYearMonth(`${f.from}-01`, n * step) });
+  };
+  const total = list.reduce((a, r) => a + (Number(r.amount) || 0), 0);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api.put(`/api/rentals/leases/${lease.id}/plan`, billing === 'custom' ? { billing, items: list.map((r) => ({ ...r, amount: Number(r.amount) })) } : { billing });
+      toast(billing === 'custom' ? 'Custom rent plan saved' : 'Back to the standard rent', 'ok'); onDone();
+    } catch (e) { toast(e.message, 'err'); setBusy(false); }
+  };
+  return (
+    <Modal title={`Rent plan · ${lease.lease_no}`} size="xl" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || (billing === 'custom' && !list.length && !charged.length)} onClick={save}>{busy ? 'Saving…' : 'Save plan'}</button></>}>
+      <div className="stack">
+        <div className="row wrap" style={{ gap: 8 }} role="radiogroup" aria-label="How rent is billed">
+          <button type="button" role="radio" aria-checked={billing === 'standard'} className={`btn ${billing === 'standard' ? 'primary' : ''}`} onClick={() => setMode('standard')}>Standard: {money(lease.rent)} {FREQ[lease.frequency].toLowerCase()}</button>
+          <button type="button" role="radio" aria-checked={billing === 'custom'} className={`btn ${billing === 'custom' ? 'primary' : ''}`} onClick={() => setMode('custom')}>Custom plan</button>
+        </div>
+        {billing === 'standard' ? <div className="muted">The same rent is charged every period, with the yearly increase if one is set on the lease (change these with Edit).{data.billing === 'custom' ? ' Rows of the custom plan that are not charged yet will be removed, and the standard rent starts after the last month the plan charged.' : ''}</div> : <>
+          <div className="muted" style={{ fontSize: 13 }}>Build this tenant’s own schedule: different rent for different months, step-ups, rent-free months, a quarterly or one-off payment. Each row is charged and reminded like normal rent when it falls due. The standard rent and the yearly increase stop while the plan is on.{data.last_rent_month ? ` Rent is already charged up to ${monthName(data.last_rent_month)}; those charges stay as they are (change or waive them on Open charges).` : ''}</div>
+          <Card title="Add months">
+            <div className="form-grid">
+              <Field label="First month"><input className="input" type="month" value={f.from} onChange={setF('from')} /></Field>
+              <Field label="How many"><input className="input" type="number" min="1" max="120" value={f.count} onChange={setF('count')} /></Field>
+              <Field label={`Rent (${cur()})`}><input className="input" type="number" min="1" value={f.amount} onChange={setF('amount')} /></Field>
+              <Field label="Charged"><select className="input" value={f.step} onChange={setF('step')}>{Object.entries(STEP_MONTHS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+              <Field label="Due on day"><input className="input" type="number" min="1" max="28" value={f.day} onChange={setF('day')} /></Field>
+              <Toggle value={f.next} onChange={(v) => setFill({ ...f, next: v })} label="Due in the following month" />
+            </div>
+            <div className="row" style={{ gap: 8, marginTop: 8 }}><button type="button" className="btn" onClick={addRows}>Add {Number(f.count) || 0} row(s)</button><span className="muted" style={{ fontSize: 12.5 }}>For a step-up, add the first months, then change the rent and add the next ones.</span></div>
+          </Card>
+          <table className="t"><thead><tr><th>Type</th><th>Due date</th><th>Month (rent)</th><th>Shown as</th><th className="num">Amount</th><th /></tr></thead>
+            <tbody>
+              {charged.map((i) => <tr key={`c${i.id}`} className="muted"><td>{i.kind === 'rent' ? 'Rent' : 'Other'}</td><td>{date(i.charge_due || i.due_date)}</td><td>{i.period_start ? monthName(i.period_start.slice(0, 7)) : ''}</td><td>{i.label_text}<div className="cell-sub">Already charged{i.charge_status === 'waived' ? ' · waived' : i.charge_status === 'paid' ? ' · paid' : ''}</div></td><td className="num mono">{money(i.charge_amount ?? i.amount)}</td><td /></tr>)}
+              {list.map((r, i) => <tr key={i}>
+                <td><select className="input" aria-label={`Row ${i + 1} type`} value={r.kind} onChange={setRow(i, 'kind')}><option value="rent">Rent</option><option value="other">Other charge</option></select></td>
+                <td><input className="input" type="date" aria-label={`Row ${i + 1} due date`} value={r.due_date} onChange={setRow(i, 'due_date')} /></td>
+                <td>{r.kind === 'rent' ? <input className="input" type="month" aria-label={`Row ${i + 1} month`} value={(r.period_start || '').slice(0, 7)} onChange={(e) => setRows(list.map((x, j) => (j === i ? { ...x, period_start: e.target.value ? `${e.target.value}-01` : '', period_end: e.target.value ? lastDay(e.target.value) : '' } : x)))} /> : null}</td>
+                <td><input className="input" aria-label={`Row ${i + 1} shown as`} value={r.label} placeholder={r.kind === 'rent' ? `Rent ${r.period_start ? monthName(r.period_start.slice(0, 7)) : ''}` : 'Maintenance, parking…'} onChange={setRow(i, 'label')} /></td>
+                <td><input className="input num" type="number" min="1" aria-label={`Row ${i + 1} amount`} value={r.amount} onChange={setRow(i, 'amount')} style={{ maxWidth: 130 }} /></td>
+                <td><button type="button" className="btn sm ghost" aria-label={`Remove row ${i + 1}`} onClick={() => setRows(list.filter((_, j) => j !== i))}>Remove</button></td></tr>)}
+              {!list.length && <tr><td colSpan={6} className="muted">No upcoming rows yet. Use Add months above, or add a row.</td></tr>}
+            </tbody></table>
+          <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
+            <button type="button" className="btn sm" onClick={() => setRows([...list, { kind: 'rent', amount: String(lease.rent || ''), due_date: todayIso(), period_start: '', period_end: '', label: '' }])}>Add a rent row</button>
+            <button type="button" className="btn sm" onClick={() => setRows([...list, { kind: 'other', amount: '', due_date: todayIso(), period_start: '', period_end: '', label: '' }])}>Add a one-off charge</button>
+            {list.length > 0 && <button type="button" className="btn sm ghost danger" onClick={() => setRows([])}>Clear upcoming rows</button>}
+            <span style={{ marginLeft: 'auto' }}>{list.length} upcoming row(s) · <b>{money(total)}</b></span>
+          </div>
+        </>}
       </div>
     </Modal>
   );

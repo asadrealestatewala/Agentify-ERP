@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.166', date: '2026-12-04', title: 'Waive several rent charges at once, and custom rent plans',
+    items: [
+      { text: 'On a lease\'s Open charges you can now tick several charges (or all of them with the box at the top) and press Waive selected. You see the list and the total, give one reason, and they are all waived together. Charges that are part paid or have a payment being checked are left as they are and you are told which.', where: 'Menu > Rentals > Leases & Tenants > open a lease > Open charges', guide: 'rent-plan' },
+      { text: 'Each open charge also has Edit: change the amount, the due date or what it is shown as (for example a discounted month), with a reason that goes to the audit log.', where: 'Menu > Rentals > Leases & Tenants > open a lease > Open charges', guide: 'rent-plan' },
+      { text: 'New Rent plan button on a lease: switch a tenant to a custom plan and build their own schedule. Add months in one go, then change any row: different rent for different months, step-ups, rent-free months, quarterly payments or a one-off charge such as maintenance. Each row is charged and reminded like normal rent when it falls due. Switch back to Standard at any time.', where: 'Menu > Rentals > Leases & Tenants > open a lease > Rent plan', guide: 'rent-plan' },
+    ],
+  },
+  {
     version: 'v1.165', date: '2026-12-04', title: 'Delete a commission, including paid ones',
     items: [
       { text: 'Commissions entered by mistake (wrong agent, test sale) can now be deleted with the bin button on the Commissions list. The commission and its accounting entries are removed and the sale stays as it is. Only roles allowed to delete commissions (workspace owners and admins by default) see the button. A commission that has already been paid can be deleted only by the workspace owner (the top role): its payments are removed too, so the paid amount goes back to the bank or cash account it came from. Commission paid through a payslip cannot be deleted.', where: 'Menu > Commissions' },

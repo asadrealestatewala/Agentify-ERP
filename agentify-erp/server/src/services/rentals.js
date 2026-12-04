@@ -241,6 +241,7 @@ export function endLease(id, b, req) {
   run("UPDATE leases SET status='ended', end_date=?, end_reason=?, ended_at=?, updated_at=? WHERE id=?", date, reason, now(), now(), id);
   // rent for periods that start after the end date is no longer owed
   run("UPDATE rent_charges SET status='waived', waived_by=?, waived_reason='Lease ended' WHERE lease_id=? AND kind='rent' AND paid=0 AND period_start>? AND status='pending'", req.user?.id ?? null, id, date);
+  run('DELETE FROM rent_plan_items WHERE lease_id=? AND charge_id IS NULL', id); // custom plan rows not charged yet
   activity(l.contact_id, req.user, 'Lease ended', { detail: `${l.lease_no}${reason ? ` — ${reason}` : ''}`, entityType: 'lease', entityId: id });
   audit(req, 'Ended lease', 'lease', id, `${l.lease_no} on ${date}${reason ? `: ${reason}` : ''}`);
   return lease(id);
@@ -285,9 +286,11 @@ export function generateCharges(leaseId, { upto = null } = {}) {
   const step = FREQUENCIES[l.frequency] || 1;
   const until = upto || addDays(today(), rentSettings().lead_days);
   let made = 0;
-  for (let k = 0; k < 1200; k++) {
+  if (l.billing === 'custom') made += materializePlan(l, until);
+  for (let k = 0; l.billing !== 'custom' && k < 1200; k++) {
     const start = addMonths(l.start_date, k * step);
     if (start > until || (l.end_date && start > l.end_date)) break;
+    if (l.auto_from && start < l.auto_from) continue; // covered by an earlier custom plan
     let end = addDays(addMonths(l.start_date, (k + 1) * step), -1);
     if (l.end_date && end > l.end_date) end = l.end_date;
     if (get('SELECT 1 FROM rent_charges WHERE lease_id=? AND gen_key=?', l.id, `rent:${start}`)) continue;
@@ -441,6 +444,150 @@ export function waiveCharge(id, reason, req) {
   audit(req, 'Waived lease charge', 'rent_charge', id, `${CHARGE_KINDS[c.kind]} ${money(c.amount)}: ${why}`);
 }
 
+/**
+ * Waive several open charges of one lease at once, with one reason. Charges that are part paid, settled, or have a payment being
+ * checked are left as they are and reported back, so one awkward row never blocks the rest.
+ */
+export function waiveCharges(leaseId, chargeIds, reason, req) {
+  const l = lease(leaseId);
+  const ids = idList(chargeIds);
+  if (!ids.length) throw bad('Choose the charges to waive');
+  if (ids.length > 500) throw bad('Waive up to 500 charges at a time');
+  const why = String(reason || '').trim().slice(0, 200);
+  if (!why) throw bad('A reason is required');
+  const rows = all(`SELECT * FROM rent_charges WHERE lease_id=? AND id IN (${ids.map(() => '?').join(',')}) ORDER BY due_date, id`, l.id, ...ids);
+  if (rows.length !== ids.length) throw notFound('Some of these charges are not on this lease');
+  const busy = pendingByCharge(l.id);
+  const waived = [], skipped = [];
+  tx(() => {
+    for (const c of rows) {
+      const why2 = ['paid', 'waived'].includes(c.status) ? 'already settled' : c.paid > 0 ? 'part paid; void that receipt first' : busy.has(c.id) ? 'a payment for it is being checked' : null;
+      if (why2) { skipped.push({ id: c.id, label: chargeLabel(c), reason: why2 }); continue; }
+      run("UPDATE rent_charges SET status='waived', waived_by=?, waived_reason=? WHERE id=?", req.user.id, why, c.id);
+      waived.push(c);
+    }
+  });
+  const amount = waived.reduce((a, c) => a + c.amount, 0);
+  if (waived.length) {
+    audit(req, 'Waived lease charges', 'lease', l.id, `${l.lease_no}: ${waived.length} charge(s), ${money(amount)} (${waived.map(chargeLabel).join(', ').slice(0, 300)}): ${why}`);
+    activity(l.contact_id, req.user, 'Rent charges waived', { detail: `${l.lease_no}: ${waived.length} charge(s), ${money(amount)} — ${why}`, entityType: 'lease', entityId: l.id });
+  }
+  return { waived: waived.length, amount, skipped };
+}
+
+/** Change the amount, due date or wording of one open charge (for example a discounted month). The reason goes to the audit log. */
+export function editCharge(id, b, req) {
+  const c = get('SELECT * FROM rent_charges WHERE id=?', id);
+  if (!c) throw notFound('Charge not found');
+  const l = lease(c.lease_id);
+  if (l.status !== 'active') throw bad('This lease has ended');
+  if (!['pending', 'partial'].includes(c.status)) throw bad('Only charges that are still owed can be changed');
+  if (pendingByCharge(c.lease_id).has(c.id)) throw bad('A payment for this charge is being checked; finish that first');
+  const amount = b.amount === undefined || b.amount === '' ? c.amount : int(b.amount);
+  if (amount <= 0) throw bad('Enter the amount; to cancel the charge, waive it instead');
+  if (amount < c.paid) throw bad(`${money(c.paid)} is already paid on this charge, so the amount cannot be less than that`);
+  const due = b.due_date === undefined || b.due_date === '' ? c.due_date : b.due_date;
+  if (!isDate(due)) throw bad('The due date is not a valid date');
+  const note = b.note === undefined ? c.note : String(b.note || '').trim().slice(0, 200) || null;
+  if (c.kind === 'other' && !note) throw bad('Say what the charge is for');
+  const why = String(b.reason || '').trim().slice(0, 200);
+  if (!why) throw bad('Say why the charge is being changed');
+  run('UPDATE rent_charges SET amount=?, due_date=?, note=?, status=? WHERE id=?', amount, due, note, chargeStatus(c.paid, amount), id);
+  const was = `${money(c.amount)} due ${c.due_date}`, now_ = `${money(amount)} due ${due}`;
+  audit(req, 'Changed lease charge', 'rent_charge', id, `${l.lease_no} ${chargeLabel(c)}: ${was} → ${now_}${note !== c.note ? ` (now "${note || chargeLabel({ ...c, note: null })}")` : ''}: ${why}`);
+  applyAdvance(get('SELECT * FROM leases WHERE id=?', c.lease_id));
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- custom rent plan (v1.166)
+const PLAN_KINDS = ['rent', 'other'];
+const planMonth = (it) => String(it.period_start || it.due_date).slice(0, 7);
+
+/** Charge every plan row that is now within the lead days (once each: gen_key plan:<row id>). */
+function materializePlan(l, until) {
+  let made = 0;
+  for (const it of all('SELECT * FROM rent_plan_items WHERE lease_id=? AND charge_id IS NULL AND due_date<=? ORDER BY due_date, id', l.id, until)) {
+    const key = `plan:${it.id}`;
+    const r = run('INSERT OR IGNORE INTO rent_charges(lease_id,kind,gen_key,period_start,period_end,due_date,amount,note,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
+      l.id, it.kind, key, it.period_start, it.period_end, it.due_date, it.amount, it.label, it.created_by, now());
+    const cid = r.changes ? Number(r.lastInsertRowid) : get('SELECT id FROM rent_charges WHERE lease_id=? AND gen_key=?', l.id, key).id;
+    run('UPDATE rent_plan_items SET charge_id=? WHERE id=?', cid, it.id);
+    if (r.changes) made++;
+  }
+  return made;
+}
+
+/** The lease's rent plan: standard (the rent repeats every period) or custom (the agency's own rows), with what each row has become. */
+export function rentPlan(leaseId) {
+  const l = lease(leaseId);
+  const items = all(`SELECT pi.*, rc.status charge_status, rc.paid charge_paid, rc.amount charge_amount, rc.due_date charge_due FROM rent_plan_items pi LEFT JOIN rent_charges rc ON rc.id=pi.charge_id
+    WHERE pi.lease_id=? ORDER BY pi.due_date, pi.id`, l.id).map((it) => ({ ...it, charged: !!it.charge_id, label_text: chargeLabel({ ...it, note: it.label }) }));
+  const last = get("SELECT MAX(COALESCE(period_start, due_date)) d FROM rent_charges WHERE lease_id=? AND kind='rent' AND status<>'waived'", l.id).d;
+  return { billing: l.billing || 'standard', items, rent: l.rent, frequency: l.frequency, start_date: l.start_date, end_date: l.end_date, due_day: l.due_day, due_next_month: !!l.due_next_month,
+    last_rent_month: last ? last.slice(0, 7) : null, upcoming: items.filter((i) => !i.charged).length, upcoming_total: items.filter((i) => !i.charged).reduce((a, i) => a + i.amount, 0) };
+}
+
+/**
+ * Save the plan. Custom: rows not charged yet are replaced by `items`; rows already charged stay (change those on Open charges).
+ * A rent row may not bill a month that already has rent on this lease. Standard: rows not charged yet are dropped and the
+ * normal rent picks up after the last month the custom plan charged.
+ */
+export function saveRentPlan(leaseId, b, req) {
+  const l = lease(leaseId);
+  if (l.status !== 'active') throw bad('This lease has ended');
+  const billing = b.billing === 'custom' ? 'custom' : 'standard';
+  if (billing === 'standard') {
+    tx(() => {
+      run('DELETE FROM rent_plan_items WHERE lease_id=? AND charge_id IS NULL', l.id);
+      const lastPlan = get("SELECT MAX(COALESCE(period_end, due_date)) d FROM rent_plan_items WHERE lease_id=? AND kind='rent'", l.id).d;
+      const from = lastPlan ? addDays(lastPlan, 1) : null;
+      run('UPDATE leases SET billing=?, auto_from=?, updated_at=? WHERE id=?', 'standard', [l.auto_from, from].filter(Boolean).sort().pop() || null, now(), l.id);
+    });
+    if (l.billing === 'custom') audit(req, 'Rent plan set to standard', 'lease', l.id, `${l.lease_no}: ${money(l.rent)} ${FREQ_LABEL[l.frequency].toLowerCase()}`);
+    generateCharges(l.id);
+    return rentPlan(l.id);
+  }
+  const raw = Array.isArray(b.items) ? b.items : [];
+  if (raw.length > 360) throw bad('A plan can have up to 360 rows');
+  const kept = all('SELECT * FROM rent_plan_items WHERE lease_id=? AND charge_id IS NOT NULL', l.id);
+  const taken = new Set([
+    ...all("SELECT period_start, due_date FROM rent_charges WHERE lease_id=? AND kind='rent' AND status<>'waived'", l.id).map(planMonth),
+  ]);
+  const seen = new Set();
+  const rows = raw.map((x, i) => {
+    const n = i + 1;
+    const kind = PLAN_KINDS.includes(x.kind) ? x.kind : 'rent';
+    const amount = int(x.amount);
+    if (amount <= 0) throw bad(`Row ${n}: enter the amount`);
+    if (!isDate(x.due_date)) throw bad(`Row ${n}: enter the due date`);
+    const ps = x.period_start ? String(x.period_start) : null, pe = x.period_end ? String(x.period_end) : null;
+    if ((ps && !isDate(ps)) || (pe && !isDate(pe))) throw bad(`Row ${n}: the period dates are not valid`);
+    if (ps && pe && pe < ps) throw bad(`Row ${n}: the period ends before it starts`);
+    const label = String(x.label || '').trim().slice(0, 200) || null;
+    if (kind === 'other' && !label) throw bad(`Row ${n}: say what the charge is for`);
+    if (l.end_date && x.due_date > addMonths(l.end_date, 1)) throw bad(`Row ${n} is due after the lease ends (${l.end_date})`);
+    const row = { kind, amount, due_date: x.due_date, period_start: kind === 'rent' ? ps || `${x.due_date.slice(0, 7)}-01` : ps, period_end: pe, label };
+    if (kind === 'rent') {
+      const m = planMonth(row);
+      if (taken.has(m)) throw bad(`Row ${n}: rent for ${monthOf(`${m}-01`)} is already charged on this lease. Leave that month out, or waive the existing charge first.`);
+      if (seen.has(m)) throw bad(`Row ${n}: ${monthOf(`${m}-01`)} appears twice in the plan`);
+      seen.add(m);
+    }
+    return row;
+  });
+  if (!rows.length && !kept.length) throw bad('Add at least one row to the plan');
+  tx(() => {
+    run('DELETE FROM rent_plan_items WHERE lease_id=? AND charge_id IS NULL', l.id);
+    for (const r of rows) run('INSERT INTO rent_plan_items(lease_id,kind,due_date,period_start,period_end,amount,label,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?)', l.id, r.kind, r.due_date, r.period_start, r.period_end, r.amount, r.label, req.user?.id ?? null, now());
+    run("UPDATE leases SET billing='custom', updated_at=? WHERE id=?", now(), l.id);
+  });
+  const total = rows.reduce((a, r) => a + r.amount, 0);
+  audit(req, 'Saved custom rent plan', 'lease', l.id, `${l.lease_no}: ${rows.length} upcoming row(s), ${money(total)}${rows.length ? `, ${rows[0].due_date} to ${rows[rows.length - 1].due_date}` : ''}`);
+  activity(l.contact_id, req.user, 'Custom rent plan saved', { detail: `${l.lease_no}: ${rows.length} row(s), ${money(total)}`, entityType: 'lease', entityId: l.id });
+  generateCharges(l.id);
+  return rentPlan(l.id);
+}
+
 /** Open charges of one lease with the state the renter and staff see. */
 export function openCharges(leaseId) {
   const t = today(), s = rentSettings();
@@ -460,6 +607,7 @@ function pendingByCharge(leaseId) {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthOf = (d) => `${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 export function chargeLabel(c) {
+  if (c.kind === 'rent' && c.note) return c.note;
   if (c.kind === 'rent') return !c.period_end || addMonths(c.period_start, 1) > c.period_end ? `Rent ${monthOf(c.period_start || c.due_date)}` : `Rent ${monthOf(c.period_start)} to ${monthOf(c.period_end)}`;
   if (c.kind === 'other' && c.note) return c.note;
   return c.note && c.note !== CHARGE_KINDS[c.kind] ? `${CHARGE_KINDS[c.kind]}: ${c.note}` : CHARGE_KINDS[c.kind];
@@ -468,7 +616,7 @@ export function chargeLabel(c) {
 /** Statement of one lease: charges (debit) and confirmed payments (credit) with a running balance. */
 export function leaseLedger(leaseId) {
   const rows = [
-    ...all("SELECT id, kind, due_date date, amount, status, note, period_start, period_end, paid FROM rent_charges WHERE lease_id=? AND status<>'waived' AND due_date<=? ORDER BY due_date, id", leaseId, addDays(today(), rentSettings().lead_days))
+    ...all("SELECT id, kind, gen_key, due_date date, amount, status, note, period_start, period_end, paid FROM rent_charges WHERE lease_id=? AND status<>'waived' AND due_date<=? ORDER BY due_date, id", leaseId, addDays(today(), rentSettings().lead_days))
       .map((c) => ({ type: 'charge', id: c.id, date: c.date, ref: '', description: chargeLabel({ ...c, due_date: c.date }), debit: c.amount, credit: 0, status: c.status })),
     ...all("SELECT id, paid_date date, COALESCE(received_amount, amount) amount, receipt_no, method FROM rent_payments WHERE lease_id=? AND status='approved' ORDER BY paid_date, id", leaseId)
       .map((p) => ({ type: 'payment', id: p.id, date: p.date, ref: p.receipt_no, description: `Payment received (${p.method})`, debit: 0, credit: p.amount })),

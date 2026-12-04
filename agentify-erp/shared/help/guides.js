@@ -473,11 +473,32 @@ export const GUIDES = {
     limits: ['Rent is raised for each period from the start date. It is due on the start day of the period, or on the due day you set (of the same or the following month). To change the start date after rent was raised, end the lease and create a new one.', 'The yearly increase applies to the first rent of the raise month and then every 12 months; the lease shows the next raise month.', 'Anything paid beyond what is due is kept as advance rent and used for the next charges automatically.', 'Late fees are added once for each late rent, after the grace days.'],
     faq: [
       { q: 'A receipt was entered by mistake.', a: 'Open Rentals > Rent Payments > Paid and press Void with a reason. The charges open again and the accounting entries are reversed.' },
-      { q: 'How do I forgive a late fee?', a: 'Open the lease, Open charges tab, and press Waive on the late fee with a reason.' },
+      { q: 'How do I forgive a late fee?', a: 'Open the lease, Open charges tab, and press Waive on the late fee with a reason. To forgive several charges at once, tick them and press Waive selected.' },
       { q: 'Where do I keep the tenant\'s CNIC copy and agreement?', a: 'Open the lease, Documents tab, choose the category (Tenancy agreement, CNIC front, CNIC back, Police registration, E-stamp paper…) and upload the file or photo.' },
       { q: 'How is our commission charged?', a: 'On a new lease, enter the letting commission from the tenant (added to their ledger) and from the owner (deducted from the owner\'s account), and the management fee percentage, which is deducted from the owner\'s rent each time it is paid.' },
     ],
     internal: ['Lease columns due_day, due_next_month, raise_percent, next_raise (YYYY-MM), agreement_expiry, mgmt_fee_pct, commission_tenant, commission_owner, pay_route, default_account_id (v1.151). Raises are applied in generateCharges (lease_raises table). Expiry notices from the rent tick at 60/30/7/0 days. Commission and fees post to 4610 Management & Letting Fees.', 'Tables leases, rent_charges (gen_key unique per period), rent_payments, rent_allocations, rent_followups (rentalSchema.js). Cash basis: Dr treasury, Cr 4600 Rental Income / 2650 owners / 2660 deposits / 2670 advance (accounts created on first use). Charges are raised by the 30-minute rent tick and on opening a lease. Plan feature rentals (FEATURE_GATES, first tier Agency Growth). Permission area: payments.'],
+  },
+  'rent-plan': {
+    title: 'Waive several charges and build a custom rent plan', since: 'v1.166', module: 'Rentals',
+    who: 'Agency staff with the Payments permission (waiving and editing charges needs approve rights; the rent plan needs edit rights), where your plan includes rentals',
+    keywords: ['waive', 'bulk waive', 'waive all', 'forgive rent', 'custom rent', 'rent plan', 'rent schedule', 'step up', 'different rent', 'rent free month', 'discount month', 'edit charge', 'change due date'],
+    steps: [
+      'Open Menu > Rentals > Leases & Tenants and open the lease.',
+      'To waive several charges: on Open charges, tick the charges (the box at the top ticks all of them that can be waived) and press Waive selected. Check the list and the total, type the reason and press Waive.',
+      'To change one charge: press Edit on it, change the amount, the due date or what it is shown as, give the reason and press Save charge.',
+      'To give the tenant their own schedule: press Rent plan and choose Custom plan.',
+      'Under Add months choose the first month, how many, the rent, how often and the due day, then press Add. For a step-up, add the first months, change the rent and add the next ones.',
+      'Change any row: amount, due date, month or the wording the tenant sees. Add a rent row or a one-off charge (maintenance, parking) where needed, then press Save plan.',
+      'Each row is charged a few days before it is due, reminded and paid like normal rent. To go back to the same rent every period, open Rent plan, choose Standard and save.',
+    ],
+    limits: ['Charges that are part paid, settled or have a payment being checked cannot be waived; void the receipt first.', 'A charge cannot be made lower than what has already been paid on it.', 'A custom plan cannot bill a month that already has rent on the lease. Leave that month out, or waive the existing charge first.', 'While the custom plan is on, the standard rent and the yearly increase stop. Rows already charged stay; change those on Open charges.', 'Waiving cannot be undone; add the charge again if needed.'],
+    faq: [
+      { q: 'The tenant has 11 overdue months the owner has forgiven. How do I clear them?', a: 'Open the lease, Open charges, tick the box at the top (or the months you want), press Waive selected and give the reason.' },
+      { q: 'Rent is 100,000 for six months and 120,000 after that.', a: 'Rent plan > Custom plan. Add 6 months at 100,000, change the rent to 120,000 and add the next months, then Save plan.' },
+      { q: 'Can I go back to the normal monthly rent?', a: 'Yes. Rent plan > Standard > Save plan. The normal rent starts again after the last month the custom plan charged.' },
+    ],
+    internal: ['Bulk waive POST /api/rentals/leases/:id/charges/waive {charge_ids, reason} (payments approve); skipped rows are returned with a reason. Edit charge PUT /api/rentals/charges/:id {amount, due_date, note, reason} (payments approve). Plan GET/PUT /api/rentals/leases/:id/plan (payments edit). leases.billing standard|custom and leases.auto_from; rows in rent_plan_items become rent_charges (gen_key plan:<id>) in generateCharges when due within the lead days. Rent charges with a note show the note as their label.'],
   },
   'rent-register': {
     title: 'Rent register, owner accounts and Excel import', since: 'v1.151', module: 'Rentals',

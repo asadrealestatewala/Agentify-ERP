@@ -9,7 +9,7 @@ import { sendStored, isStoredRef } from '../services/storage.js';
 import {
   FREQ_LABEL, CHARGE_KINDS, WA_VALUE_FIELDS, addCharge, approveRentPayment, createLease, dueList, endLease, followups, givePortalAccess, lease, leaseLedger, listLeases,
   listPayments, openCharges, overview, payment, receiptSpec, recordRentPayment, rejectRentPayment, rentSettings, saveRentSettings, sendManualReminder, startVerifying,
-  updateLease, voidRentPayment, waiveCharge, generateCharges,
+  updateLease, voidRentPayment, waiveCharge, waiveCharges, editCharge, rentPlan, saveRentPlan, generateCharges,
   addOwnerEntry, voidOwnerEntry, OWNER_ENTRY_KINDS,
 } from '../services/rentals.js';
 import { register, registerWorkbook, owners, ownerStatement, ownerStatementPdf, readSheet, planImport, commitImport } from '../services/rentRegister.js';
@@ -30,6 +30,10 @@ r.get('/leases/:id(\\d+)', can('payments', 'view'), asyncH((req, res) => {
 r.put('/leases/:id(\\d+)', can('payments', 'edit'), asyncH((req, res) => res.json(updateLease(id(req), req.body || {}, req))));
 r.post('/leases/:id(\\d+)/end', can('payments', 'edit'), asyncH((req, res) => res.json(endLease(id(req), req.body || {}, req))));
 r.post('/leases/:id(\\d+)/charges', can('payments', 'create'), asyncH((req, res) => res.status(201).json({ id: addCharge(id(req), req.body || {}, req) })));
+r.post('/leases/:id(\\d+)/charges/waive', can('payments', 'approve'), asyncH((req, res) => res.json(waiveCharges(id(req), req.body?.charge_ids, req.body?.reason, req))));
+r.put('/charges/:id(\\d+)', can('payments', 'approve'), asyncH((req, res) => res.json(editCharge(id(req), req.body || {}, req))));
+r.get('/leases/:id(\\d+)/plan', can('payments', 'view'), asyncH((req, res) => res.json(rentPlan(id(req)))));
+r.put('/leases/:id(\\d+)/plan', can('payments', 'edit'), asyncH((req, res) => res.json(saveRentPlan(id(req), req.body || {}, req))));
 r.post('/charges/:id(\\d+)/waive', can('payments', 'approve'), asyncH((req, res) => { waiveCharge(id(req), req.body?.reason, req); res.json({ ok: true }); }));
 r.post('/leases/:id(\\d+)/payments', can('payments', 'create'), asyncH((req, res) => res.status(201).json({ id: recordRentPayment(id(req), req.body || {}, req) })));
 r.post('/leases/:id(\\d+)/portal-access', can('customers', 'edit'), asyncH((req, res) => res.json(givePortalAccess(id(req), req))));

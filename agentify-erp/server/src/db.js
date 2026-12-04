@@ -85,6 +85,7 @@ function migrate() {
   for (const [c, d] of [['due_day', 'INTEGER'], ['due_next_month', 'INTEGER NOT NULL DEFAULT 0'], ['raise_percent', 'REAL NOT NULL DEFAULT 0'], ['next_raise', 'TEXT'], ['agreement_expiry', 'TEXT'], ['mgmt_fee_pct', 'REAL NOT NULL DEFAULT 0'],
     ['commission_tenant', 'INTEGER NOT NULL DEFAULT 0'], ['commission_owner', 'INTEGER NOT NULL DEFAULT 0'], ['pay_route', "TEXT NOT NULL DEFAULT 'agency'"], ['default_account_id', 'INTEGER'],
     ['occupation', 'TEXT'], ['family_members', 'TEXT'], ['emergency_name', 'TEXT'], ['emergency_phone', 'TEXT'], ['unit_details', 'TEXT']]) addCol('leases', c, d); // rent register (v1.151)
+  addCol('leases', 'billing', "TEXT NOT NULL DEFAULT 'standard'"); addCol('leases', 'auto_from', 'TEXT'); // custom rent plan (v1.166)
   addCol('rent_payments', 'direct_to_owner', 'INTEGER NOT NULL DEFAULT 0');
   addCol('properties', 'portion', 'TEXT'); // the rented part of a building, for properties to rent (v1.151)
   addCol('pay_checkouts', 'lease_id', 'INTEGER'); addCol('pay_checkouts', 'rent_charge_ids', 'TEXT'); // online rent payments (v1.143)
