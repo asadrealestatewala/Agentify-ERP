@@ -11,7 +11,7 @@ import { dateTime } from '../format.js';
 
 const TONE = { pending: 'amber', approved: 'green', rejected: 'red', withdrawn: 'grey' };
 const LABEL = { pending: 'Waiting', approved: 'Deleted', rejected: 'Kept', withdrawn: 'Withdrawn' };
-const NOUN = { contact: 'Contact', property: 'Property', lease: 'Lease' };
+const NOUN = { contact: 'Contact', property: 'Property', lease: 'Lease', asset: 'Asset' };
 
 function Review({ id, onClose, onDone }) {
   const toast = useToast();

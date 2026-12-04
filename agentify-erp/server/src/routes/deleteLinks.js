@@ -1,9 +1,9 @@
 // What a record is linked to, the Super Admin's "delete these too", and delete requests (v1.168).
 import { Router } from 'express';
-import { requireStaff, hasPerm, ownerId } from '../rbac.js';
+import { requireStaff, ownerId } from '../rbac.js';
 import { asyncH, forbidden } from '../util.js';
 import { get } from '../db.js';
-import { inspect, forceDelete, kindOf } from '../services/deleteLinks.js';
+import { inspect, forceDelete, kindOf, kindPerm } from '../services/deleteLinks.js';
 import { createRequest, listRequests, requestDetail, approveRequest, rejectRequest, withdrawRequest, pendingCount } from '../services/deleteRequests.js';
 
 const r = Router();
@@ -11,8 +11,8 @@ const r = Router();
 
 /** The same visibility rules as the record's own screen: area permission, and agents only see their own contacts/listings. */
 function assertSee(req, kind, id) {
-  const k = kindOf(kind);
-  if (!hasPerm(req.user, k.module, 'view')) throw forbidden();
+  kindOf(kind);
+  if (!kindPerm(req.user, kind, 'view')) throw forbidden();
   const o = ownerId(req);
   if (!o) return;
   if (kind === 'contact') { const c = get('SELECT agent_id, created_by FROM contacts WHERE id=?', id); if (c && c.agent_id !== o && c.created_by !== o) throw forbidden('This contact is not assigned to you'); }
