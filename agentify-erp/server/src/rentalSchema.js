@@ -14,7 +14,8 @@ CREATE TABLE IF NOT EXISTS leases(
   due_day INTEGER, due_next_month INTEGER NOT NULL DEFAULT 0, raise_percent REAL NOT NULL DEFAULT 0, next_raise TEXT, agreement_expiry TEXT,
   mgmt_fee_pct REAL NOT NULL DEFAULT 0, commission_tenant INTEGER NOT NULL DEFAULT 0, commission_owner INTEGER NOT NULL DEFAULT 0,
   pay_route TEXT NOT NULL DEFAULT 'agency', default_account_id INTEGER,
-  occupation TEXT, family_members TEXT, emergency_name TEXT, emergency_phone TEXT, unit_details TEXT);
+  occupation TEXT, family_members TEXT, emergency_name TEXT, emergency_phone TEXT, unit_details TEXT,
+  billing TEXT NOT NULL DEFAULT 'standard', auto_from TEXT);
 CREATE INDEX IF NOT EXISTS idx_leases_contact ON leases(contact_id);
 CREATE INDEX IF NOT EXISTS idx_leases_status ON leases(status);
 CREATE TABLE IF NOT EXISTS rent_charges(
@@ -48,6 +49,11 @@ CREATE TABLE IF NOT EXISTS owner_entries(
   status TEXT NOT NULL DEFAULT 'active', void_reason TEXT, created_by INTEGER, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_owner_entries_owner ON owner_entries(owner_contact_id, month);
 CREATE INDEX IF NOT EXISTS idx_owner_entries_payment ON owner_entries(payment_id);
+-- custom rent plan (v1.166): the agency's own schedule for one lease; each row becomes a rent_charges row (gen_key plan:<id>) when it falls due
+CREATE TABLE IF NOT EXISTS rent_plan_items(
+  id INTEGER PRIMARY KEY, lease_id INTEGER NOT NULL REFERENCES leases(id) ON DELETE CASCADE, kind TEXT NOT NULL DEFAULT 'rent',
+  due_date TEXT NOT NULL, period_start TEXT, period_end TEXT, amount INTEGER NOT NULL, label TEXT, charge_id INTEGER, created_by INTEGER, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_rent_plan_lease ON rent_plan_items(lease_id, due_date);
 CREATE TABLE IF NOT EXISTS lease_raises(
   id INTEGER PRIMARY KEY, lease_id INTEGER NOT NULL REFERENCES leases(id) ON DELETE CASCADE, from_rent INTEGER NOT NULL, to_rent INTEGER NOT NULL,
   percent REAL NOT NULL, month TEXT NOT NULL, created_at TEXT NOT NULL);
