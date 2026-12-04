@@ -6,6 +6,13 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.170', date: '2026-12-04', title: 'Switch to something urgent without losing a half-filled form',
+    items: [
+      { text: 'Forms now keep what you typed as a draft while you work. Close the window, press Back, press the new minimize button or go to another screen (for example to add a lead that just called) and nothing is lost. A Drafts bar at the bottom of the screen lists your unfinished forms; press one to carry on, and the form says Draft restored.', where: 'Manual journal entry, receipt, expense voucher, new sale, add property, add lead/contact and new lease', guide: 'form-drafts' },
+      { text: 'Cancel on a form you have typed in now asks: Keep as draft or Discard. The draft is removed by itself once you save the record, and Discard draft clears it at any time.', where: 'Any of those forms', guide: 'form-drafts' },
+    ],
+  },
+  {
     version: 'v1.169', date: '2026-12-04', title: 'See what a record is linked to, and delete it with those records',
     items: [
       { text: 'When a contact, property or lease cannot be deleted because other records use it, a window now opens listing each one by name (sales, receipts, leases as tenant or owner, rent payments, allotment letters, estimates) with a link to open it, instead of a short message. You no longer need to search other modules to find what is holding it.', where: 'Contacts > open a contact > Delete contact; Properties > Delete; Rentals > open a lease > Delete', guide: 'delete-linked-records' },

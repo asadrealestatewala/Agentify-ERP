@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BackLink, Card, ConfirmDialog, Empty, Field, KV, Loading, Modal, PageHead, Stat, StatusBadge, Tabs, Toggle } from '../components/ui.jsx';
 import CustomerPicker from '../components/CustomerPicker.jsx';
+import { useDraftReopen, useFormDraft } from '../components/Drafts.jsx';
 import PropertyPicker from '../components/PropertyPicker.jsx';
 import { DocumentsPanel } from '../components/Uploaders.jsx';
 import { PORTIONS } from '../../../shared/rentPortions.js';
@@ -34,6 +35,7 @@ export default function RentalsOverview() {
   const { can } = useAuth();
   const { data, loading, reload } = useFetch('/api/rentals/overview');
   const [creating, setCreating] = useState(false);
+  useDraftReopen('lease-new', () => setCreating(true));
   if (loading && !data) return <Loading />;
   const d = data || {};
   return (
@@ -119,6 +121,7 @@ export function RentLeases() {
   const [q, setQ] = useState('');
   const { data, loading, reload } = useFetch('/api/rentals/leases', { status, q: q || undefined }, [status, q]);
   const [creating, setCreating] = useState(false);
+  useDraftReopen('lease-new', () => setCreating(true));
   return (
     <div className="stack">
       <PageHead title="Leases & tenants" sub="Every lease with its rent, balance and portal access.">
@@ -169,6 +172,8 @@ export function LeaseForm({ lease, onClose, onSaved }) {
   const { can } = useAuth();
   const [newProp, setNewProp] = useState(false);
   const [busy, setBusy] = useState(false);
+  const draft = useFormDraft({ id: 'lease-new', label: 'New lease', popup: true, enabled: !editing, value: { f, newRenter },
+    apply: (x) => { setSeeded(true); if (x.f) setF(x.f); setNewRenter(!!x.newRenter); } });
   const save = async () => {
     setBusy(true);
     try {
@@ -178,12 +183,13 @@ export function LeaseForm({ lease, onClose, onSaved }) {
       if (editing) for (const k of ['owner_name', 'agent_name', 'renter', 'email', 'whatsapp', 'phone']) delete body[k];
       const r = editing ? await api.put(`/api/rentals/leases/${lease.id}`, body) : await api.post('/api/rentals/leases', body);
       toast(editing ? 'Lease updated' : `Lease ${r.lease_no} created`, 'ok');
+      draft.clear();
       onSaved?.(r);
       if (!editing) nav(`/rentals/leases/${r.id}`);
     } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
   return (
-    <Modal title={editing ? `Edit ${lease.lease_no}` : 'New lease'} size="lg" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : editing ? 'Save lease' : 'Create lease'}</button></>}>
+    <Modal title={editing ? `Edit ${lease.lease_no}` : 'New lease'} size="lg" onClose={onClose} draft={draft} footer={<><button className="btn" onClick={() => draft.cancel(onClose)}>Cancel</button><button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : editing ? 'Save lease' : 'Create lease'}</button></>}>
       <div className="form-grid">
         {!editing && (newRenter ? <>
           <Field label="Tenant name" required><input className="input" value={f.renter_name || ''} onChange={set('renter_name')} /></Field>

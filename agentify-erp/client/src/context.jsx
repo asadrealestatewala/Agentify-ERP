@@ -1,6 +1,7 @@
 import { bindUser } from './fieldLocation.js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, setQueueOwner } from './api.js';
+import { setDraftOwner } from './drafts.js';
 import { onMainSite } from './boot.js';
 
 const AuthCtx = createContext(null);
@@ -54,6 +55,8 @@ export function AppProviders({ children }) {
   useEffect(() => { if (!onMainSite) refreshUser(); }, [refreshUser]);
   // offline queue: only the signed-in user's own saved actions are replayed
   useEffect(() => { setQueueOwner(user || null); }, [user?.id, user?.portal]);
+  // set while rendering, so a form opened straight from a link already finds its draft on the first render
+  useMemo(() => setDraftOwner(user || null), [user?.id, user?.portal]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const h = () => { setUser(null); setMeta(null); };
     window.addEventListener('erp:unauthorized', h);
