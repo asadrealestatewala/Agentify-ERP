@@ -332,8 +332,14 @@ r.post('/sso/exchange', loginLimiter, asyncH((req, res) => {
   if (!row) throw new HttpError(401, 'This sign-in expired. Try again.');
   const u = loadUser(row.user_id);
   if (!u || u.portal) throw new HttpError(401, 'This account cannot sign in this way.');
+  // from the main sign-in page (email + password checked there): the same steps as signing in here
+  if (row.provider === 'password') {
+    const full = get('SELECT * FROM users WHERE id=? AND active=1', u.id);
+    if (full?.must_change_password) return res.json({ must_change_password: true, change_token: signChangeToken(full) });
+  }
   if (u.totp_enabled) return res.json({ mfa_required: true, mfa_token: signMfaToken(u) });
-  audit(req, row.provider === 'signup' ? 'Signed in after creating the workspace' : 'Signed in with ' + row.provider, 'user', u.id, u.email);
+  if (row.provider === 'password' && needsEmailCode(req, u)) return askEmailCode(req, res, u);
+  audit(req, row.provider === 'signup' ? 'Signed in after creating the workspace' : row.provider === 'password' ? 'Signed in from the main sign-in page' : 'Signed in with ' + row.provider, 'user', u.id, u.email);
   finishLogin(req, res, u);
 }));
 
