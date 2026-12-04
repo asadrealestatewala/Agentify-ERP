@@ -6,10 +6,21 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
-    version: 'v1.177', date: '2026-12-04', title: 'Deposit words for each country on deals where you are the middleman',
+    version: 'v1.179', date: '2026-12-05', title: 'Deposit words for each country on deals where you are the middleman',
     items: [
       { text: 'Pakistan workspaces are unchanged: Token & Bayana, with CDA, transfer and government charges. Workspaces in other countries now see their own words on the same page: Holding deposit and Earnest money in the US, Holding and Exchange deposit in the UK, Booking and MOU deposit in the UAE, and Holding and Offer deposit in Canada.', where: 'Menu > Customers > Token & Bayana (or your country\'s name for it)', guide: 'brokerage-deals' },
       { text: 'The charges asked when a deal closes use the country\'s own fees too: Title & escrow, transfer tax and recording fees in the US; Land Registry, Stamp Duty and search fees in the UK; DLD transfer, trustee office and title deed fees in the UAE; land transfer tax, title registration and municipal fees in Canada.', where: 'Token & Bayana > open a deal > Close sale', guide: 'brokerage-deals' },
+    ],
+  },
+  {
+    version: 'v1.178', date: '2026-12-05', title: 'Rent agreements and agreements to sell, in English and Urdu',
+    items: [
+      { text: 'Prepare a tenancy agreement (kraya nama) from a lease. Owner, tenant, rent, due days, term, yearly increase, security deposit, notice period and the police registration clause are filled in for you; add the e-stamp details and two witnesses, then download it in English, Urdu or both, on your letterhead or laid out for e-stamp paper.', where: 'Rentals > Leases & tenants > a lease > Agreement', guide: 'agreements' },
+      { text: 'Prepare an agreement to sell from a Token & Bayana deal: seller, buyer, property, price, bayana received, balance, transfer deadline, what happens if the buyer backs out (bayana forfeited) or the seller refuses (pays double), transfer fee and taxes, and the seller\'s ten assurances.', where: 'Customers > Token & Bayana > a deal', guide: 'agreements' },
+      { text: 'Upload the signed copy to file it in Documents and lock the agreement. An unsigned agreement warns you before its e-stamp lapses.', where: 'Agreement tab or card', guide: 'agreements' },
+      { text: 'Already signed the agreement on government e-stamp paper? Press File existing agreement to upload its scan with the date and e-stamp number; it is kept in Documents and shown as signed. Deals now have their own Documents too (agreement, e-stamp paper, title documents, CNICs, transfer letter).', where: 'Agreement tab or card, and Customers > Token & Bayana > a deal > Documents', guide: 'agreements' },
+      { text: 'Deals now have a balance and transfer deadline with reminders 7, 3 and 1 days before and alerts after it passes, a checklist of the seller\'s assurances, and Refund / cancel asks who backed out. The deal list shows the deadline.', where: 'Customers > Token & Bayana', guide: 'agreements' },
+      { text: 'Leases now record the notice period and police registration (pending, submitted, registered) with the police station and receipt number; you are reminded while it is pending.', where: 'Rentals > a lease > Edit', guide: 'agreements' },
     ],
   },
   {

@@ -5,7 +5,7 @@ import { get, setSetting } from '../db.js';
 import { audit } from '../audit.js';
 import {
   chargeTypes, listDeals, dealSummary, assertDealAccess, createDeal, addDealMoney, confirmBayana, setDealSeller, cancelDeal, reopenDeal,
-  closeFigures, closeDeal, paySeller, directToSeller, payCharge, reverseDealEntry, dealSettings,
+  closeFigures, closeDeal, paySeller, directToSeller, payCharge, reverseDealEntry, dealSettings, saveDealTerms, SELLER_ASSURANCES,
 } from '../services/deals.js';
 
 /**
@@ -20,7 +20,7 @@ const access = (req) => { const d = get('SELECT * FROM deals WHERE id=?', id(req
 const out = (req) => dealSummary(id(req));
 
 r.get('/', can('sales', 'view'), asyncH((req, res) => res.json({ rows: listDeals(req.query, req.user), charge_types: chargeTypes() })));
-r.get('/meta', can('sales', 'view'), asyncH((req, res) => res.json({ charge_types: chargeTypes(), ...dealSettings(), can_edit_settings: hasPerm(req.user, 'settings', 'edit') })));
+r.get('/meta', can('sales', 'view'), asyncH((req, res) => res.json({ charge_types: chargeTypes(), assurances: SELLER_ASSURANCES, ...dealSettings(), can_edit_settings: hasPerm(req.user, 'settings', 'edit') })));
 r.put('/settings', can('settings', 'edit'), asyncH((req, res) => {
   const v = req.body?.commission_base;
   if (!['commission', 'price'].includes(v)) throw bad('Choose commission or price');
@@ -34,6 +34,7 @@ r.get('/:id(\\d+)', can('sales', 'view'), asyncH((req, res) => { access(req); re
 r.post('/:id(\\d+)/money', either('crm:edit', 'payments:create'), asyncH((req, res) => { access(req); addDealMoney(id(req), req.body || {}, req); res.json(out(req)); }));
 r.post('/:id(\\d+)/confirm', either('crm:edit', 'payments:create'), asyncH((req, res) => { access(req); confirmBayana(id(req), req.body || {}, req); res.json(out(req)); }));
 r.put('/:id(\\d+)/seller', either('crm:edit', 'payments:create'), asyncH((req, res) => { access(req); setDealSeller(id(req), req.body?.seller_contact_id, req); res.json(out(req)); }));
+r.put('/:id(\\d+)/terms', either('crm:edit', 'payments:create'), asyncH((req, res) => { access(req); saveDealTerms(id(req), req.body || {}, req); res.json(out(req)); }));
 r.post('/:id(\\d+)/cancel', can('payments', 'create'), asyncH((req, res) => { access(req); cancelDeal(id(req), req.body || {}, req); res.json(out(req)); }));
 r.post('/:id(\\d+)/reopen', can('payments', 'delete'), asyncH((req, res) => { access(req); reopenDeal(id(req), req.body?.reason, req); res.json(out(req)); }));
 r.post('/:id(\\d+)/close', can('sales', 'create'), asyncH((req, res) => { access(req); const o = closeDeal(id(req), req.body || {}, req); res.json({ ...out(req), portal: o.portal }); }));

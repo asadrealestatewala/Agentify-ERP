@@ -50,10 +50,10 @@ function emailNotification(userId, title, body, link) {
 }
 
 /** Notify every active user whose role has a permission. */
-export function notifyPerm(module, action, type, title, body, link) {
+export function notifyPerm(module, action, type, title, body, link, opts = {}) {
   const rows = all(`SELECT DISTINCT u.id FROM users u JOIN roles r ON r.id=u.role_id
     LEFT JOIN role_permissions p ON p.role_id=r.id AND p.module=? AND p.action=?
     WHERE u.active=1 AND r.portal=0 AND (r.name='Super Admin' OR p.role_id IS NOT NULL)`, module, action);
-  notify(rows.map((r) => r.id), type, title, body, link);
+  notify(rows.map((r) => r.id), type, title, body, link, opts);
 }
 export const userName = (id) => (id ? get('SELECT name FROM users WHERE id=?', id)?.name : null);

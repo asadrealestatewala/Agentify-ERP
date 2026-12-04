@@ -22,6 +22,7 @@ import { WHATSAPP_SCHEMA } from './whatsappSchema.js';
 import { RENTAL_SCHEMA } from './rentalSchema.js';
 import { DELETE_REQUEST_SCHEMA } from './deleteRequestSchema.js';
 import { DEAL_SCHEMA } from './dealSchema.js';
+import { AGREEMENT_SCHEMA } from './agreementSchema.js';
 import { BILL_SCHEMA } from './billSchema.js';
 import { now } from './util.js';
 import { als, currentContext, currentTenant } from './context.js';
@@ -47,7 +48,7 @@ export function openDb(file, tenant = null) {
   h.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
   handles.set(abs, h);
   try {
-    als.run({ tenant, db: h }, () => { db.exec(SCHEMA); db.exec(CONSTRUCTION_SCHEMA); db.exec(IDENTITY_SCHEMA); db.exec(MORTGAGE_SCHEMA); db.exec(DOCUMENTS_SCHEMA); db.exec(INTEGRATIONS_SCHEMA); db.exec(ONBOARDING_SCHEMA); db.exec(FIELD_SCHEMA); db.exec(GATEWAYS_SCHEMA); db.exec(EMAIL_SCHEMA); db.exec(LEAD_SCHEMA); db.exec(WHATSAPP_SCHEMA); db.exec(CREATIVE_SCHEMA); migrate(); db.exec(DEVELOPER_SCHEMA); db.exec(ALLOTMENT_SCHEMA); db.exec(RENTAL_SCHEMA); db.exec(DELETE_REQUEST_SCHEMA); db.exec(DEAL_SCHEMA); db.exec(BILL_SCHEMA); backfillIds(); try { syncRegionLookups(); } catch { /* lists are a convenience; never block opening the workspace */ } });
+    als.run({ tenant, db: h }, () => { db.exec(SCHEMA); db.exec(CONSTRUCTION_SCHEMA); db.exec(IDENTITY_SCHEMA); db.exec(MORTGAGE_SCHEMA); db.exec(DOCUMENTS_SCHEMA); db.exec(INTEGRATIONS_SCHEMA); db.exec(ONBOARDING_SCHEMA); db.exec(FIELD_SCHEMA); db.exec(GATEWAYS_SCHEMA); db.exec(EMAIL_SCHEMA); db.exec(LEAD_SCHEMA); db.exec(WHATSAPP_SCHEMA); db.exec(CREATIVE_SCHEMA); migrate(); db.exec(DEVELOPER_SCHEMA); db.exec(ALLOTMENT_SCHEMA); db.exec(RENTAL_SCHEMA); db.exec(DELETE_REQUEST_SCHEMA); db.exec(DEAL_SCHEMA); db.exec(AGREEMENT_SCHEMA); migrateAgreements(); db.exec(BILL_SCHEMA); backfillIds(); try { syncRegionLookups(); } catch { /* lists are a convenience; never block opening the workspace */ } });
   } catch (e) { handles.delete(abs); h.close(); throw e; }
   return h;
 }
@@ -80,6 +81,15 @@ export const db = new Proxy({}, {
 
 /** The current tenant's upload folder (the original install keeps the legacy root). */
 export const uploadDir = () => currentTenant()?.upload_dir || UPLOAD_DIR;
+
+/** Agreement fields on leases and deals (v1.178); runs after the lease and deal tables exist. */
+function migrateAgreements() {
+  const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all();
+  const addCol = (t, name, def) => { if (cols(t).length && !cols(t).some((c) => c.name === name)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${name} ${def}`); };
+  for (const [c, d] of [['notice_months', 'INTEGER'], ['police_status', 'TEXT'], ['police_station', 'TEXT'], ['police_ref', 'TEXT'], ['police_date', 'TEXT']]) addCol('leases', c, d);
+  for (const [c, d] of [['balance_due_date', 'TEXT'], ['title_reference', 'TEXT'], ['buyer_default', "TEXT NOT NULL DEFAULT 'forfeit'"], ['seller_default_multiple', 'REAL NOT NULL DEFAULT 2'],
+    ['costs_by', "TEXT NOT NULL DEFAULT 'buyer'"], ['assurances', 'TEXT'], ['default_by', 'TEXT']]) addCol('deals', c, d);
+}
 
 /** Bring databases created by earlier versions up to date (idempotent). */
 function migrate() {
