@@ -275,6 +275,7 @@ export function Commissions() {
   const { data, reload, loading } = useFetch('/api/commissions', f);
   const [paying, setPaying] = useState(null);
   const [open, setOpen] = useState(null);
+  const [del, setDel] = useState(null);
   const act = async (url, msg) => { try { await api.post(url); toast(msg, 'ok'); reload(); } catch (e) { toast(e.message, 'err'); } };
   return (
     <div>
@@ -299,7 +300,8 @@ export function Commissions() {
                 <td className="right nowrap">
                   {c.status === 'pending' && can('commissions', 'approve') && <button className="btn sm" onClick={() => act(`/api/commissions/${c.id}/approve`, 'Commission approved')}>Approve</button>}{' '}
                   {['approved', 'partially_paid'].includes(c.status) && can('accounting', 'create') && <button className="btn sm primary" onClick={() => setPaying(c)}>Pay</button>}{' '}
-                  {!['paid', 'cancelled'].includes(c.status) && c.paid_amount === 0 && can('commissions', 'approve') && <button className="btn sm ghost danger" onClick={() => act(`/api/commissions/${c.id}/cancel`, 'Cancelled')}>Cancel</button>}
+                  {!['paid', 'cancelled'].includes(c.status) && c.paid_amount === 0 && can('commissions', 'approve') && <button className="btn sm ghost danger" onClick={() => act(`/api/commissions/${c.id}/cancel`, 'Cancelled')}>Cancel</button>}{' '}
+                  {can('commissions', 'delete') && <button className="btn sm ghost danger" title="Delete this commission" aria-label={`Delete ${c.commission_no}`} onClick={() => setDel(c)}><Icon name="trash" size={14} /></button>}
                 </td></tr>))}</tbody></table>
             {!data?.rows.length && <Empty>No commissions yet.</Empty>}</div>
         )}
@@ -309,6 +311,12 @@ export function Commissions() {
           { name: 'method', label: 'Method', type: 'select', lookup: 'payment_method', allowEmpty: false }, { name: 'date', label: 'Date', type: 'date' }, { name: 'reference_no', label: 'Reference' }]}
         onClose={() => setPaying(null)} onSave={async (b) => { await api.post(`/api/commissions/${paying.id}/pay`, b); toast('Payment recorded', 'ok'); setPaying(null); reload(); }} />}
       {open && <CommissionModal c={open} onClose={() => setOpen(null)} />}
+      {del && <ConfirmDialog danger={!(del.paid_amount > 0)} title={`Delete commission ${del.commission_no}`} confirmLabel={del.paid_amount > 0 ? 'Close' : 'Delete commission'}
+        message={del.paid_amount > 0
+          ? `${money(del.paid_amount)} has already been paid to ${del.agent_name} on this commission, so it cannot be deleted. Payments stay in the books.`
+          : `The ${money(del.amount)} commission for ${del.agent_name} on sale ${del.sale_no} is removed, with its accounting entries, and cannot be brought back. The sale stays as it is.`}
+        onCancel={() => setDel(null)}
+        onConfirm={async () => { if (del.paid_amount > 0) { setDel(null); return; } try { await api.del(`/api/commissions/${del.id}`); toast(`${del.commission_no} deleted`, 'ok'); reload(); } catch (e) { toast(e.message, 'err'); } setDel(null); }} />}
     </div>
   );
 }

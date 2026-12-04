@@ -107,3 +107,24 @@ export function cancelCommission(id, req) {
     audit(req, 'Cancelled commission', 'commission', id, c.commission_no);
   });
 }
+
+/** Removes a commission entered by mistake (e.g. wrong agent or a test sale). It must have no payments: money paid to an
+ * agent stays in the books. Its approval journal (and a cancellation reversal, if any) is removed with it, so the
+ * accounts read as if it was never generated. The sale itself is not touched. */
+export function deleteCommission(id, req) {
+  return tx(() => {
+    const c = get('SELECT * FROM commissions WHERE id=?', id);
+    if (!c) throw bad('Commission not found');
+    const pays = get('SELECT COUNT(*) n, COALESCE(SUM(amount),0) total FROM commission_payments WHERE commission_id=?', id);
+    if (pays.n > 0 || c.paid_amount > 0) {
+      throw bad(`${c.commission_no} cannot be deleted because ${moneyText(pays.total || c.paid_amount)} has already been paid to the agent`
+        + `${pays.n ? ` (${pays.n} payment${pays.n === 1 ? '' : 's'})` : ''}. Payments stay in the books; you can keep it as a record.`);
+    }
+    const journals = all("SELECT id FROM journals WHERE ref_type='commission' AND ref_id=?", id).map((j) => j.id);
+    if (c.journal_id && !journals.includes(c.journal_id)) journals.push(c.journal_id);
+    for (const j of journals) { run('DELETE FROM journal_lines WHERE journal_id=?', j); run('DELETE FROM journals WHERE id=?', j); }
+    run('DELETE FROM commissions WHERE id=?', id);
+    audit(req, 'Deleted commission', 'commission', id, `${c.commission_no} ${curCode()} ${c.amount} (${c.status})`);
+    return { ok: true, commission_no: c.commission_no };
+  });
+}

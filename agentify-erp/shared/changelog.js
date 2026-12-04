@@ -6,6 +6,12 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.165', date: '2026-12-04', title: 'Delete a commission',
+    items: [
+      { text: 'Commissions entered by mistake (wrong agent, test sale) can now be deleted with the bin button on the Commissions list. The commission and its accounting entries are removed and the sale stays as it is. A commission that has already been paid to the agent cannot be deleted, and Agentify tells you how much was paid. Only roles allowed to delete commissions (workspace owners and admins by default) see the button.', where: 'Menu > Commissions' },
+    ],
+  },
+  {
     version: 'v1.164', date: '2026-12-04', title: 'Rental properties no longer need a sale price',
     items: [
       { text: 'When you add a property for rent, the price is no longer required. The Price section becomes "Rent & area" with an optional Monthly rent field (no discount, net price or installments). The rent agreed with each tenant is still set on the lease. Sale properties still need their total price.', where: 'Menu > Properties > Add property' },

@@ -17,7 +17,7 @@ import { scheduleFor } from '../services/schedule.js';
 import { letterDraft, lettersForSale, letterById, issueLetter, cancelLetter, sendLetterPdf, sendLettersPdf, verifyUrl, assertAllotmentEnabled, listLetters, bulkCandidates, bulkIssue, scansFor } from '../services/allotment.js';
 import { recordDeveloperPayment } from '../services/developerRebates.js';
 import { receivePayment, voidReceipt, customerLedger, ledgerTable, PAYMENT_TYPES, PAYMENT_METHODS } from '../services/payments.js';
-import { approveCommission, payCommission, cancelCommission } from '../services/commissions.js';
+import { approveCommission, payCommission, cancelCommission, deleteCommission } from '../services/commissions.js';
 
 const r = Router();
 
@@ -427,6 +427,7 @@ r.get('/commissions/:id(\\d+)', can('commissions', 'view'), asyncH((req, res) =>
 r.post('/commissions/:id(\\d+)/approve', can('commissions', 'approve'), asyncH((req, res) => { approveCommission(Number(req.params.id), req); res.json({ ok: true }); }));
 r.post('/commissions/:id(\\d+)/pay', can('accounting', 'create'), asyncH((req, res) => { payCommission(Number(req.params.id), req.body, req); res.json({ ok: true }); }));
 r.post('/commissions/:id(\\d+)/cancel', can('commissions', 'approve'), asyncH((req, res) => { cancelCommission(Number(req.params.id), req); res.json({ ok: true }); }));
+r.delete('/commissions/:id(\\d+)', can('commissions', 'delete'), asyncH((req, res) => res.json(deleteCommission(Number(req.params.id), req))));
 
 import { crud } from './helpers.js';
 import { Router as R2 } from 'express';
