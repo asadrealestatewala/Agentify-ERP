@@ -882,7 +882,7 @@ function Signup({ info }) {
     if (!f.accept_terms) { setErr('Please accept the Terms of Service and Privacy Policy'); return; }
     if (info.signup_email_code && !gWho && !proof) { setErr('Confirm your email address with the code we email you first'); return; }
     setBusy(true);
-    try { setDone(await api.post('/api/platform/signup', { ...f, email_proof: proof || undefined, google_token: gWho ? gToken : undefined, region: country.code, currency: country.currency, timezone: (country.timezones || []).includes(f.timezone) ? f.timezone : (country.timezones || [f.timezone])[0], language: f.language || null, sample_data: !!f.sample_data, product, analytics: attributionFields() })); } catch (x) { setErr(x.message); } finally { setBusy(false); }
+    try { setDone(await api.post('/api/platform/signup', { ...f, email_proof: proof || undefined, google_token: gWho ? gToken : undefined, region: country.code, currency: country.currency, timezone: (country.timezones || []).includes(f.timezone) ? f.timezone : (country.timezones || [f.timezone])[0], language: f.language || null, sample_data: !!f.sample_data, product, analytics: attributionFields() })); } catch (x) { setErr(x.message); window.scrollTo({ top: 0, behavior: 'smooth' }); } finally { setBusy(false); }
   };
   // straight into the new workspace, already signed in (the one-time code lasts two minutes, so do it now)
   const [unreachable, setUnreachable] = useState(false);
@@ -923,7 +923,7 @@ function Signup({ info }) {
       <div className="lsh"><h1 style={{ fontSize: 40 }}>Start free for {info.trial_days} days</h1><p>Pick real estate, construction or both. No card needed{info.one_trial_per_email ? ', one trial per owner email' : ''}. Your company gets its own private workspace.</p>
         <ul className="lperks"><li>No card to start</li><li>Your own private workspace and web address</li><li>Add your own domain later</li><li>Real estate + construction in one login</li></ul></div>
       <form className="lform" onSubmit={submit} style={{ maxWidth: 640 }}>
-        {err && <div className="lerr" role="alert">{err}</div>}
+        {err && <div className="lerr" role="alert">{err}{/sign in|already taken/i.test(err) && <> <Link to="/login">Sign in or find my workspace</Link></>}</div>}
         <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend style={{ fontWeight: 700, marginBottom: 4 }}>1. What do you need?</legend>
           <p className="lmini" style={{ margin: '0 0 10px' }}>Tick one, or both. Both run in the same workspace with one login, one team and one set of reports.</p>
           <div className="lchoose" role="group" aria-label="Products">
@@ -950,7 +950,7 @@ function Signup({ info }) {
         )}
         {gWho && <div className="lok" role="status" style={{ background: '#e6f5ea', color: '#166534', padding: '10px 14px', borderRadius: 10 }}>Signed in with Google as <b>{gWho.email}</b>. No password needed: you will sign in with Google.</div>}
         <label>Company name<input required value={f.company_name} onChange={(e) => { const v = e.target.value; setF((s) => ({ ...s, company_name: v, slug: slugTouched ? s.slug : slugify(v) })); }} autoComplete="organization" /></label>
-        <label>Workspace address<span className="lhint">{avail ? (avail.available ? `Available: ${f.slug}.${free ? info.free_sites.domain : info.base_domain}` : avail.reason) : 'Letters, digits and hyphens'}</span>
+        <label>Workspace address<span className="lhint" style={avail && !avail.available ? { color: '#b42318', fontWeight: 600 } : undefined}>{avail ? (avail.available ? `Available: ${f.slug}.${free ? info.free_sites.domain : info.base_domain}` : avail.reason) : 'Letters, digits and hyphens'}</span>
           <input required value={f.slug} onChange={(e) => { setSlugTouched(true); setF((s) => ({ ...s, slug: slugify(e.target.value) })); }} placeholder="your-company" aria-invalid={avail && !avail.available} /></label>
         <div className="lrow"><label>Your name<input required value={f.admin_name} onChange={set('admin_name')} autoComplete="name" /></label><label>Work email<input type="email" required value={f.admin_email} onChange={set('admin_email')} autoComplete="email" readOnly={!!gWho} /></label></div>
         {info.signup_email_code && !gWho && <EmailCodeStep email={f.admin_email} onProof={setProof} variant="landing" />}
@@ -967,7 +967,7 @@ function Signup({ info }) {
         {!country.open && <div className="lerr" role="status">Signups for {country.name} are not open yet. <Link to={`/contact?country=${country.code.toLowerCase()}`}>Join the waiting list</Link> and we will email you when they open.</div>}
         <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontWeight: 400 }}><input type="checkbox" checked={f.accept_terms} onChange={set('accept_terms')} style={{ width: 'auto', marginTop: 4 }} />
           <span>I agree to the <Link to="/legal/terms" target="_blank">Terms of Service</Link>, <Link to="/legal/subscription" target="_blank">Subscription Terms</Link> and <Link to="/legal/privacy" target="_blank">Privacy Policy</Link>.</span></label>
-        <button className="lbtn p" disabled={busy || !country.open || (avail && !avail.available)}>{busy ? 'Creating your workspace…' : free ? 'Create my free website' : `Start my ${info.trial_days}-day free trial`}</button>
+        <button className="lbtn p" disabled={busy || !country.open}>{busy ? 'Creating your workspace…' : free ? 'Create my free website' : `Start my ${info.trial_days}-day free trial`}</button>
         <p className="lmini" style={{ margin: 0, textAlign: 'center' }}>Already have one? <Link to="/login">Sign in</Link></p>
       </form>
     </div></section>
