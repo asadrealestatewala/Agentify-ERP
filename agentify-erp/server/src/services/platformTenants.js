@@ -91,6 +91,8 @@ export function expiryOf(t) {
   else if (st.status === 'trialing') { date = st.trial_ends_at; kind = 'trial'; }
   else if (st.status === 'pending') kind = 'pending';
   else if (st.status === 'past_due') { date = st.grace_until; kind = 'grace'; }
+  // a trial or paid period that has run out is locked: never label it "Paid"
+  else if (st.status === 'expired') { if (st.reason === 'trial_ended') { date = st.trial_ends_at; kind = 'trial'; } else { date = st.period_end || null; kind = 'ends'; } }
   else { date = st.period_end || null; kind = st.status === 'canceled' ? 'ends' : 'renews'; }
   const days = daysUntil(date);
   const level = t.is_legacy ? 'ok' : st.locked || t.status !== 'active' ? 'expired' : days == null ? 'ok' : days <= 3 ? 'urgent' : days <= 14 ? 'soon' : 'ok';

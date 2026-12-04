@@ -139,6 +139,8 @@ test('lifecycle job: reminders once, expiry without anyone signing in, writes bl
   const t = row('homesco');
   assert.equal(t.subscription_status, 'expired');
   assert.ok(platformDb().prepare("SELECT 1 FROM subscription_history WHERE tenant_id=? AND source='system' AND to_status='expired'").get(t.id));
+  const ex = (await op('GET', '/workspaces')).data.find((x) => x.slug === 'homesco').expiry;
+  assert.equal(ex.kind, 'trial', 'an ended trial shows as "Trial ended", not "Paid"'); assert.equal(ex.locked, true);
   const w = await re.post('/api/contacts', { full_name: 'After expiry', phone: '03001234012' });
   assert.equal(w.status, 402); assert.equal(w.data.code, 'billing_locked'); assert.equal(w.data.reason, 'trial_ended');
   assert.equal((await re.get('/api/contacts')).status, 200, 'data still readable');
