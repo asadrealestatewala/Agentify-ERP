@@ -9,6 +9,7 @@ import { api } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast, useUndoDelete } from '../context.jsx';
 import { KeptDialog } from '../components/DeleteLinks.jsx';
 import { ago, date, money } from '../format.js';
+import { useDraftReopen } from '../components/Drafts.jsx';
 import ContactForm from './ContactForm.jsx';
 
 export function useContactFilterFields() {
@@ -100,6 +101,7 @@ export default function Contacts({ type, title = 'Contacts' }) {
   const [applied, setApplied] = useState(null);
   const [selected, setSelected] = useState([]);
   const [adding, setAdding] = useState(sp.get('new') === '1');
+  useDraftReopen('contact-new', () => setAdding(true));
   const { hidden, remove } = useUndoDelete('contacts');
   const [kept, setKept] = useState(null);
   const [importing, setImporting] = useState(false);

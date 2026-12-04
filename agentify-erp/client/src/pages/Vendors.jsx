@@ -5,6 +5,7 @@ import DataTable, { ExportMenu, SearchBar, useTable, ViewsBar } from '../compone
 import Icon from '../components/Icon.jsx';
 import ResourcePage, { FormModal } from '../components/ResourcePage.jsx';
 import { DocumentsPanel } from '../components/Uploaders.jsx';
+import { DraftNotice, useFormDraft } from '../components/Drafts.jsx';
 import { BackLink, Card, Check, ConfirmDialog, CurrencyInput, DateRangeFilter, Empty, Field, KV, LedgerSummary, Loading, PageHead, Select, Stat, StatusBadge } from '../components/ui.jsx';
 import { api, download } from '../api.js';
 import { ExpensePreview } from '../components/VoucherPreview.jsx';
@@ -205,6 +206,8 @@ export function ExpenseForm() {
   const [mode, setMode] = useState('pay');
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const draft = useFormDraft({ id: `expense-new${sp.toString() ? `?${sp.toString()}` : ''}`, label: `Expense voucher${f.description ? ` · ${String(f.description).slice(0, 30)}` : ''}`,
+    value: { f, mode }, apply: (x) => { if (x.f) setF((cur) => ({ ...cur, ...x.f, asset: { ...cur.asset, ...(x.f.asset || {}) } })); if (x.mode) setMode(x.mode); } });
   useEffect(() => { api.get('/api/accounting/vendors', { limit: 500 }).then((r) => setVendors(r.rows)).catch(() => {}); }, []);
   useEffect(() => { api.get('/api/sales', { kind: 'construction', status: 'confirmed', limit: 300 }).then((r) => setContracts(r.rows)).catch(() => {}); }, []);
   const total = f.amount !== '' ? Number(f.amount) : Math.round((Number(f.quantity) || 0) * (Number(f.unit_cost) || 0));
@@ -222,14 +225,16 @@ export function ExpenseForm() {
       if (kind === 'credit') { body.is_credit = true; body.submit = true; }
       if (kind === 'draft') body.is_credit = f.is_credit;
       const r = await api.post('/api/accounting/expenses', body);
+      draft.clear();
       toast(kind === 'pay' ? 'Expense approved and paid' : 'Voucher saved', 'ok');
       nav(`/expenses/${r.id}`, { state: send && body.vendor_id ? { offer: kind === 'pay' ? 'paid' : 'send' } : kind === 'pay' && body.vendor_id ? { offer: 'paid' } : undefined });
     } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
   return (
-    <div style={{ maxWidth: 1240, margin: '0 auto' }}>
+    <div style={{ maxWidth: 1240, margin: '0 auto' }} {...draft.bind}>
       <BackLink to="/expenses">Expense vouchers</BackLink>
       <PageHead title="New expense voucher" sub="Approved expenses post to the project's financial position; credit purchases increase the vendor payable." />
+      <DraftNotice draft={draft} />
       <div className="form-split">
       <div>
       <Card>

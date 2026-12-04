@@ -163,6 +163,31 @@ export const GUIDES = {
     ],
     internal: ['POST /api/site-admin/ai-edit (services/siteAiEdit.js): Claude via services/anthropicGateway.js (platform key anthropic_api_key, models claude-sonnet-5-5 edit / claude-opus-5-5 redesign), gated by aiGate (feature website_ai), ledger provider anthropic. Output is cleaned: known blocks only, internal links, own-library pictures (asset:ID, gen:key), facts must appear in the owner message or site, contrast check on primary/dark. Pictures: POST /api/site-admin/ai-edit/picture (Gemini, feature creative_post, 3 credits, free backup via FreeLLMAPI). Favicon: config brand.favicon, applied in client/src/site/siteCore.jsx useTitle.'],
   },
+  'form-drafts': {
+    title: 'Switch to something urgent without losing a half-filled form (Drafts)', since: 'v1.170', module: 'Accounting',
+    who: 'Everyone who adds journal entries, receipts, expense vouchers, sales, properties, leads/contacts or leases',
+    keywords: ['draft', 'drafts', 'minimize', 'minimise', 'lost data', 'lost form', 'unsaved', 'switch window', 'closed by mistake', 'restore', 'discard draft', 'half filled', 'resume form', 'autosave'],
+    steps: [
+      'Start a form as usual, for example a manual journal entry, a receipt, an expense voucher, a new sale, a new property, a new lead or a new lease.',
+      'Something urgent comes up (a lead calls)? Press the minimize button (the line next to the X) at the top of the window, or simply close it, press Back or go to another screen. What you typed is kept as a draft on this device.',
+      'A Drafts bar appears at the bottom of the screen, for example "Drafts: Journal entry, Receipt · Ali Khan". Do the urgent work.',
+      'Press a draft in the bar to open the form again. It shows "Draft restored" and everything you typed is back.',
+      'Finish and save as usual. The draft is removed by itself once the record is saved.',
+      'Do not need it any more? Press Discard draft in the form, the small x on its chip in the Drafts bar (you can Undo for a few seconds), or Cancel and then Discard.',
+    ],
+    limits: [
+      'Drafts are kept in this browser or phone for the signed-in user only. They do not move to another device, and other people signing in on the same device do not see them.',
+      'A draft nobody opens for 14 days is removed. Up to 20 drafts are kept per person.',
+      'One draft per kind of form: opening a new journal entry while one is waiting brings that draft back (press Discard draft to start a blank one).',
+      'Photos chosen for a new property before saving are not kept in the draft; add them again after reopening it.',
+      'Editing an existing record is not kept as a draft (only new records), so an old draft can never overwrite newer saved details.',
+    ],
+    faq: [
+      { q: 'I pressed Cancel. Is my form gone?', a: 'If you had typed something, you are asked first: Keep as draft or Discard. Closing with X, Esc or Back always keeps it.' },
+      { q: 'Where did my draft go?', a: 'Look at the Drafts bar at the bottom of the screen (above the bottom tabs on a phone). It only shows on the device and login where you started the form.' },
+    ],
+    internal: ['Client only: client/src/drafts.js (localStorage key erp-form-drafts, owner staff|portal:<id>@<host>, 14-day expiry, max 20) and components/Drafts.jsx (useFormDraft, useDraftReopen, DraftsBar). Modal/Drawer take a draft prop (Minimize button, close keeps the draft). Pop-up forms reopen via ?draft=<id> (journal-new, contact-new, lease-new); page forms (receipt-new, sale-new, expense-new, property-new) keyed by their query string.'],
+  },
   'delete-linked-records': {
     title: 'Delete a record that other records use (see what it is linked to)', since: 'v1.169', module: 'Contacts',
     who: 'Anyone whose role can edit or delete contacts, properties or leases; only the workspace owner (the top role) deletes with the linked records',

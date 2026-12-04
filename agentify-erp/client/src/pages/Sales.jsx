@@ -12,6 +12,7 @@ import { date, money, todayPK, getRegion } from '../format.js';
 import { celebrate } from '../celebrate.js';
 import { PaymentFields, emptyPayment } from './Receipts.jsx';
 import CustomerPicker from '../components/CustomerPicker.jsx';
+import { DraftNotice, useFormDraft } from '../components/Drafts.jsx';
 import PropertyPicker from '../components/PropertyPicker.jsx';
 import ChecklistCard from '../components/ChecklistCard.jsx';
 import AllotmentLetters from '../components/AllotmentLetters.jsx';
@@ -141,9 +142,12 @@ export function SaleForm() {
       if (!isHouse && h.enabled) body.construction = { project_id: h.project_id, title: h.title, sale_price: h.sale_price, discount: h.discount, booking_amount: h.booking_amount, installment_amount: h.installment_amount || undefined };
       if (collect && can('payments', 'create') && Number(f.booking_amount) > 0) body.collect_booking = { account_id: pay.account_id, method: pay.method, bank: pay.bank, txn_id: pay.txn_id, cheque_no: pay.cheque_no, reference_no: pay.reference_no };
       const created = await api.post('/api/sales', body);
-      setDone(created); celebrate();
+      draft.clear(); setDone(created); celebrate();
     } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
+  const draft = useFormDraft({ id: `sale-new${sp.toString() ? `?${sp.toString()}` : ''}`, label: `${isHouse ? 'Construction contract' : 'Sale'}${contact?.full_name ? ` · ${contact.full_name}` : ''}`,
+    value: { mode, f, h, collect, pay },
+    apply: (x) => { if (x.mode) setMode(x.mode); if (x.f) setF((cur) => ({ ...cur, ...x.f })); if (x.h) setH((cur) => ({ ...cur, ...x.h })); setCollect(!!x.collect); if (x.pay) setPay((cur) => ({ ...cur, ...x.pay })); } });
 
   if (done) {
     const many = done.sales?.length > 1;
@@ -163,9 +167,10 @@ export function SaleForm() {
   }
 
   return (
-    <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+    <div style={{ maxWidth: 1100, margin: '0 auto' }} {...draft.bind}>
       <BackLink to="/sales">Sales</BackLink>
       <PageHead title={isHouse ? 'New construction contract' : 'New property sale'} sub="Creates the contract, payment schedule, receivable ledger and agent commission in one step — nothing is entered twice." />
+      <DraftNotice draft={draft} />
       {(canBuild || isHouse) && <div className="top-tabs">
         <button className={`chip ${!isHouse ? 'active' : ''}`} onClick={() => setMode('property')}>Property sale (plot / house / shop)</button>
         <button className={`chip ${isHouse ? 'active' : ''}`} onClick={() => setMode('construction')}>Construction contract (house building)</button>

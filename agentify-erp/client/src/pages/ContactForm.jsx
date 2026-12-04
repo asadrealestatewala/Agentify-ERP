@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { useAuth, useLookups, useToast } from '../context.jsx';
 import { getRegion } from '../format.js';
 import { checkField } from '../validate.js';
+import { useFormDraft } from '../components/Drafts.jsx';
 
 const GENDERS = ['Male', 'Female', 'Other'];
 const PRIORITIES = ['Low', 'Medium', 'High'];
@@ -23,8 +24,11 @@ function Section({ title, children }) {
   return <div><div className="section-title" style={{ marginTop: 4 }}>{title}</div><div className="form-grid">{children}</div></div>;
 }
 
-/** Add / edit contact drawer. `initial` carries an existing contact when editing. */
-export default function ContactForm({ initial, onClose, onSaved }) {
+/**
+ * Add / edit contact drawer. `initial` carries an existing contact when editing. A new contact is kept as a draft while
+ * typed (closing or switching away keeps it in the Drafts bar); `draftable={false}` for the quick add inside another form.
+ */
+export default function ContactForm({ initial, onClose, onSaved, draftable = true }) {
   const { agents, managers, projects, stages, list, customFields } = useLookups();
   const { user } = useAuth();
   const toast = useToast();
@@ -40,6 +44,7 @@ export default function ContactForm({ initial, onClose, onSaved }) {
   const [props, setProps] = useState([]);
   const set = (k, v) => { setErr(''); setF((x) => ({ ...x, [k]: v })); };
   const cfs = customFields.filter((c) => c.entity === 'contact');
+  const draft = useFormDraft({ id: 'contact-new', label: 'New lead / contact', popup: true, enabled: draftable && !editing, value: f, apply: (x) => setF((cur) => ({ ...cur, ...x })) });
 
   useEffect(() => {
     api.get('/api/properties', { limit: 300, project_id: f.project_id || undefined }).then((r) => setProps(r.rows)).catch(() => {});
@@ -55,6 +60,7 @@ export default function ContactForm({ initial, onClose, onSaved }) {
       const body = { ...f, budget: f.budget === '' ? null : f.budget, force };
       const saved = editing ? await api.put(`/api/contacts/${initial.id}`, body) : await api.post('/api/contacts', body);
       toast(editing ? 'Contact updated' : 'Contact created', 'ok');
+      draft.clear();
       onSaved(saved);
     } catch (e) { setErr(e.message); if (e.data?.duplicate_id) setDup((d) => (d?.id === e.data.duplicate_id ? d : { id: e.data.duplicate_id, full_name: e.data.duplicate_name || 'existing contact', matched: e.data.duplicate_matched, mine: true })); else if (e.data?.duplicate_hidden) setDup({ id: null, mine: false }); } finally { setBusy(false); }
   };
@@ -70,8 +76,8 @@ export default function ContactForm({ initial, onClose, onSaved }) {
   };
 
   return (
-    <Drawer title={editing ? 'Edit contact' : 'Add contact'} size="lg" onClose={onClose}
-      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy} onClick={submit}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Create contact'}</button></>}>
+    <Drawer title={editing ? 'Edit contact' : 'Add contact'} size="lg" onClose={onClose} draft={draft}
+      footer={<><button className="btn" onClick={() => draft.cancel(onClose)}>Cancel</button><button className="btn primary" disabled={busy} onClick={submit}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Create contact'}</button></>}>
       <form className="stack" onSubmit={submit}>
         {err && <div className="alert err">{err}</div>}
         {dup && (dup.id ? <div className="alert warn">{dup.full_name || 'A contact'} already has the same {(dup.matched || []).map((m) => `${m.label.toLowerCase()} (${m.value})`).join(' and ') || 'phone/email/CNIC'}. <Link to={`/contacts/${dup.id}`} target="_blank">Open {dup.full_name || 'that contact'}</Link>, change the number, or save this as a separate lead.{' '}<button type="button" className="btn sm" disabled={busy} onClick={() => save(true)}>Save anyway</button></div> : <div className="alert warn">This phone / email / CNIC is already registered with another agent, so it can’t be added again. Ask your sales manager.</div>)}
