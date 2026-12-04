@@ -244,9 +244,51 @@ export function CustomFields() {
   );
 }
 
+/** Who can be credited with a sale and earn commission, plus role and personal rates. Only the Super Admin can change it. */
+function CommissionEarners() {
+  const toast = useToast();
+  const { reload: reloadMeta } = useMeta();
+  const { data, reload } = useFetch('/api/commission-settings');
+  const [f, setF] = useState(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { if (data) setF({ seller_roles: data.seller_roles, role_rates: { ...data.role_rates }, person_rates: { ...data.person_rates } }); }, [data]);
+  if (!data || !f) return <Loading />;
+  const ro = !data.can_edit;
+  const all = f.seller_roles === '*';
+  const allowed = (role) => all || f.seller_roles.includes(role);
+  const toggleRole = (role) => setF((x) => ({ ...x, seller_roles: x.seller_roles.includes(role) ? x.seller_roles.filter((r) => r !== role) : [...x.seller_roles, role] }));
+  const setRate = (k, id, v) => setF((x) => ({ ...x, [k]: { ...x[k], [id]: v } }));
+  const people = data.staff.filter((u) => u.active && allowed(u.role));
+  const save = async () => {
+    setSaving(true);
+    try { await api.put('/api/commission-settings', f); toast('Commission settings saved', 'ok'); reload(); reloadMeta(); } catch (e) { toast(e.message, 'err'); } finally { setSaving(false); }
+  };
+  return (
+    <div data-tour="commission-earners">
+      <Card title="Who earns commission" actions={!ro && <button className="btn primary sm" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save'}</button>}>
+        <p className="muted" style={{ marginTop: 0 }}>Choose which staff can be picked as the seller on a new sale. A personal rate beats the role rate, and both beat the rules below and the default %. Leave a rate empty to use the rules.{ro && ' Only the Super Admin can change these settings.'}</p>
+        <Toggle value={all} onChange={(v) => !ro && setF((x) => ({ ...x, seller_roles: v ? '*' : ['Sales Agent'] }))} label="All staff can be credited with sales" />
+        <div className="table-wrap" style={{ marginTop: 12 }}><table className="t"><thead><tr><th>Role</th><th>Can sell</th><th className="num">Role rate %</th></tr></thead>
+          <tbody>{data.roles.map((role) => (
+            <tr key={role}><td>{role}</td>
+              <td><input type="checkbox" aria-label={`${role} can sell`} checked={allowed(role)} disabled={ro || all} onChange={() => toggleRole(role)} /></td>
+              <td className="num"><input className="input" style={{ width: 90 }} type="number" min="0" max="100" step="0.01" aria-label={`${role} rate`} placeholder="Rules" value={f.role_rates[role] ?? ''} disabled={ro || !allowed(role)} onChange={(e) => setRate('role_rates', role, e.target.value)} /></td></tr>
+          ))}</tbody></table></div>
+        <h4 style={{ margin: '16px 0 6px' }}>Personal rates</h4>
+        {people.length ? <div className="table-wrap"><table className="t"><thead><tr><th>Person</th><th>Role</th><th className="num">Personal rate %</th></tr></thead>
+          <tbody>{people.map((u) => (
+            <tr key={u.id}><td>{u.name}</td><td>{u.role}</td>
+              <td className="num"><input className="input" style={{ width: 90 }} type="number" min="0" max="100" step="0.01" aria-label={`${u.name} rate`} placeholder={f.role_rates[u.role] !== undefined && f.role_rates[u.role] !== '' ? `${f.role_rates[u.role]} (role)` : 'Rules'} value={f.person_rates[u.id] ?? ''} disabled={ro} onChange={(e) => setRate('person_rates', u.id, e.target.value)} /></td></tr>
+          ))}</tbody></table></div> : <p className="muted">No active staff in the roles above.</p>}
+      </Card>
+    </div>
+  );
+}
+
 export function CommissionRules() {
   const { projects, list } = useLookups();
   return (
+    <div className="stack">
     <ResourcePage title="Commission rules" sub="Most specific rule wins: property → project → property type → general. Falls back to the default % in System settings." endpoint="/api/commission-rules" module="settings" noun="rule" tableId="comm-rules"
       fields={[{ name: 'name', label: 'Rule name', required: true }, { name: 'type', label: 'Type', type: 'select', options: [{ value: 'percentage', label: 'Percentage of sale' }, { value: 'fixed', label: 'Fixed amount' }, { value: 'tier', label: 'Tier-based (by sale value)' }], allowEmpty: false },
         { name: 'value', label: `Value (% or ${cur()})`, type: 'number', hint: 'For tier rules this is the fallback %' }, { name: 'project_id', label: 'Only for project', type: 'select', number: true, options: projects.map((p) => ({ value: p.id, label: p.name })) }, { name: 'sale_kind', label: 'Only for', type: 'select', options: [{ value: 'property', label: 'Property sales' }, { value: 'construction', label: 'Construction contracts' }], placeholder: 'All sales' }, { name: 'property_type', label: 'Only for property type', type: 'select', lookup: 'property_type' },
@@ -255,6 +297,8 @@ export function CommissionRules() {
       transformSave={(f) => ({ name: f.name, type: f.type, value: Number(f.value) || 0, project_id: f.project_id || null, property_type: f.property_type || null, sale_kind: f.sale_kind || null, active: f.active ? 1 : 0,
         tiers: f.type === 'tier' ? String(f.tiersText || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [min, max, rate] = l.split(':'); return { min: Number(min), max: max === '' ? null : Number(max), rate: Number(rate) }; }) : [] })}
       columns={[{ key: 'name', label: 'Rule', render: (r) => <b>{r.name}</b> }, { key: 'type', label: 'Type' }, { key: 'value', label: 'Value', render: (r) => (r.type === 'fixed' ? money(r.value) : `${r.value}%`) }, { key: 'project_id', label: 'Scope', render: (r) => [r.sale_kind && (r.sale_kind === 'construction' ? 'Construction' : 'Property'), projects.find((p) => p.id === r.project_id)?.name || r.property_type].filter(Boolean).join(' · ') || 'All sales' }, { key: 'active', label: 'Status', render: (r) => <StatusBadge status={r.active ? 'active' : 'inactive'} /> }]} />
+    <CommissionEarners />
+    </div>
   );
 }
 

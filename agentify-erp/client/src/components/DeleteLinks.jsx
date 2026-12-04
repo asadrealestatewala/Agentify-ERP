@@ -1,4 +1,4 @@
-// "What is it linked to?" (v1.168). Opens when a contact, property or lease cannot be deleted on its own: lists each
+// "What is it linked to?" (v1.169). Opens when a contact, property or lease cannot be deleted on its own: lists each
 // linked record by name with a link, says what deleting it would do, and offers the Super Admin "Delete these too"
 // (type the name to confirm). Anyone else can send a delete request to the Super Admin from the same window.
 import { useEffect, useState } from 'react';

@@ -1,4 +1,4 @@
-// "What is this linked to?" for a blocked delete, and the Super Admin's "delete these too" (v1.168).
+// "What is this linked to?" for a blocked delete, and the Super Admin's "delete these too" (v1.169).
 //
 // A contact, property or lease that other records point at cannot simply be deleted: the database keeps those links.
 // inspect() lists every linked record by name with a link and says what deleting it would do. forceDelete() is for the

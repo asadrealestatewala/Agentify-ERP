@@ -1,4 +1,4 @@
-// Settings > Delete Requests (v1.168). The Super Admin sees every waiting request with exactly what the record is
+// Settings > Delete Requests (v1.169). The Super Admin sees every waiting request with exactly what the record is
 // linked to today, and approves (deletes it together with those records) or rejects with a reason. Everyone else sees
 // the requests they sent and can withdraw a waiting one.
 import { useState } from 'react';

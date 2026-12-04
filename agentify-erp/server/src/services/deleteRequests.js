@@ -1,4 +1,4 @@
-// Delete requests (v1.168). Anyone who can edit or delete in an area, but is not the Super Admin, can ask for a
+// Delete requests (v1.169). Anyone who can edit or delete in an area, but is not the Super Admin, can ask for a
 // record that is linked to other records to be deleted. The Super Admin gets a notification, opens Settings > Delete
 // Requests, sees exactly what is linked and either approves (deleteLinks.forceDelete runs, with all its accounting
 // safeguards) or rejects with a reason. The person who asked is told either way. Everything is audit-logged.

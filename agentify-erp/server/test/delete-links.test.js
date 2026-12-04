@@ -1,4 +1,4 @@
-// v1.168: a blocked delete shows what the record is linked to. The Super Admin can delete it together with those
+// v1.169: a blocked delete shows what the record is linked to. The Super Admin can delete it together with those
 // records (money reversed or refused, books stay balanced, audit-logged); anyone else sends a delete request that the
 // Super Admin approves or rejects.
 import { test, before, after } from 'node:test';

@@ -84,6 +84,31 @@ export const GUIDES = {
     ],
     internal: ['services/emailDeliverability.js checkDomainHealth (DNS via node:dns, injectable with setDnsResolver), sendingRates from email_queue (committed, 30 d). Options PUT /api/email/domains/:id/options -> emailSenders.setDomainOptions -> provider.updateDomain (Resend PATCH /domains/:id open_tracking/click_tracking).'],
   },
+  'commission-earners': {
+    title: 'Let any staff member earn commission on a sale', since: 'v1.168', module: 'Commissions',
+    who: 'Workspaces where managers, finance staff, admins or the owner also sell. Only the workspace owner can change the settings; anyone who can view settings can see them.',
+    keywords: ['commission', 'seller', 'sold by', 'sales manager', 'finance manager', 'admin', 'super admin', 'staff sales', 'personal rate', 'role rate', 'who earns commission', 'credit sale'],
+    steps: [
+      'Open Menu > Settings > Commission Rules and scroll to Who earns commission.',
+      'Switch on All staff can be credited with sales, or tick only the roles that sell (for example Sales Agent, Sales Manager, Finance Manager, Admin).',
+      'Optional: enter a Role rate % for a whole role, for example 1% for every Finance Manager.',
+      'Optional: under Personal rates, enter a % for one person. A personal rate beats the role rate.',
+      'Press Save. On a new sale, the Sold by list now shows everyone you allowed, and the commission uses their rate.',
+      'Approve and pay the commission as usual on Menu > Commissions or through the payslip.',
+    ],
+    limits: [
+      'Leave a rate empty to use your commission rules and the default %. A personal or role rate applies to every sale by that person, whatever the project.',
+      'Rates only apply to new sales. Commissions already generated keep their amount.',
+      'Nobody can approve their own commission, except the workspace owner.',
+      'One sale has one seller. Splitting a sale between two sellers is not available yet.',
+    ],
+    faq: [
+      { q: 'Our sales manager is not in the Sold by list.', a: 'Ask the workspace owner to tick the Sales Manager role (or switch on All staff) under Settings > Commission Rules > Who earns commission.' },
+      { q: 'Which rate is used?', a: 'First the person\'s own rate, then their role\'s rate, then the most specific commission rule (property, project, property type), then the default % in System settings.' },
+      { q: 'Why is my own commission refused?', a: 'To keep payouts honest, someone else with approval rights, or the workspace owner, must sign off a commission you earned.' },
+    ],
+    internal: ['v1.168 settings rows commission_seller_roles (\'*\' or JSON role names; unset = Sales Agent only), commission_role_rates (JSON {role: pct}), commission_person_rates (JSON {userId: pct}). GET/PUT /api/commission-settings (PUT Super Admin only, saveCommissionSettings). generateCommission uses sellerRate() before pickRule; rate_type person|role. createSale refuses an explicit agent_id whose role is not allowed unless it is the contact\'s own agent. approveCommission refuses agent_id === req.user.id unless Super Admin. /meta returns commission_sellers; client lookups.sellers. /api/agents lists allowed roles plus anyone with sales or commissions. Rates hidden from own_scope users in /meta.'],
+  },
   'partner-certificate': {
     title: 'Agentify Partner Network certificate and badges', since: 'v1.134', module: 'Plan & billing',
     who: 'Paying workspaces; the owner or a staff member who can edit settings gets the certificate, anyone who can view settings can download it',
@@ -139,7 +164,7 @@ export const GUIDES = {
     internal: ['POST /api/site-admin/ai-edit (services/siteAiEdit.js): Claude via services/anthropicGateway.js (platform key anthropic_api_key, models claude-sonnet-5-5 edit / claude-opus-5-5 redesign), gated by aiGate (feature website_ai), ledger provider anthropic. Output is cleaned: known blocks only, internal links, own-library pictures (asset:ID, gen:key), facts must appear in the owner message or site, contrast check on primary/dark. Pictures: POST /api/site-admin/ai-edit/picture (Gemini, feature creative_post, 3 credits, free backup via FreeLLMAPI). Favicon: config brand.favicon, applied in client/src/site/siteCore.jsx useTitle.'],
   },
   'delete-linked-records': {
-    title: 'Delete a record that other records use (see what it is linked to)', since: 'v1.168', module: 'Contacts',
+    title: 'Delete a record that other records use (see what it is linked to)', since: 'v1.169', module: 'Contacts',
     who: 'Anyone whose role can edit or delete contacts, properties or leases; only the workspace owner (the top role) deletes with the linked records',
     keywords: ['delete', 'cannot delete', 'linked', 'linked to', 'kept because', 'delete contact', 'delete customer', 'delete tenant', 'delete owner', 'delete property', 'delete lease', 'deletion', 'ask to delete', 'force delete'],
     steps: [

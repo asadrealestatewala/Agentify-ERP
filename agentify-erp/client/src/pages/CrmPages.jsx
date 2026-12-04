@@ -270,7 +270,7 @@ export function AgentDetail() {
 export function Commissions() {
   const { can, user } = useAuth();
   const toast = useToast();
-  const { agents, treasury } = useLookups();
+  const { sellers, users, treasury } = useLookups();
   const [f, setF] = useState({ status: '', agent_id: '' });
   const { data, reload, loading } = useFetch('/api/commissions', f);
   const [paying, setPaying] = useState(null);
@@ -290,13 +290,13 @@ export function Commissions() {
       <Card flush>
         <div className="toolbar">
           <div style={{ width: 170 }}><Select value={f.status} onChange={(v) => setF({ ...f, status: v })} placeholder="All statuses" options={['pending', 'approved', 'partially_paid', 'paid', 'cancelled'].map((s) => ({ value: s, label: s.replace('_', ' ') }))} /></div>
-          {can('commissions', 'approve') && <div style={{ width: 190 }}><Select value={f.agent_id} onChange={(v) => setF({ ...f, agent_id: v })} placeholder="All agents" options={agents.map((a) => ({ value: a.id, label: a.name }))} /></div>}
+          {can('commissions', 'approve') && <div style={{ width: 190 }}><Select value={f.agent_id} onChange={(v) => setF({ ...f, agent_id: v })} placeholder="All sellers" options={(users.length ? users : sellers).map((a) => ({ value: a.id, label: a.name }))} /></div>}
         </div>
         {loading && !data ? <Loading /> : (
-          <div className="table-wrap"><table className="t"><thead><tr><th>Commission</th><th>Agent</th><th>Customer</th><th>Property</th><th>Sale</th><th className="num">Sale value</th><th>Rule</th><th className="num">Commission</th><th className="num">Paid</th><th>Status</th><th /></tr></thead>
+          <div className="table-wrap"><table className="t"><thead><tr><th>Commission</th><th>Seller</th><th>Customer</th><th>Property</th><th>Sale</th><th className="num">Sale value</th><th>Rule</th><th className="num">Commission</th><th className="num">Paid</th><th>Status</th><th /></tr></thead>
             <tbody>{data?.rows.map((c) => (
               <tr key={c.id}><td><a href="#o" onClick={(e) => { e.preventDefault(); setOpen(c); }}>{c.commission_no}</a></td><td>{c.agent_name}</td><td>{c.customer_name}</td><td>{c.property_title}</td><td><Link to={`/sales/${c.sale_id}`}>{c.sale_no}</Link></td>
-                <td className="num mono">{money(c.base_amount)}</td><td>{c.rate_type === 'fixed' ? 'Fixed' : `${c.rate_value}%`}</td><td className="num mono">{money(c.amount)}</td><td className="num mono">{money(c.paid_amount)}</td><td><StatusBadge status={c.status} /></td>
+                <td className="num mono">{money(c.base_amount)}</td><td>{c.rate_type === 'fixed' ? 'Fixed' : `${c.rate_value}%`}{c.rate_type === 'person' ? ' (personal)' : c.rate_type === 'role' ? ' (role)' : ''}</td><td className="num mono">{money(c.amount)}</td><td className="num mono">{money(c.paid_amount)}</td><td><StatusBadge status={c.status} /></td>
                 <td className="right nowrap">
                   {c.status === 'pending' && can('commissions', 'approve') && <button className="btn sm" onClick={() => act(`/api/commissions/${c.id}/approve`, 'Commission approved')}>Approve</button>}{' '}
                   {['approved', 'partially_paid'].includes(c.status) && can('accounting', 'create') && <button className="btn sm primary" onClick={() => setPaying(c)}>Pay</button>}{' '}

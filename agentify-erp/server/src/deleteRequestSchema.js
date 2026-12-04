@@ -1,4 +1,4 @@
-// Delete requests (v1.168): someone who may not delete a linked record asks the workspace Super Admin, who approves
+// Delete requests (v1.169): someone who may not delete a linked record asks the workspace Super Admin, who approves
 // (the record and what is linked to it are deleted, see services/deleteLinks.js) or rejects with a reason.
 export const DELETE_REQUEST_SCHEMA = `
 CREATE TABLE IF NOT EXISTS delete_requests(
