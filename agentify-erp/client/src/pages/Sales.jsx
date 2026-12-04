@@ -23,7 +23,7 @@ export function SaleList({ kind }) {
   const canBuild = kinds.construction !== false;
   const { can } = useAuth();
   const nav = useNavigate();
-  const { projects, agents } = useLookups();
+  const { projects, sellers } = useLookups();
   const t = useTable('/api/sales', { filters: { kind }, viewsKey: `sales-${kind || 'all'}` });
   const construction = kind === 'construction';
   return (
@@ -36,7 +36,7 @@ export function SaleList({ kind }) {
         <div className="toolbar"><SearchBar value={t.q} onChange={t.setQ} placeholder="Search sale, customer, plot, contract…" />
           {!kind && canBuild && <div style={{ width: 150 }}><Select value={t.extra.kind || ''} onChange={(v) => t.setFilter({ kind: v })} placeholder="All types" options={[{ value: 'property', label: 'Property sales' }, { value: 'construction', label: 'Construction contracts' }]} /></div>}
           <div style={{ width: 170 }}><Select value={t.extra.project_id || ''} onChange={(v) => t.setFilter({ project_id: v })} placeholder="All projects" options={projects.map((p) => ({ value: p.id, label: p.name }))} /></div>
-          {can('sales', 'approve') && <div style={{ width: 170 }}><Select value={t.extra.agent_id || ''} onChange={(v) => t.setFilter({ agent_id: v })} placeholder="All agents" options={agents.map((p) => ({ value: p.id, label: p.name }))} /></div>}
+          {can('sales', 'approve') && <div style={{ width: 170 }}><Select value={t.extra.agent_id || ''} onChange={(v) => t.setFilter({ agent_id: v })} placeholder="All sellers" options={sellers.map((p) => ({ value: p.id, label: p.name }))} /></div>}
           <div style={{ width: 150 }}><Select value={t.extra.status || ''} onChange={(v) => t.setFilter({ status: v })} placeholder="Active sales" options={[{ value: 'cancelled', label: 'Cancelled only' }, { value: 'all', label: 'Active and cancelled' }]} /></div>
           <div className="grow" /><ExportMenu url="/api/sales" params={t.params} name="sales" module="sales" /></div>
         <ViewsBar t={t} />
@@ -69,7 +69,7 @@ export function SaleForm() {
   const nav = useNavigate();
   const toast = useToast();
   const { can, user } = useAuth();
-  const { agents, projects, treasury } = useLookups();
+  const { sellers, users, projects, treasury } = useLookups();
   const canBuild = (useFetch('/api/billing/status').data?.project_kinds || {}).construction !== false;
   const constructionProjects = projects.filter((p) => p.kind === 'construction');
   const [mode, setMode] = useState(sp.get('type') === 'construction' ? 'construction' : 'property');
@@ -186,7 +186,7 @@ export function SaleForm() {
                 </Field>
               </>)}
               <Field label="Sale date"><input className="input" type="date" value={f.sale_date} onChange={(e) => set('sale_date', e.target.value)} /></Field>
-              <Field label="Sales agent (earns the commission)"><Select value={f.agent_id} onChange={(v) => set('agent_id', v ? Number(v) : '')} options={agents.map((a) => ({ value: a.id, label: a.name }))} disabled={user.own_scope} placeholder="No agent (no commission)" /></Field>
+              <Field label="Sold by (earns the commission)" hint="Any staff member the Super Admin allows under Commission Rules"><Select value={f.agent_id} onChange={(v) => set('agent_id', v ? Number(v) : '')} options={(f.agent_id && !sellers.some((a) => a.id === f.agent_id) ? [...sellers, users.find((u) => u.id === f.agent_id) || { id: f.agent_id, name: user.id === f.agent_id ? user.name : 'Lead owner' }] : sellers).map((a) => ({ value: a.id, label: a.role ? `${a.name} · ${a.role}` : a.name }))} disabled={user.own_scope} placeholder="No seller (no commission)" /></Field>
             </div>
           </Card>
           <Card title={isHouse ? 'Contract value' : 'Pricing'}>

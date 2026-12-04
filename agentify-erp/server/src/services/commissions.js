@@ -1,9 +1,80 @@
-import { get, all, run, tx, nextNo, getSetting } from '../db.js';
+import { get, all, run, tx, nextNo, getSetting, setSetting } from '../db.js';
 import { now, today, bad, int, jparse, moneyText, curCode } from '../util.js';
 import { postJournal, assertFunds, assertTreasury } from './accounting.js';
 import { audit, activity, notify } from '../audit.js';
 
 export const COMMISSION_STATUS = ['pending', 'approved', 'partially_paid', 'paid', 'cancelled'];
+
+/* ---- Who can earn commission, and personal / role rates (set by the workspace Super Admin)
+ * commission_seller_roles: '*' (all staff) or a JSON list of role names. Unset = Sales Agent only (the old behaviour).
+ * commission_role_rates:   JSON { "Role name": percent }
+ * commission_person_rates: JSON { "userId": percent }
+ * A person's rate beats their role's rate, which beats the commission rules and the default %. */
+const DEFAULT_SELLER_ROLES = ['Sales Agent'];
+const pctOk = (v) => v !== '' && v != null && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100;
+
+export function sellerRoles() {
+  const raw = getSetting('commission_seller_roles', '');
+  if (raw === '*') return '*';
+  const list = jparse(raw, null);
+  return Array.isArray(list) ? list : DEFAULT_SELLER_ROLES;
+}
+export const isSellerRole = (role, roles = sellerRoles()) => roles === '*' || roles.includes(role);
+
+export function commissionSettings() {
+  const rates = (k) => { const o = jparse(getSetting(k, ''), {}); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; };
+  return { seller_roles: sellerRoles(), role_rates: rates('commission_role_rates'), person_rates: rates('commission_person_rates') };
+}
+
+export function saveCommissionSettings(inp, req) {
+  if (req.user.role !== 'Super Admin') throw bad('Only the Super Admin can change who earns commission and their rates');
+  const roleNames = all('SELECT name FROM roles WHERE portal=0').map((r) => r.name);
+  const out = {};
+  if (inp.seller_roles !== undefined) {
+    if (inp.seller_roles === '*') out.seller_roles = '*';
+    else {
+      if (!Array.isArray(inp.seller_roles)) throw bad('Choose which roles can be credited with a sale');
+      const list = [...new Set(inp.seller_roles.map(String))];
+      const unknown = list.filter((n) => !roleNames.includes(n));
+      if (unknown.length) throw bad(`Unknown role: ${unknown.join(', ')}`);
+      if (!list.length) throw bad('Pick at least one role, or choose all staff');
+      out.seller_roles = list;
+    }
+    setSetting('commission_seller_roles', out.seller_roles === '*' ? '*' : JSON.stringify(out.seller_roles));
+  }
+  if (inp.role_rates !== undefined) {
+    const clean = {};
+    for (const [k, v] of Object.entries(inp.role_rates || {})) {
+      if (v === '' || v == null) continue;
+      if (!roleNames.includes(k)) throw bad(`Unknown role: ${k}`);
+      if (!pctOk(v)) throw bad(`The rate for ${k} must be between 0 and 100%`);
+      clean[k] = Number(v);
+    }
+    setSetting('commission_role_rates', JSON.stringify(clean));
+  }
+  if (inp.person_rates !== undefined) {
+    const clean = {};
+    for (const [k, v] of Object.entries(inp.person_rates || {})) {
+      if (v === '' || v == null) continue;
+      const u = get('SELECT u.id, u.name FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND r.portal=0', Number(k));
+      if (!u) throw bad('One of the people with a personal rate is not a staff user');
+      if (!pctOk(v)) throw bad(`The rate for ${u.name} must be between 0 and 100%`);
+      clean[u.id] = Number(v);
+    }
+    setSetting('commission_person_rates', JSON.stringify(clean));
+  }
+  audit(req, 'Updated commission settings', 'settings', null, Object.keys(out).concat(['role_rates', 'person_rates'].filter((k) => inp[k] !== undefined)).join(', '));
+  return commissionSettings();
+}
+
+/** Personal or role rate for this seller, if the Super Admin set one. */
+export function sellerRate(agentId) {
+  const { role_rates: rr, person_rates: pr } = commissionSettings();
+  if (pctOk(pr[agentId])) return { type: 'person', value: Number(pr[agentId]) };
+  const role = get('SELECT r.name FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=?', agentId)?.name;
+  if (role && pctOk(rr[role])) return { type: 'role', value: Number(rr[role]) };
+  return null;
+}
 
 /** Most specific active rule wins: property > project > property type > general. */
 export function pickRule(sale, property) {
@@ -40,8 +111,9 @@ export function generateCommission(saleId, user) {
   if (!sale || sale.status !== 'confirmed' || !sale.agent_id) return null;
   if (get("SELECT id FROM commissions WHERE sale_id=? AND status<>'cancelled'", saleId)) return null;
   const property = sale.property_id ? get('SELECT * FROM properties WHERE id=?', sale.property_id) : null;
-  const rule = pickRule(sale, property);
-  const c = computeCommission(rule, sale.net_price);
+  const own = sellerRate(sale.agent_id);
+  const rule = own ? null : pickRule(sale, property);
+  const c = own ? { ...own, amount: Math.round((sale.net_price * own.value) / 100) } : computeCommission(rule, sale.net_price);
   const no = nextNo('CM', 'CM');
   const r = run(`INSERT INTO commissions(commission_no,sale_id,agent_id,contact_id,property_id,project_id,base_amount,rule_id,rate_type,rate_value,amount,status,created_at)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, no, saleId, sale.agent_id, sale.contact_id, sale.property_id, sale.project_id,
@@ -57,6 +129,7 @@ export function approveCommission(id, req) {
     const c = get('SELECT * FROM commissions WHERE id=?', id);
     if (!c) throw bad('Commission not found');
     if (c.status !== 'pending') throw bad(`Only pending commissions can be approved (current: ${c.status})`);
+    if (c.agent_id === req.user.id && req.user.role !== 'Super Admin') throw bad('You cannot approve your own commission. Ask another approver or the Super Admin.');
     const jid = postJournal({
       memo: `Commission ${c.commission_no} approved`, refType: 'commission', refId: id, projectId: c.project_id, userId: req.user.id,
       lines: [{ account: '5700', debit: c.amount }, { account: '2300', credit: c.amount, contactId: c.contact_id, saleId: c.sale_id }],

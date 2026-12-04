@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { all, get, getSetting } from '../db.js';
 import { can, ownerId, requireStaff } from '../rbac.js';
+import { sellerRoles } from '../services/commissions.js';
 import { asyncH, forbidden, notFound, jparse, today, dateRange } from '../util.js';
 
 const r = Router();
@@ -36,8 +37,13 @@ export function agentStats(agentId, from = '1900-01-01', to = '2999-12-31') {
 r.get('/', can('crm', 'view'), asyncH((req, res) => {
   const o = ownerId(req);
   const { from, to } = dateRange(req.query.range, req.query.from, req.query.to);
+  // everyone who can be credited with sales (Commission Rules > Who earns commission), plus anyone who already has sales
+  const roles = sellerRoles();
+  const roleSql = roles === '*' ? '1=1' : roles.length ? `r.name IN (${roles.map(() => '?').join(',')})` : '0=1';
+  const roleArgs = roles === '*' ? [] : roles;
   const agents = all(`SELECT u.id,u.name,u.email,u.phone,u.active,e.emp_code,e.designation,e.hire_date FROM users u JOIN roles r ON r.id=u.role_id LEFT JOIN employees e ON e.user_id=u.id
-    WHERE r.name='Sales Agent' ${o ? 'AND u.id=' + o : ''} ORDER BY u.name`);
+    WHERE r.portal=0 AND (${roleSql} OR EXISTS(SELECT 1 FROM sales s WHERE s.agent_id=u.id AND s.status='confirmed') OR EXISTS(SELECT 1 FROM commissions cm WHERE cm.agent_id=u.id AND cm.status<>'cancelled'))
+    ${o ? 'AND u.id=' + o : ''} ORDER BY u.name`, ...roleArgs);
   const rows = agents.map((a) => ({ ...a, ...agentStats(a.id, from, to) })).sort((x, y) => y.sales_value - x.sales_value || y.converted_leads - x.converted_leads);
   rows.forEach((x, i) => { x.rank = i + 1; });
   res.json({ rows, targets: tierFor(0).levels });
