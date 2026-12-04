@@ -76,6 +76,7 @@ export const SCREENS = [
   { "section": "Accounting", "label": "Chart of Accounts", "path": "/accounting/coa" }, 
   { "section": "Accounting", "label": "Receipt Vouchers", "path": "/receipts" }, 
   { "section": "Accounting", "label": "Expense Vouchers", "path": "/expenses" }, 
+  { "section": "Accounting", "label": "Recurring Bills", "path": "/accounting/bills" }, 
   { "section": "Accounting", "label": "Asset Library", "path": "/assets" }, 
   { "section": "Accounting", "label": "Income Statement", "path": "/accounting/income-statement" }, 
   { "section": "Accounting", "label": "Balance Sheet", "path": "/accounting/balance-sheet" }, 

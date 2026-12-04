@@ -9,6 +9,7 @@ import { Card, ConfirmDialog, DateRangeFilter, Empty, Field, Loading, Modal, Pag
 import { api, download } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast, useUndoDelete } from '../context.jsx';
 import { date, money, todayPK } from '../format.js';
+import { BillsDueCard } from './Bills.jsx';
 
 const TYPE_ORDER = ['asset', 'liability', 'equity', 'income', 'expense'];
 const TYPE_LABEL = { asset: 'Assets', liability: 'Liabilities', equity: 'Equity', income: 'Income', expense: 'Expenses' };
@@ -38,8 +39,9 @@ export function AccountingDashboard() {
             </Card>
             <Card title="Expenses by account"><DonutChart data={income.data.expense.map((e) => ({ name: e.name, value: e.balance }))} /></Card>
           </div>
+          <div style={{ marginTop: 14 }}><BillsDueCard /></div>
           <div className="row wrap" style={{ marginTop: 14 }}>
-            <Link className="btn" to="/receipts/new">New receipt</Link><Link className="btn" to="/expenses/new">New expense voucher</Link><Link className="btn" to="/accounting/treasury">Transfer funds</Link><Link className="btn" to="/accounting/journals">Journal entries</Link><Link className="btn" to="/reports/Financial">Financial reports</Link>
+            <Link className="btn" to="/receipts/new">New receipt</Link><Link className="btn" to="/expenses/new">New expense voucher</Link><Link className="btn" to="/accounting/bills">Recurring bills</Link><Link className="btn" to="/accounting/treasury">Transfer funds</Link><Link className="btn" to="/accounting/journals">Journal entries</Link><Link className="btn" to="/reports/Financial">Financial reports</Link>
           </div>
         </>
       )}
