@@ -5,7 +5,7 @@ import Icon from '../components/Icon.jsx';
 import { InstallmentTable, SaleLedgerSummary } from '../components/SaleBits.jsx';
 import { ScheduleManager } from '../components/Schedule.jsx';
 import { DocumentsPanel } from '../components/Uploaders.jsx';
-import { BackLink, Card, ConfirmDialog, CurrencyInput, Field, KV, Loading, PageHead, ProgressBar, Select, StatusBadge, Tabs } from '../components/ui.jsx';
+import { BackLink, Card, ConfirmDialog, CurrencyInput, Field, KV, Loading, Modal, PageHead, ProgressBar, Select, StatusBadge, Tabs } from '../components/ui.jsx';
 import { api } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast } from '../context.jsx';
 import { date, money, todayPK, getRegion } from '../format.js';
@@ -270,6 +270,7 @@ export function SaleDetail() {
   const allotOn = useFetch('/api/billing/status').data?.allotment_letters === true;
   const [cancel, setCancel] = useState(false);
   const [purge, setPurge] = useState(false);
+  const [seller, setSeller] = useState(false);
   const nav = useNavigate();
   const tab = sp.get('tab') || 'plan';
   const setTab = (t) => setSp({ tab: t }, { replace: true });
@@ -286,6 +287,7 @@ export function SaleDetail() {
         sub={<span>{s.property_id && !construction ? <Link to={`/properties/${s.property_id}`}>{s.property_title}</Link> : s.property_title} · <Link to={`/contacts/${s.contact_id}`}>{s.customer_name}</Link>{s.project_name && <> · <Link to={`/projects/${s.project_id}`}>{s.project_name}</Link></>}{s.deal_id ? <> · <Link to={`/sales/deals/${s.deal_id}`}>brokerage deal (token, bayana, seller)</Link></> : null}{construction && s.property_id && <> · plot <Link to={`/properties/${s.property_id}`}>{s.plot_no || 'view'}</Link></>}</span>}>
         {s.status === 'confirmed' && (b ? b.outstanding : s.outstanding) > 0 && can('payments', 'create') && <Link className="btn primary" to={`/receipts/new?contact=${s.contact_id}&sale=${s.id}`}>{b ? 'Receive combined payment' : 'Record payment'}</Link>}
         {can('customers', 'view') && !user.own_scope && <Link className="btn" to={`/customers/${s.contact_id}/statement?sale=${s.id}`}><Icon name="print" size={14} />Statement</Link>}
+        {s.status === 'confirmed' && can('sales', 'edit') && can('commissions', 'approve') && !user.own_scope && <button className="btn" data-tour="sale-change-seller" onClick={() => setSeller(true)}><Icon name="users" size={14} />Change seller</button>}
         {s.status === 'confirmed' && can('sales', 'delete') && <button className="btn danger" onClick={() => setCancel(true)}>Cancel {construction ? 'contract' : 'sale'}</button>}
         {s.status === 'cancelled' && user?.isSuper && !(s.paid_amount > 0) && <button className="btn danger" data-tour="sale-delete" onClick={() => setPurge(true)}>Delete permanently</button>}
       </PageHead>
@@ -344,10 +346,53 @@ export function SaleDetail() {
       </Card>
       {cancel && <ConfirmDialog danger reason title={`Cancel this ${construction ? 'contract' : 'sale'}`} confirmLabel="Cancel" message="Commission is cancelled and the receivable is reversed; a property returns to Available. Sales with valid receipts must have them voided or refunded first."
         onCancel={() => setCancel(false)} onConfirm={async (reason) => { try { await api.post(`/api/sales/${s.id}/cancel`, { reason }); toast('Cancelled', 'ok'); setCancel(false); reload(); } catch (e) { toast(e.message, 'err'); setCancel(false); } }} />}
+      {seller && <ChangeSellerDialog sale={s} commission={data.commission} onClose={() => setSeller(false)} onDone={() => { setSeller(false); reload(); }} />}
       {purge && <ConfirmDialog danger title={`Delete ${s.sale_no} permanently`} confirmLabel="Delete permanently"
         message="For test or wrongly entered sales that never took money. The sale, its payment plan, commission, allotment letters and accounting entries are removed and cannot be brought back. The plot, project and customer stay; you can delete them afterwards."
         onCancel={() => setPurge(false)} onConfirm={async () => { try { await api.del(`/api/sales/${s.id}`); toast(`${s.sale_no} deleted`, 'ok'); setPurge(false); nav(construction ? '/sales/construction' : '/sales'); } catch (e) { toast(e.message, 'err'); setPurge(false); } }} />}
     </div>
+  );
+}
+
+/** Give a closed sale to another seller (e.g. the sales manager who really closed it). The commission follows. */
+function ChangeSellerDialog({ sale, commission, onClose, onDone }) {
+  const { sellers } = useLookups();
+  const { user } = useAuth();
+  const toast = useToast();
+  const [agent, setAgent] = useState('');
+  const [reason, setReason] = useState('');
+  const [moveLead, setMoveLead] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const list = sellers.filter((a) => a.id !== sale.agent_id);
+  const c = commission;
+  const paid = c && c.paid_amount > 0;
+  const what = !c ? 'This sale has no commission yet. A new pending commission is made for the new seller.'
+    : paid ? `${c.commission_no} has already paid ${money(c.paid_amount)} to ${sale.agent_name || 'the current seller'}, so the seller cannot be changed.${user.isSuper ? ' Delete that commission first under Commissions (this reverses the payment), then come back.' : ' Ask the Super Admin.'}`
+      : `${c.commission_no} (${money(c.amount)}, ${c.status}) is cancelled${c.status === 'approved' ? ' and its accounting entry reversed' : ''}, and a new pending commission is made for the new seller at their own rate, for another approver to approve.`;
+  const save = async () => {
+    setBusy(true); setErr('');
+    try {
+      const r = await api.post(`/api/sales/${sale.id}/agent`, { agent_id: Number(agent), reason, move_lead: moveLead });
+      toast(`${r.sale_no} is now credited to ${r.to}${r.new_commission ? ` (${r.new_commission.commission_no} pending)` : ''}`, 'ok');
+      onDone();
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <Modal title={`Change who sold ${sale.sale_no}`} size="sm" onClose={onClose}
+      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || paid || !agent || reason.trim().length < 3} onClick={save}>Change seller</button></>}>
+      <div className="stack">
+        <div>Sold by now: <b>{sale.agent_name || 'No seller'}</b></div>
+        <Field label="New seller (earns the commission)" required hint="Pick yourself to take the sale. Only roles allowed under Settings > Commission Rules are listed.">
+          <Select value={agent} onChange={setAgent} placeholder="Choose a seller" options={list.map((a) => ({ value: a.id, label: `${a.id === user.id ? `${a.name} (me)` : a.name}${a.role ? ` · ${a.role}` : ''}` }))} />
+        </Field>
+        <Field label="Reason" required><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Closed by the sales manager in the final meeting" /></Field>
+        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={moveLead} onChange={(e) => setMoveLead(e.target.checked)} />Also make them the sales agent on {sale.customer_name}</label>
+        <div className={`alert ${paid ? 'err' : 'warn'}`}>{what}</div>
+        <div className="faint" style={{ fontSize: 11.5 }}>Both sellers are notified. The change, the reason and who made it are kept in the lead history and the audit log.</div>
+        {err && <div className="alert err">{err}</div>}
+      </div>
+    </Modal>
   );
 }
 

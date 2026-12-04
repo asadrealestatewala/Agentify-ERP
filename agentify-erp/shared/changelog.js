@@ -6,6 +6,13 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.175', date: '2026-12-04', title: 'Give a closed sale to another seller, or take it yourself',
+    items: [
+      { text: 'Sales managers and admins can now press Change seller on a sale to credit it to someone else, or to themselves. Write a reason; both sellers are told and the change is kept in the lead history and audit log.', where: 'Customers > Sales & Bookings > open a sale > Change seller', guide: 'change-sale-seller' },
+      { text: 'The commission follows the seller: an unpaid commission is cancelled (an approved one is reversed in the accounts) and a new pending commission is made for the new seller at their rate. A commission already paid is not moved.', where: 'Menu > Commissions', guide: 'change-sale-seller' },
+    ],
+  },
+  {
     version: 'v1.174', date: '2026-12-04', title: 'Recurring bills with reminders before they are due',
     items: [
       { text: 'New Recurring Bills page. Add each bill you pay again and again once: internet, electricity, gas, water, SIM and mobile packages, groceries, software or rent you pay, with who you pay, the amount (or "changes every time") and the day it is due, for example the 1st, the 5th or the last day of the month. It can repeat every month, every few months, every 3 months, every year or every week, with a start date and an optional end date or number of times.', where: 'Accounting > Recurring Bills', guide: 'recurring-bills' },
