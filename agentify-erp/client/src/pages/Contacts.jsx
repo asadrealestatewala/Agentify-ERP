@@ -192,7 +192,7 @@ export default function Contacts({ type, title = 'Contacts' }) {
       {importing && <ImportModal onClose={() => setImporting(false)} onDone={t.reload} />}
       {saving && <SaveListModal rules={draft.rules} logic={draft.logic} onClose={() => setSaving(false)} onSaved={(l) => { setSaving(false); lists.reload(); setApplied(null); setSp({ list: l.id }); }} />}
       {bulk && <BulkModal bulk={bulk} stages={stages} agents={agents} onClose={() => setBulk(null)} onRun={runBulk} />}
-      {confirmDel && <ConfirmDialog danger title="Delete contacts" message={`Delete ${selected.length} selected contact(s)? Contacts with sales are skipped.`} confirmLabel="Delete" onCancel={() => setConfirmDel(false)} onConfirm={async () => { const ids = selected; setConfirmDel(false); setSelected([]); remove(ids, `${ids.length} contact(s) deleted`, () => api.post('/api/contacts/bulk', { ids, action: 'delete' }), { onDone: () => t.reload() }); }} />}
+      {confirmDel && <ConfirmDialog danger title="Delete contacts" message={`Delete ${selected.length} selected contact(s)? Contacts linked to sales, receipts, leases, rent or allotment letters are kept.`} confirmLabel="Delete" onCancel={() => setConfirmDel(false)} onConfirm={async () => { const ids = selected; setConfirmDel(false); setSelected([]); remove(ids, `${ids.length} contact(s) deleted`, async () => { const r = await api.post('/api/contacts/bulk', { ids, action: 'delete' }); if (r.skipped) toast(r.note); }, { onDone: () => t.reload() }); }} />}
       {renaming && <RenameModal list={renaming} onClose={() => setRenaming(null)} onDone={() => { setRenaming(null); lists.reload(); }} />}
     </div>
   );

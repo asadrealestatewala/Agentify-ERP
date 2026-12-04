@@ -212,16 +212,42 @@ export function updateContact(id, body, req) {
 }
 r.put('/contacts/:id(\\d+)', can('crm', 'edit'), asyncH((req, res) => res.json(updateContact(Number(req.params.id), req.body, req))));
 
+// Records that point at a contact and must keep it (money, leases, letters). Deleting the contact under them broke
+// the database's links and showed "Internal server error"; now the delete is refused with a clear reason.
+const CONTACT_LINKS = [
+  ['sales', 'contact_id', 'sale', 'sales'], ['receipts', 'contact_id', 'receipt', 'receipts'],
+  ['leases', 'contact_id', 'lease as tenant', 'leases as tenant'], ['leases', 'owner_contact_id', 'lease as owner', 'leases as owner'],
+  ['rent_payments', 'contact_id', 'rent payment', 'rent payments'], ['owner_entries', 'owner_contact_id', 'owner account entry', 'owner account entries'],
+  ['allotment_letters', 'contact_id', 'allotment letter', 'allotment letters'], ['sale_bundles', 'contact_id', 'sale bundle', 'sale bundles'],
+  ['con_estimates', 'contact_id', 'estimate', 'estimates'],
+];
+function contactLinks(id) {
+  const out = [];
+  for (const [t, col, one, many] of CONTACT_LINKS) {
+    let n = 0;
+    try { n = get(`SELECT COUNT(*) n FROM ${t} WHERE ${col}=?`, id)?.n || 0; } catch { /* table not in this workspace yet */ }
+    if (n) out.push(`${n} ${n === 1 ? one : many}`);
+  }
+  return out;
+}
+const joinLinks = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0]);
+/** Delete a contact with its own timeline (activities, notes, tasks); call inside tx() after checking contactLinks. */
+function removeContact(id) {
+  for (const t of ['activities', 'notes', 'tasks']) run(`DELETE FROM ${t} WHERE ${t === 'activities' ? 'contact_id' : "entity_type='contact' AND entity_id"}=?`, id);
+  // the customer portal login made for this contact goes too: switched off, signed out and unlinked (the user row may be referenced by logs)
+  run('UPDATE users SET active=0, token_version=token_version+1, contact_id=NULL, email=NULL, phone=NULL WHERE contact_id=? AND role_id IN (SELECT id FROM roles WHERE portal=1)', id);
+  run('DELETE FROM contacts WHERE id=?', id);
+}
+
 r.delete('/contacts/:id(\\d+)', can('crm', 'delete'), asyncH((req, res) => {
   const c = get('SELECT * FROM contacts WHERE id=?', req.params.id);
   assertContactAccess(req, c);
-  if (get('SELECT 1 FROM sales WHERE contact_id=?', c.id) || get('SELECT 1 FROM receipts WHERE contact_id=?', c.id)) throw bad('This contact has sales/receipts and cannot be deleted');
-  tx(() => {
-    for (const t of ['activities', 'notes', 'tasks']) run(`DELETE FROM ${t} WHERE ${t === 'activities' ? 'contact_id' : "entity_type='contact' AND entity_id"}=?`, c.id);
-    // the customer portal login made for this contact goes too: switched off, signed out and unlinked (the user row may be referenced by logs)
-    run('UPDATE users SET active=0, token_version=token_version+1, contact_id=NULL, email=NULL, phone=NULL WHERE contact_id=? AND role_id IN (SELECT id FROM roles WHERE portal=1)', c.id);
-    run('DELETE FROM contacts WHERE id=?', c.id);
-  });
+  const links = contactLinks(c.id);
+  if (links.length) throw bad(`${c.full_name} is linked to ${joinLinks(links)}, so this contact cannot be deleted. Those records need the contact for their history and accounts. Keep the contact, or remove those records first.`);
+  try { tx(() => removeContact(c.id)); } catch (e) {
+    if (/FOREIGN KEY/i.test(e.message || '')) throw bad(`${c.full_name} is still linked to other records, so this contact cannot be deleted. Keep the contact, or remove those records first.`);
+    throw e;
+  }
   audit(req, 'Deleted contact', 'contact', c.id, c.full_name);
   res.json({ ok: true });
 }));
@@ -229,7 +255,7 @@ r.delete('/contacts/:id(\\d+)', can('crm', 'delete'), asyncH((req, res) => {
 r.post('/contacts/bulk', can('crm', 'edit'), asyncH((req, res) => {
   const { ids, action, value } = req.body;
   if (!Array.isArray(ids) || !ids.length) throw bad('Select at least one contact');
-  let n = 0;
+  let n = 0, skipped = 0;
   tx(() => {
     for (const id of ids) {
       const c = get('SELECT * FROM contacts WHERE id=?', id);
@@ -245,13 +271,13 @@ r.post('/contacts/bulk', can('crm', 'edit'), asyncH((req, res) => {
         activity(id, req.user, `Tag ${action === 'add_tag' ? 'added' : 'removed'}`, { next: String(value) }); n++;
       } else if (action === 'delete') {
         if (!hasPerm(req.user, 'crm', 'delete')) throw forbidden();
-        if (get('SELECT 1 FROM sales WHERE contact_id=?', id)) continue;
-        run('DELETE FROM activities WHERE contact_id=?', id); run('DELETE FROM contacts WHERE id=?', id); n++;
+        if (contactLinks(id).length) { skipped++; continue; }
+        removeContact(id); n++;
       } else throw bad('Unknown bulk action');
     }
   });
   audit(req, `Bulk ${action}`, 'contact', null, `${n} contacts`);
-  res.json({ updated: n });
+  res.json({ updated: n, ...(skipped ? { skipped, note: `${skipped} contact${skipped === 1 ? ' was' : 's were'} kept because they are linked to sales, receipts, leases or other records.` } : {}) });
 }));
 
 r.post('/contacts/import', can('crm', 'create'), asyncH((req, res) => {

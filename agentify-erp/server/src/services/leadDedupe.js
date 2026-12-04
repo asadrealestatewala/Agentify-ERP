@@ -65,6 +65,8 @@ export function mergeContacts(keptId, mergedId, user) {
       if (t === 'contacts') continue;
       const cols = columns(t);
       if (cols.includes('contact_id')) { const r = db.prepare(`UPDATE OR IGNORE ${t} SET contact_id=? WHERE contact_id=?`).run(keptId, mergedId); if (r.changes) moved[t] = r.changes; }
+      // leases and owner accounts point at the owner through owner_contact_id
+      if (cols.includes('owner_contact_id')) { const r = db.prepare(`UPDATE OR IGNORE ${t} SET owner_contact_id=? WHERE owner_contact_id=?`).run(keptId, mergedId); if (r.changes) moved[t] = (moved[t] || 0) + r.changes; }
       if (cols.includes('entity_type') && cols.includes('entity_id')) { const r = db.prepare(`UPDATE OR IGNORE ${t} SET entity_id=? WHERE entity_type='contact' AND entity_id=?`).run(keptId, mergedId); if (r.changes) moved[`${t}`] = (moved[t] || 0) + r.changes; }
     }
     // rows that would collide with a unique key stay on the merged contact: drop them with it
