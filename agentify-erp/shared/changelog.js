@@ -6,6 +6,12 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.164', date: '2026-12-04', title: 'Rental properties no longer need a sale price',
+    items: [
+      { text: 'When you add a property for rent, the price is no longer required. The Price section becomes "Rent & area" with an optional Monthly rent field (no discount, net price or installments). The rent agreed with each tenant is still set on the lease. Sale properties still need their total price.', where: 'Menu > Properties > Add property' },
+    ],
+  },
+  {
     version: 'v1.162', date: '2026-12-04', title: 'Clear reason when a contact cannot be deleted',
     items: [
       { text: 'Deleting a contact who is a tenant or owner on a lease, or has rent payments, owner account entries, allotment letters or estimates, showed "Internal server error". Agentify now keeps the contact and tells you what it is linked to, because those records need it for their history and accounts. Contacts with nothing linked delete as before, and Delete on several selected contacts removes the others and tells you how many were kept.', where: 'Menu > Contacts' },
