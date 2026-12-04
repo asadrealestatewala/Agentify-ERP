@@ -201,6 +201,16 @@ r.put('/:id(\\d+)', can('properties', 'edit'), asyncH((req, res) => {
   res.json(present(get(`${BASE} WHERE p.id=?`, p.id)));
 }));
 
+/** Leases and allotment letters that point at a property (sales are checked separately), named so people can find them. */
+function propertyBlockers(id) {
+  const out = [];
+  const leases = all("SELECT l.lease_no, c.full_name FROM leases l LEFT JOIN contacts c ON c.id=l.contact_id WHERE l.property_id=? ORDER BY l.id LIMIT 6", id);
+  if (leases.length) out.push(`${leases.length === 1 ? 'lease' : 'leases'} ${leases.map((l) => `${l.lease_no}${l.full_name ? ` (${l.full_name})` : ''}`).join(', ')}`);
+  const letters = all('SELECT letter_no FROM allotment_letters WHERE property_id=? ORDER BY id LIMIT 6', id);
+  if (letters.length) out.push(`${letters.length === 1 ? 'allotment letter' : 'allotment letters'} ${letters.map((l) => l.letter_no).join(', ')}`);
+  return out;
+}
+
 r.delete('/:id(\\d+)', can('properties', 'delete'), asyncH((req, res) => {
   const p = get('SELECT * FROM properties WHERE id=?', req.params.id);
   if (!p) throw notFound();
@@ -208,6 +218,8 @@ r.delete('/:id(\\d+)', can('properties', 'delete'), asyncH((req, res) => {
   // drafts, and archived units (status 'cancelled') once no sale of any kind points at them
   if (!['draft', 'cancelled'].includes(p.status)) throw bad('Only draft or archived properties can be deleted. Archive it first.');
   if (get('SELECT 1 FROM sales WHERE property_id=?', p.id)) throw bad('Property has sales records. A Super Admin can delete a cancelled sale that took no money first.');
+  const blockers = propertyBlockers(p.id);
+  if (blockers.length) throw bad(`${p.code} is used by ${blockers.join(' and ')}, so it cannot be deleted. To correct a wrong name, open the property and press Edit instead. To delete it, first open the lease under Rentals and choose another property (or none).`);
   try {
     tx(() => { run("DELETE FROM media WHERE entity_type='property' AND entity_id=?", p.id); run('DELETE FROM properties WHERE id=?', p.id); });
   } catch (e) {
