@@ -6,12 +6,19 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
-    version: 'v1.173', date: '2026-12-04', title: 'Recurring bills with reminders before they are due',
+    version: 'v1.174', date: '2026-12-04', title: 'Recurring bills with reminders before they are due',
     items: [
       { text: 'New Recurring Bills page. Add each bill you pay again and again once: internet, electricity, gas, water, SIM and mobile packages, groceries, software or rent you pay, with who you pay, the amount (or "changes every time") and the day it is due, for example the 1st, the 5th or the last day of the month. It can repeat every month, every few months, every 3 months, every year or every week, with a start date and an optional end date or number of times.', where: 'Accounting > Recurring Bills', guide: 'recurring-bills' },
       { text: 'Reminders come the number of days before that you choose, on the due date, and once a week while a bill is unpaid. They go to everyone who can see expenses or to the people you pick, in the bell, on the phone app and by e-mail where e-mail notifications are on.', where: 'Accounting > Recurring Bills > Add bill', guide: 'recurring-bills' },
       { text: 'Press Pay on a due date to record the payment from your cash or bank account: the expense voucher is made, approved and paid in one step, or turn on a draft voucher that is ready each time the bill comes due. Skip a month that was waived, or link a voucher you already entered.', where: 'Accounting > Recurring Bills > Coming up', guide: 'recurring-bills' },
       { text: 'Add Salaries as a bill to be reminded before pay day. It shows the monthly salary of your active staff and ticks itself off once every payslip for the month is paid in Payroll. The Accounting dashboard now lists the bills due this week.', where: 'Accounting > Recurring Bills; Accounting > Dashboard', guide: 'recurring-bills' },
+    ],
+  },
+  {
+    version: 'v1.173', date: '2026-12-04', title: 'Your bank accounts from Payment methods now show under Paid from',
+    items: [
+      { text: 'Each bank, wallet or online account you add under Payment methods now gets its own account in your books, so you can pick it under Paid from and Deposit to on vouchers, receipts, payouts, token and bayana. When you add or edit a method, choose Account in the books: create one with the same name, or use an account you already have.', where: 'Settings > Payment methods', guide: 'payment-method-accounts' },
+      { text: 'Bank and wallet methods you added before this update are listed at the top of Payment methods with an Add to the books button, and the new In the books column shows which account each method uses. Choosing a linked payment method on a receipt or expense voucher now picks its account for you.', where: 'Settings > Payment methods', guide: 'payment-method-accounts' },
     ],
   },
   {

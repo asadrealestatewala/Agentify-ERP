@@ -1,4 +1,4 @@
-// Recurring bills & due reminders (v1.173): bills the workspace PAYS on a schedule (internet, utilities, SIM packages,
+// Recurring bills & due reminders (v1.174): bills the workspace PAYS on a schedule (internet, utilities, SIM packages,
 // groceries, salaries...). One row per bill in recurring_bills; one row per due date in recurring_bill_dues, created when
 // the due date comes into the reminder window. See services/recurringBills.js.
 export const BILL_SCHEMA = `
