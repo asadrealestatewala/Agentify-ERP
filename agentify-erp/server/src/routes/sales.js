@@ -17,7 +17,7 @@ import { scheduleFor } from '../services/schedule.js';
 import { letterDraft, lettersForSale, letterById, issueLetter, cancelLetter, sendLetterPdf, sendLettersPdf, verifyUrl, assertAllotmentEnabled, listLetters, bulkCandidates, bulkIssue, scansFor } from '../services/allotment.js';
 import { recordDeveloperPayment } from '../services/developerRebates.js';
 import { receivePayment, voidReceipt, customerLedger, ledgerTable, PAYMENT_TYPES, PAYMENT_METHODS } from '../services/payments.js';
-import { approveCommission, payCommission, cancelCommission, deleteCommission } from '../services/commissions.js';
+import { approveCommission, payCommission, cancelCommission, deleteCommission, commissionSettings, saveCommissionSettings } from '../services/commissions.js';
 
 const r = Router();
 
@@ -428,6 +428,15 @@ r.post('/commissions/:id(\\d+)/approve', can('commissions', 'approve'), asyncH((
 r.post('/commissions/:id(\\d+)/pay', can('accounting', 'create'), asyncH((req, res) => { payCommission(Number(req.params.id), req.body, req); res.json({ ok: true }); }));
 r.post('/commissions/:id(\\d+)/cancel', can('commissions', 'approve'), asyncH((req, res) => { cancelCommission(Number(req.params.id), req); res.json({ ok: true }); }));
 r.delete('/commissions/:id(\\d+)', can('commissions', 'delete'), asyncH((req, res) => res.json(deleteCommission(Number(req.params.id), req))));
+
+/** Who can be credited with a sale, and role / personal commission rates. Everyone with settings access can read; only the Super Admin can change. */
+const commissionSetup = () => ({
+  ...commissionSettings(),
+  roles: all('SELECT name FROM roles WHERE portal=0 ORDER BY name').map((x) => x.name),
+  staff: all('SELECT u.id, u.name, r.name role, u.active FROM users u JOIN roles r ON r.id=u.role_id WHERE r.portal=0 ORDER BY u.active DESC, u.name'),
+});
+r.get('/commission-settings', can('settings', 'view'), asyncH((req, res) => res.json({ ...commissionSetup(), can_edit: req.user.role === 'Super Admin' })));
+r.put('/commission-settings', can('settings', 'view'), asyncH((req, res) => { saveCommissionSettings(req.body || {}, req); res.json({ ...commissionSetup(), can_edit: true }); }));
 
 import { crud } from './helpers.js';
 import { Router as R2 } from 'express';

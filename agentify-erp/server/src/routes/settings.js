@@ -25,6 +25,7 @@ import { checkBrandColor } from '../../../shared/brandColor.js';
 import { currentTenant } from '../context.js';
 import { lockMessage, brandOfTenant } from '../services/brands.js';
 import { defaultRole } from '../seed.js';
+import { sellerRoles } from '../services/commissions.js';
 
 const r = Router();
 r.use(requireStaff);
@@ -41,7 +42,7 @@ r.get('/meta', asyncH((req, res) => {
   const lookups = {};
   for (const l of all('SELECT * FROM lookups WHERE active=1 ORDER BY type, sort_order, id')) (lookups[l.type] ||= []).push({ ...l, meta: jparse(l.meta, {}) });
   const settings = {};
-  const hidden = ['website_api_key', 'website_webhook_url', 'website_webhook_secret', ...(req.user.own_scope ? ['default_commission_pct'] : [])];
+  const hidden = ['website_api_key', 'website_webhook_url', 'website_webhook_secret', ...(req.user.own_scope ? ['default_commission_pct', 'commission_role_rates', 'commission_person_rates'] : [])];
   for (const s of all('SELECT key,value FROM settings')) if (!hidden.includes(s.key)) settings[s.key] = s.value;
   res.json({
     lookups, settings,
@@ -50,7 +51,7 @@ r.get('/meta', asyncH((req, res) => {
     accounts: ['accounting', 'payments', 'vendors'].some((m) => hasPerm(req.user, m, 'view'))
       ? all('SELECT id,code,name,type,subtype,parent_id FROM accounts WHERE active=1 ORDER BY code') : [],
     custom_fields: all('SELECT * FROM custom_fields ORDER BY sort_order,id').map((f) => ({ ...f, options: jparse(f.options, []) })),
-    modules: MODULES, actions: ACTIONS,
+    modules: MODULES, actions: ACTIONS, commission_sellers: sellerRoles(),
   });
 }));
 

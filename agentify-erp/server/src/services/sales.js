@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { get, all, run, tx, nextNo } from '../db.js';
 import { now, today, bad, int, addMonths, notFound, curCode } from '../util.js';
 import { postJournal } from './accounting.js';
-import { generateCommission, cancelCommission } from './commissions.js';
+import { generateCommission, cancelCommission, isSellerRole } from './commissions.js';
 import { receivePayment } from './payments.js';
 import { recordDeveloperPayment } from './developerRebates.js';
 import { audit, activity, notify, notifyPerm } from '../audit.js';
@@ -118,6 +118,12 @@ function createSaleTx(inp, req) {
   }
   const agentId = inp.agent_id || contact.agent_id || (user.own_scope ? user.id : null);
   if (user.own_scope && agentId !== user.id) throw bad('Agents can only record sales under their own name');
+  // the lead's own agent was always accepted; anyone else must be in a role allowed to earn commission
+  if (inp.agent_id && !user.own_scope && Number(inp.agent_id) !== contact.agent_id) {
+    const seller = get('SELECT u.name, u.active, r.name role, r.portal FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=?', Number(inp.agent_id));
+    if (!seller || seller.portal || !seller.active) throw bad('The seller must be an active staff member');
+    if (!isSellerRole(seller.role)) throw bad(`${seller.name} (${seller.role}) cannot be credited with sales. The Super Admin can allow this role under Settings > Commission Rules.`);
+  }
   const body = {
     ...inp,
     sale_price: int(inp.sale_price, kind === 'property' ? prop.total_price : 0),

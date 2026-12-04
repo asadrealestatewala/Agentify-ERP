@@ -133,6 +133,8 @@ export function useLookups() {
     return {
       L, list, stages: L.lead_stage || [], stageById: byId('lead_stage'),
       users: meta?.users || [], agents: (meta?.users || []).filter((u) => u.role === 'Sales Agent'),
+      // staff who can be credited with a sale and earn commission (Settings > Commission Rules > Who earns commission)
+      sellers: (meta?.users || []).filter((u) => { const r = meta?.commission_sellers ?? ['Sales Agent']; return r === '*' || r.includes(u.role); }),
       managers: (meta?.users || []).filter((u) => ['Sales Manager', 'Admin', 'Super Admin'].includes(u.role)),
       projects: meta?.projects || [], accounts: meta?.accounts || [],
       treasury: (meta?.accounts || []).filter((a) => ['cash', 'bank', 'custody', 'online'].includes(a.subtype)),

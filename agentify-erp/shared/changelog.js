@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.168', date: '2026-12-04', title: 'Any staff member can be credited with a sale and earn commission',
+    items: [
+      { text: 'Sales managers, finance staff, admins and the owner can now be picked as the seller on a new sale and earn commission, not only sales agents. Choose which roles can sell (or all staff) under Who earns commission.', where: 'Menu > Settings > Commission Rules > Who earns commission', guide: 'commission-earners' },
+      { text: 'Set a commission % for a whole role, or a personal % for one person. A personal rate beats the role rate, and both beat your commission rules. The Commissions list shows (personal) or (role) next to the rate.', where: 'Menu > Settings > Commission Rules > Who earns commission', guide: 'commission-earners' },
+      { text: 'The Sales Agents page now ranks everyone who sells. For safety, nobody can approve their own commission except the workspace owner.', where: 'Menu > CRM > Sales Agents and Menu > Commissions', guide: 'commission-earners' },
+    ],
+  },
+  {
     version: 'v1.167', date: '2026-12-04', title: 'Remove an owner from a lease, and delete a lease entered by mistake',
     items: [
       { text: 'You can now take an owner off a lease: edit the lease and set Rent belongs to: Us (our own property), or pick a different owner. The Rent Register then shows Our property for that tenant, and the owner leaves the Owners list once no lease is theirs. The owner\'s contact is kept. If the owner\'s account still has fees, commission, deductions or payouts for that lease, you are told exactly which so you can void them first.', where: 'Menu > Rentals > Leases & Tenants > open a lease > Edit', guide: 'rent-register' },
