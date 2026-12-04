@@ -7,6 +7,7 @@ import { Card, ConfirmDialog, CurrencyInput, PageHead, Select, StatusBadge, Stat
 import { api, fileUrl } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast, useUndoDelete } from '../context.jsx';
 import { money } from '../format.js';
+import DeleteLinksDialog, { checkThenDelete } from '../components/DeleteLinks.jsx';
 
 const STATUSES = ['draft', 'available', 'featured', 'reserved', 'sold', 'on_hold', 'cancelled'];
 const PRESETS = { featured: ['Featured properties', 'featured'], draft: ['Draft properties', 'draft'], sold: ['Sold properties', 'sold'], reserved: ['Reserved properties', 'reserved'] };
@@ -50,6 +51,7 @@ export default function Properties({ preset }) {
   const t = useTable('/api/properties', { sort: 'created', filters: { status: initialStatus } });
   const [selStatus, setSelStatus] = useState(initialStatus);
   const [del, setDel] = useState(null);
+  const [linked, setLinked] = useState(null);
   const { hidden, remove } = useUndoDelete('properties');
   const status = preset ? PRESETS[preset][1] : selStatus;
   const sum = useFetch('/api/properties/summary');
@@ -98,9 +100,10 @@ export default function Properties({ preset }) {
             <Link to={`/properties/${r.id}`}>Open</Link>
             {can('properties', 'edit') && r.status !== 'sold' && <Link to={`/properties/${r.id}/edit`}>Edit</Link>}
             <PropertyActions p={r} compact reload={() => t.reload()} />
-            {can('properties', 'delete') && ['draft', 'cancelled'].includes(r.status) && <button className="danger" onClick={() => setDel(r)}>Delete</button>}
+            {can('properties', 'delete') && ['draft', 'cancelled'].includes(r.status) && <button className="danger" onClick={() => checkThenDelete('property', r.id, { onClear: () => setDel(r), onLinked: setLinked }).catch((e) => toast(e.message, 'err'))}>Delete</button>}
           </>)} />
       </Card>
+      {linked && <DeleteLinksDialog kind="property" id={linked.id} onClose={() => setLinked(null)} onDeleted={() => t.reload()} />}
       {del && <ConfirmDialog danger title="Delete property" message={`Delete “${del.title}”?`} confirmLabel="Delete" onCancel={() => setDel(null)}
         onConfirm={async () => { const row = del; setDel(null); remove(row.id, `“${row.title}” deleted`, () => api.del(`/api/properties/${row.id}`)); }} />}
     </div>

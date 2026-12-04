@@ -68,6 +68,7 @@ const HrReports = lazy(() => import('./pages/Hrm.jsx').then((m) => ({ default: m
 const Recruitment = lazy(() => import('./pages/Hrm.jsx').then((m) => ({ default: m.Recruitment })));
 const Salary = lazy(() => import('./pages/Hrm.jsx').then((m) => ({ default: m.Salary })));
 const Reports = lazy(() => import('./pages/Reports.jsx'));
+const DeleteRequests = lazy(() => import('./pages/DeleteRequests.jsx'));
 const AuditLog = lazy(() => import('./pages/Settings.jsx').then((m) => ({ default: m.AuditLog })));
 const CategorySettings = lazy(() => import('./pages/Settings.jsx').then((m) => ({ default: m.CategorySettings })));
 const CommissionRules = lazy(() => import('./pages/Settings.jsx').then((m) => ({ default: m.CommissionRules })));
@@ -456,6 +457,7 @@ export default function App() {
         <Route path="website/seo" element={G('seo', <SeoManager />)} />
         <Route path="website/assistant" element={G('website', <BotKnowledge />)} />
         <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="delete-requests" element={<DeleteRequests />} />
         <Route path="*" element={<div className="empty" style={{ paddingTop: 80 }}><h2>Page not found</h2></div>} />
       </Route>
     </Routes>

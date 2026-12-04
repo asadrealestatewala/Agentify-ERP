@@ -6,6 +6,15 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.168', date: '2026-12-04', title: 'See what a record is linked to, and delete it with those records',
+    items: [
+      { text: 'When a contact, property or lease cannot be deleted because other records use it, a window now opens listing each one by name (sales, receipts, leases as tenant or owner, rent payments, allotment letters, estimates) with a link to open it, instead of a short message. You no longer need to search other modules to find what is holding it.', where: 'Contacts > open a contact > Delete contact; Properties > Delete; Rentals > open a lease > Delete', guide: 'delete-linked-records' },
+      { text: 'The workspace owner can delete the record together with what is linked to it from the same window, after typing its name to confirm. Money is never just dropped: confirmed rent payments and owner account entries are voided (their entries reversed, so your books stay balanced), and a sale that still holds money is not deleted and the window says which receipt to void first. Every such delete is written to the Audit Log.', where: 'The same window, for the workspace owner', guide: 'delete-linked-records' },
+      { text: 'Everyone else sees the same list and can press Request deletion with a reason. The workspace owner is notified, sees each request with what it is linked to under Settings > Delete Requests, and approves (deletes it) or rejects with a reason. You are notified either way and can withdraw a request while it waits.', where: 'Settings > Delete Requests', guide: 'delete-linked-records' },
+      { text: 'Deleting several contacts at once now lists the ones that were kept and why, each with See links.', where: 'Contacts > tick contacts > Delete', guide: 'delete-linked-records' },
+    ],
+  },
+  {
     version: 'v1.167', date: '2026-12-04', title: 'Remove an owner from a lease, and delete a lease entered by mistake',
     items: [
       { text: 'You can now take an owner off a lease: edit the lease and set Rent belongs to: Us (our own property), or pick a different owner. The Rent Register then shows Our property for that tenant, and the owner leaves the Owners list once no lease is theirs. The owner\'s contact is kept. If the owner\'s account still has fees, commission, deductions or payouts for that lease, you are told exactly which so you can void them first.', where: 'Menu > Rentals > Leases & Tenants > open a lease > Edit', guide: 'rent-register' },
