@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.167', date: '2026-12-04', title: 'Remove an owner from a lease, and delete a lease entered by mistake',
+    items: [
+      { text: 'You can now take an owner off a lease: edit the lease and set Rent belongs to: Us (our own property), or pick a different owner. The Rent Register then shows Our property for that tenant, and the owner leaves the Owners list once no lease is theirs. The owner\'s contact is kept. If the owner\'s account still has fees, commission, deductions or payouts for that lease, you are told exactly which so you can void them first.', where: 'Menu > Rentals > Leases & Tenants > open a lease > Edit', guide: 'rent-register' },
+      { text: 'New Delete button on a lease, for a tenant entered by mistake (wrong person, duplicate or test). The lease, its charges and reminders are removed and it leaves the Rent Register; the tenant\'s contact is kept. A lease with confirmed payments, payments waiting to be checked or owner account entries is not deleted: you are told exactly what to void first, or use End lease to keep its history. Only roles allowed to delete payments see the button.', where: 'Menu > Rentals > Leases & Tenants > open a lease > Delete', guide: 'rent-register' },
+      { text: 'Editing a lease no longer fails with a name or email error when the tenant\'s, owner\'s or agent\'s saved details have unusual characters.', where: 'Menu > Rentals > Leases & Tenants > open a lease > Edit' },
+    ],
+  },
+  {
     version: 'v1.166', date: '2026-12-04', title: 'Waive several rent charges at once, and custom rent plans',
     items: [
       { text: 'On a lease\'s Open charges you can now tick several charges (or all of them with the box at the top) and press Waive selected. You see the list and the total, give one reason, and they are all waived together. Charges that are part paid or have a payment being checked are left as they are and you are told which.', where: 'Menu > Rentals > Leases & Tenants > open a lease > Open charges', guide: 'rent-plan' },

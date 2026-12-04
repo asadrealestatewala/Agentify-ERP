@@ -7,7 +7,7 @@ import { all, get } from '../db.js';
 import { sendPdf } from '../services/pdf.js';
 import { sendStored, isStoredRef } from '../services/storage.js';
 import {
-  FREQ_LABEL, CHARGE_KINDS, WA_VALUE_FIELDS, addCharge, approveRentPayment, createLease, dueList, endLease, followups, givePortalAccess, lease, leaseLedger, listLeases,
+  FREQ_LABEL, CHARGE_KINDS, WA_VALUE_FIELDS, addCharge, approveRentPayment, createLease, dueList, endLease, deleteLease, followups, givePortalAccess, lease, leaseLedger, listLeases,
   listPayments, openCharges, overview, payment, receiptSpec, recordRentPayment, rejectRentPayment, rentSettings, saveRentSettings, sendManualReminder, startVerifying,
   updateLease, voidRentPayment, waiveCharge, waiveCharges, editCharge, rentPlan, saveRentPlan, generateCharges,
   addOwnerEntry, voidOwnerEntry, OWNER_ENTRY_KINDS,
@@ -28,6 +28,7 @@ r.get('/leases/:id(\\d+)', can('payments', 'view'), asyncH((req, res) => {
     documents: all("SELECT category, COUNT(*) n FROM documents WHERE entity_type='lease' AND entity_id=? GROUP BY category", id(req)) });
 }));
 r.put('/leases/:id(\\d+)', can('payments', 'edit'), asyncH((req, res) => res.json(updateLease(id(req), req.body || {}, req))));
+r.delete('/leases/:id(\\d+)', can('payments', 'delete'), asyncH((req, res) => res.json(deleteLease(id(req), req))));
 r.post('/leases/:id(\\d+)/end', can('payments', 'edit'), asyncH((req, res) => res.json(endLease(id(req), req.body || {}, req))));
 r.post('/leases/:id(\\d+)/charges', can('payments', 'create'), asyncH((req, res) => res.status(201).json({ id: addCharge(id(req), req.body || {}, req) })));
 r.post('/leases/:id(\\d+)/charges/waive', can('payments', 'approve'), asyncH((req, res) => res.json(waiveCharges(id(req), req.body?.charge_ids, req.body?.reason, req))));
