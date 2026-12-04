@@ -6,6 +6,12 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.163', date: '2026-12-04', title: 'Property delete says which lease is using it',
+    items: [
+      { text: 'When a property cannot be deleted because a lease or allotment letter uses it, the message now names that lease (with the tenant) or letter, instead of only saying it is used by other records. To fix a wrong name, edit the property instead; to delete it, first choose another property on the lease.', where: 'Menu > Properties' },
+    ],
+  },
+  {
     version: 'v1.162', date: '2026-12-04', title: 'Clear reason when a contact cannot be deleted',
     items: [
       { text: 'Deleting a contact who is a tenant or owner on a lease, or has rent payments, owner account entries, allotment letters or estimates, showed "Internal server error". Agentify now keeps the contact and tells you what it is linked to, because those records need it for their history and accounts. Contacts with nothing linked delete as before, and Delete on several selected contacts removes the others and tells you how many were kept.', where: 'Menu > Contacts' },

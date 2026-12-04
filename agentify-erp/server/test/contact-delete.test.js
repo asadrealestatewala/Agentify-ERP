@@ -76,3 +76,18 @@ test('merging a lease owner into another contact moves the lease to the kept con
   assert.equal(get('SELECT owner_contact_id FROM leases WHERE id=?', l.id).owner_contact_id, kept);
   assert.equal(get('SELECT id FROM contacts WHERE id=?', gone), undefined);
 });
+
+test('a draft property on a lease names the lease when it cannot be deleted, and deletes once the lease is moved', async () => {
+  const p = await call('POST', '/api/properties', { title: 'Wrongly Named House', purpose: 'Rent', property_type: 'House', city: 'Islamabad', total_price: 0 });
+  assert.equal(p.status, 201, JSON.stringify(p.data));
+  const l = await lease({ renter_name: 'Property Lease Tenant', renter_phone: '03009990009', property_id: p.data.id });
+  const leaseNo = get('SELECT lease_no FROM leases WHERE id=?', l.id).lease_no;
+  const r = await call('DELETE', `/api/properties/${p.data.id}`);
+  assert.equal(r.status, 400, JSON.stringify(r.data));
+  assert.ok(r.data.error.includes(`lease ${leaseNo} (Property Lease Tenant)`), r.data.error);
+  assert.match(r.data.error, /press Edit/);
+  const moved = await call('PUT', `/api/rentals/leases/${l.id}`, { property_id: null });
+  assert.equal(moved.status, 200, JSON.stringify(moved.data));
+  const ok = await call('DELETE', `/api/properties/${p.data.id}`);
+  assert.equal(ok.status, 200, JSON.stringify(ok.data));
+});
