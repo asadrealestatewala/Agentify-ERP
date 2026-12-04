@@ -7,6 +7,7 @@ import Icon from '../components/Icon.jsx';
 import { Avatar, Card, ConfirmDialog, Field, Menu, Modal, PageHead, Select, StagePill, TagInput } from '../components/ui.jsx';
 import { api } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast, useUndoDelete } from '../context.jsx';
+import { KeptDialog } from '../components/DeleteLinks.jsx';
 import { ago, date, money } from '../format.js';
 import ContactForm from './ContactForm.jsx';
 
@@ -100,6 +101,7 @@ export default function Contacts({ type, title = 'Contacts' }) {
   const [selected, setSelected] = useState([]);
   const [adding, setAdding] = useState(sp.get('new') === '1');
   const { hidden, remove } = useUndoDelete('contacts');
+  const [kept, setKept] = useState(null);
   const [importing, setImporting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [bulk, setBulk] = useState(null);
@@ -192,7 +194,8 @@ export default function Contacts({ type, title = 'Contacts' }) {
       {importing && <ImportModal onClose={() => setImporting(false)} onDone={t.reload} />}
       {saving && <SaveListModal rules={draft.rules} logic={draft.logic} onClose={() => setSaving(false)} onSaved={(l) => { setSaving(false); lists.reload(); setApplied(null); setSp({ list: l.id }); }} />}
       {bulk && <BulkModal bulk={bulk} stages={stages} agents={agents} onClose={() => setBulk(null)} onRun={runBulk} />}
-      {confirmDel && <ConfirmDialog danger title="Delete contacts" message={`Delete ${selected.length} selected contact(s)? Contacts linked to sales, receipts, leases, rent or allotment letters are kept.`} confirmLabel="Delete" onCancel={() => setConfirmDel(false)} onConfirm={async () => { const ids = selected; setConfirmDel(false); setSelected([]); remove(ids, `${ids.length} contact(s) deleted`, async () => { const r = await api.post('/api/contacts/bulk', { ids, action: 'delete' }); if (r.skipped) toast(r.note); }, { onDone: () => t.reload() }); }} />}
+      {kept && <KeptDialog kept={kept} onClose={() => setKept(null)} />}
+      {confirmDel && <ConfirmDialog danger title="Delete contacts" message={`Delete ${selected.length} selected contact(s)? Contacts linked to sales, receipts, leases, rent or allotment letters are kept, and you can see what each one is linked to.`} confirmLabel="Delete" onCancel={() => setConfirmDel(false)} onConfirm={async () => { const ids = selected; setConfirmDel(false); setSelected([]); remove(ids, `${ids.length} contact(s) deleted`, async () => { const r = await api.post('/api/contacts/bulk', { ids, action: 'delete' }); if (r.skipped) { if (r.kept?.length) setKept(r.kept); else toast(r.note); } }, { onDone: () => t.reload() }); }} />}
       {renaming && <RenameModal list={renaming} onClose={() => setRenaming(null)} onDone={() => { setRenaming(null); lists.reload(); }} />}
     </div>
   );

@@ -85,6 +85,7 @@ import misc from './routes/misc.js';
 import portal from './routes/portal.js';
 import portalRent from './routes/portalRent.js';
 import rentals from './routes/rentals.js';
+import deleteLinkRoutes from './routes/deleteLinks.js';
 import { runRentTick } from './services/rentals.js';
 import gateways from './routes/gateways.js';
 import emailRoutes from './routes/email.js';
@@ -243,6 +244,7 @@ export function createApp() {
   app.use('/api/whatsapp', whatsappRoutes);
   app.use('/api/support', supportRoutes);
   app.use('/api/rentals', rentals);
+  app.use('/api', deleteLinkRoutes);
   app.use('/api/portal/rent', portalRent);
   app.use('/api/portal', portal);
   app.use('/api/settings', settings);

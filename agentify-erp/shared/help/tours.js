@@ -18,6 +18,13 @@ export const TOURS = {
       { target: 'take-tour', title: 'See this again any time', text: 'Press this button whenever you want the tour again.' },
     ],
   },
+  deleteRequests: {
+    title: 'Delete requests tour', guide: 'delete-linked-records', version: 1, autostart: false, path: '/delete-requests',
+    steps: [
+      { target: 'delete-requests-list', title: 'Requests to delete', text: 'Each request shows the record, what it is linked to, why it should go and who asked. The workspace owner presses Review to approve or reject; others can withdraw their own while it waits.' },
+      { target: 'take-tour', title: 'See this again', text: 'Press this button to replay the tour for the page you are on.' },
+    ],
+  },
   support: {
     title: 'Help & Support tour', guide: 'support-desk', version: 1, autostart: true, path: '/support',
     steps: [

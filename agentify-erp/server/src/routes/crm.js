@@ -9,6 +9,7 @@ import { buildWhere } from '../filters.js';
 import { sendTable } from './helpers.js';
 import { asyncH, bad, forbidden, notFound, jparse, now, today, int, required, region } from '../util.js';
 import { saleSummary } from '../services/sales.js';
+import { removeContact } from '../services/deleteLinks.js';
 import { attributionFor } from '../services/leads.js';
 import { customerLedger } from '../services/payments.js';
 import { progressSql } from '../services/schedule.js';
@@ -231,21 +232,14 @@ function contactLinks(id) {
   return out;
 }
 const joinLinks = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0]);
-/** Delete a contact with its own timeline (activities, notes, tasks); call inside tx() after checking contactLinks. */
-function removeContact(id) {
-  for (const t of ['activities', 'notes', 'tasks']) run(`DELETE FROM ${t} WHERE ${t === 'activities' ? 'contact_id' : "entity_type='contact' AND entity_id"}=?`, id);
-  // the customer portal login made for this contact goes too: switched off, signed out and unlinked (the user row may be referenced by logs)
-  run('UPDATE users SET active=0, token_version=token_version+1, contact_id=NULL, email=NULL, phone=NULL WHERE contact_id=? AND role_id IN (SELECT id FROM roles WHERE portal=1)', id);
-  run('DELETE FROM contacts WHERE id=?', id);
-}
-
 r.delete('/contacts/:id(\\d+)', can('crm', 'delete'), asyncH((req, res) => {
   const c = get('SELECT * FROM contacts WHERE id=?', req.params.id);
   assertContactAccess(req, c);
   const links = contactLinks(c.id);
-  if (links.length) throw bad(`${c.full_name} is linked to ${joinLinks(links)}, so this contact cannot be deleted. Those records need the contact for their history and accounts. Keep the contact, or remove those records first.`);
+  // the screen opens "What is it linked to?" on `linked`, listing each record with a link (and the Super Admin's delete-these-too)
+  if (links.length) throw bad(`${c.full_name} is linked to ${joinLinks(links)}, so this contact cannot be deleted. Those records need the contact for their history and accounts. Keep the contact, or remove those records first.`, { linked: { kind: 'contact', id: c.id } });
   try { tx(() => removeContact(c.id)); } catch (e) {
-    if (/FOREIGN KEY/i.test(e.message || '')) throw bad(`${c.full_name} is still linked to other records, so this contact cannot be deleted. Keep the contact, or remove those records first.`);
+    if (/FOREIGN KEY/i.test(e.message || '')) throw bad(`${c.full_name} is still linked to other records, so this contact cannot be deleted. Keep the contact, or remove those records first.`, { linked: { kind: 'contact', id: c.id } });
     throw e;
   }
   audit(req, 'Deleted contact', 'contact', c.id, c.full_name);
@@ -256,6 +250,7 @@ r.post('/contacts/bulk', can('crm', 'edit'), asyncH((req, res) => {
   const { ids, action, value } = req.body;
   if (!Array.isArray(ids) || !ids.length) throw bad('Select at least one contact');
   let n = 0, skipped = 0;
+  const kept = [];
   tx(() => {
     for (const id of ids) {
       const c = get('SELECT * FROM contacts WHERE id=?', id);
@@ -271,13 +266,14 @@ r.post('/contacts/bulk', can('crm', 'edit'), asyncH((req, res) => {
         activity(id, req.user, `Tag ${action === 'add_tag' ? 'added' : 'removed'}`, { next: String(value) }); n++;
       } else if (action === 'delete') {
         if (!hasPerm(req.user, 'crm', 'delete')) throw forbidden();
-        if (contactLinks(id).length) { skipped++; continue; }
+        const links = contactLinks(id);
+        if (links.length) { skipped++; kept.push({ id: c.id, name: c.full_name, links: joinLinks(links) }); continue; }
         removeContact(id); n++;
       } else throw bad('Unknown bulk action');
     }
   });
   audit(req, `Bulk ${action}`, 'contact', null, `${n} contacts`);
-  res.json({ updated: n, ...(skipped ? { skipped, note: `${skipped} contact${skipped === 1 ? ' was' : 's were'} kept because they are linked to sales, receipts, leases or other records.` } : {}) });
+  res.json({ updated: n, ...(skipped ? { skipped, kept, note: `${skipped} contact${skipped === 1 ? ' was' : 's were'} kept because they are linked to sales, receipts, leases or other records.` } : {}) });
 }));
 
 r.post('/contacts/import', can('crm', 'create'), asyncH((req, res) => {

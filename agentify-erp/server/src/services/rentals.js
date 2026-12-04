@@ -282,7 +282,18 @@ export function deleteLease(id, req) {
   }
   const entries = all("SELECT kind, COUNT(*) n, SUM(amount) amt FROM owner_entries WHERE lease_id=? AND status='active' GROUP BY kind ORDER BY kind", id);
   if (entries.length) blockers.push(`owner account entries for ${l.owner_name || 'the owner'}: ${entries.map((e) => `${e.n} ${(OWNER_ENTRY_KINDS[e.kind] || e.kind).toLowerCase()} (${money(e.amt)})`).join(', ')}: void them on Rentals > Owners first`);
-  if (blockers.length) throw bad(`${l.lease_no} cannot be deleted because it has ${blockers.join('; ')}. To keep the history instead, use End lease.`);
+  if (blockers.length) throw bad(`${l.lease_no} cannot be deleted because it has ${blockers.join('; ')}. To keep the history instead, use End lease.`, { linked: { kind: 'lease', id } });
+  for (const d of purgeLeaseRows(id)) removeRef(d).catch(() => {});
+  activity(l.contact_id, req.user, 'Lease deleted', { detail: l.lease_no, entityType: 'contact', entityId: l.contact_id });
+  audit(req, 'Deleted lease', 'lease', id, `${l.lease_no} · ${l.renter} · ${l.title}${l.owner_name ? ` · owner ${l.owner_name}` : ''}`);
+  return { ok: true };
+}
+
+/**
+ * Remove a lease and its own rows (charges, reminders, plan, raises, documents, void/declined payments). Callers check money first.
+ * Returns the stored document paths so the caller removes the files once its own transaction has committed.
+ */
+export function purgeLeaseRows(id) {
   const docs = all("SELECT path FROM documents WHERE entity_type='lease' AND entity_id=?", id);
   tx(() => {
     const dead = all('SELECT id FROM rent_payments WHERE lease_id=?', id).map((p) => p.id);
@@ -298,10 +309,7 @@ export function deleteLease(id, req) {
     run('DELETE FROM lease_raises WHERE lease_id=?', id);
     run('DELETE FROM leases WHERE id=?', id);
   });
-  for (const d of docs) removeRef(d.path).catch(() => {});
-  activity(l.contact_id, req.user, 'Lease deleted', { detail: l.lease_no, entityType: 'contact', entityId: l.contact_id });
-  audit(req, 'Deleted lease', 'lease', id, `${l.lease_no} · ${l.renter} · ${l.title}${l.owner_name ? ` · owner ${l.owner_name}` : ''}`);
-  return { ok: true };
+  return docs.map((d) => d.path).filter(Boolean);
 }
 
 export function lease(id) {

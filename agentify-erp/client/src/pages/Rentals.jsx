@@ -8,6 +8,7 @@ import { PORTIONS } from '../../../shared/rentPortions.js';
 import { api, download } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast } from '../context.jsx';
 import { date, money, cur, getRegion } from '../format.js';
+import DeleteLinksDialog, { checkThenDelete } from '../components/DeleteLinks.jsx';
 
 /** Rent collection for agencies: leases, rent charges, the tenant ledger, payments to verify and reminders. */
 const FREQ = { monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Every 6 months', yearly: 'Yearly' };
@@ -314,7 +315,7 @@ export function RentLease() {
         {active && can('payments', 'create') && <button className="btn" onClick={() => setModal({ kind: 'charge' })}>Add charge</button>}
         {active && can('payments', 'edit') && <button className="btn" data-tour="rent-plan" onClick={() => setModal({ kind: 'plan' })}>Rent plan</button>}
         {active && can('payments', 'edit') && <button className="btn ghost danger" onClick={() => setModal({ kind: 'end' })}>End lease</button>}
-        {can('payments', 'delete') && <button className="btn ghost danger" onClick={() => setModal({ kind: 'delete' })}>Delete</button>}
+        {can('payments', 'delete') && <button className="btn ghost danger" onClick={() => checkThenDelete('lease', l.id, { onClear: () => setModal({ kind: 'delete' }), onLinked: () => setModal({ kind: 'linked' }) }).catch((e) => toast(e.message, 'err'))}>Delete</button>}
       </PageHead>
       <div className="grid g4">
         <Stat label="Overdue" value={money(l.overdue)} tone={l.overdue ? 'neg' : ''} />
@@ -370,6 +371,7 @@ export function RentLease() {
       {modal?.kind === 'bulkwaive' && <BulkWaive lease={l} rows={modal.rows} onClose={() => setModal(null)} onDone={() => { setModal(null); setSel([]); reload(); }} />}
       {modal?.kind === 'editcharge' && <EditCharge c={modal.c} onClose={() => setModal(null)} onDone={() => { setModal(null); reload(); }} />}
       {modal?.kind === 'plan' && <RentPlan lease={l} onClose={() => setModal(null)} onDone={() => { setModal(null); setSel([]); reload(); }} />}
+      {modal?.kind === 'linked' && <DeleteLinksDialog kind="lease" id={l.id} onClose={() => setModal(null)} onDeleted={() => nav('/rentals/leases')} />}
       {modal?.kind === 'delete' && <ConfirmDialog danger title={`Delete ${l.lease_no} (${l.renter})?`} message={`Use this for a lease entered by mistake. Removed for good: the lease, all its rent charges and ledger lines, reminders, rent plan, declined or voided payments${documents.length ? ` and ${documents.reduce((a, d) => a + d.n, 0)} document(s)` : ''}. It leaves the Rent Register and no longer blocks deleting its property. The tenant's contact is kept. A lease with confirmed payments, payments waiting to be checked or owner account entries is not deleted: you are told what to void first.`} confirmLabel="Delete lease" onCancel={() => setModal(null)}
         onConfirm={async () => { try { await api.del(`/api/rentals/leases/${l.id}`); setModal(null); toast('Lease deleted', 'ok'); nav('/rentals/leases'); } catch (e) { toast(e.message, 'err'); } }} />}
       {modal?.kind === 'end' && <ConfirmDialog danger reason title="End this lease?" message="Rent stops after today. Unpaid rent for later periods is cancelled; anything already owed stays on the ledger." confirmLabel="End lease" onCancel={() => setModal(null)}

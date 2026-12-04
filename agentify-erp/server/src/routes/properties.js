@@ -18,6 +18,7 @@ import { activeProvider } from '../integrations/ai.js';
 import { currentTenant } from '../context.js';
 import { geocodeParts } from '../services/geocode.js';
 import { projectRequired } from '../services/projectLink.js';
+import { removeProperty } from '../services/deleteLinks.js';
 
 const r = Router();
 r.use(requireStaff);
@@ -205,17 +206,32 @@ r.put('/:id(\\d+)', can('properties', 'edit'), asyncH((req, res) => {
   res.json(present(get(`${BASE} WHERE p.id=?`, p.id)));
 }));
 
+/** Sales, leases and allotment letters that point at a property, named so people can find them. */
+function propertyUses(id) {
+  const out = [];
+  const sales = all('SELECT sale_no FROM sales WHERE property_id=? ORDER BY id LIMIT 6', id);
+  if (sales.length) out.push(`${sales.length === 1 ? 'sale' : 'sales'} ${sales.map((x) => x.sale_no).join(', ')}`);
+  const leases = all('SELECT l.lease_no, c.full_name FROM leases l LEFT JOIN contacts c ON c.id=l.contact_id WHERE l.property_id=? ORDER BY l.id LIMIT 6', id);
+  if (leases.length) out.push(`${leases.length === 1 ? 'lease' : 'leases'} ${leases.map((l) => `${l.lease_no}${l.full_name ? ` (${l.full_name})` : ''}`).join(', ')}`);
+  const letters = all('SELECT letter_no FROM allotment_letters WHERE property_id=? ORDER BY id LIMIT 6', id);
+  if (letters.length) out.push(`${letters.length === 1 ? 'allotment letter' : 'allotment letters'} ${letters.map((l) => l.letter_no).join(', ')}`);
+  return out;
+}
+
 r.delete('/:id(\\d+)', can('properties', 'delete'), asyncH((req, res) => {
   const p = get('SELECT * FROM properties WHERE id=?', req.params.id);
   if (!p) throw notFound();
   assertOwner(req, p);
+  // linked sales, leases or allotment letters: the screen opens "What is it linked to?" (names each, with links)
+  const linked = { linked: { kind: 'property', id: p.id } };
+  const uses = propertyUses(p.id);
+  if (uses.length) throw bad(`${p.code} is used by ${uses.join(' and ')}, so it cannot be deleted. To correct a wrong name, open the property and press Edit instead.`, linked);
   // drafts, and archived units (status 'cancelled') once no sale of any kind points at them
   if (!['draft', 'cancelled'].includes(p.status)) throw bad('Only draft or archived properties can be deleted. Archive it first.');
-  if (get('SELECT 1 FROM sales WHERE property_id=?', p.id)) throw bad('Property has sales records. A Super Admin can delete a cancelled sale that took no money first.');
   try {
-    tx(() => { run("DELETE FROM media WHERE entity_type='property' AND entity_id=?", p.id); run('DELETE FROM properties WHERE id=?', p.id); });
+    tx(() => removeProperty(p.id));
   } catch (e) {
-    if (/FOREIGN KEY/i.test(e.message)) throw bad('This property is still used by other records and cannot be deleted');
+    if (/FOREIGN KEY/i.test(e.message)) throw bad('This property is still used by other records and cannot be deleted', linked);
     throw e;
   }
   audit(req, 'Deleted property', 'property', p.id, p.title);

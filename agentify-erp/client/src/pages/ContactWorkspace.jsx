@@ -16,6 +16,7 @@ import LeadFlowPanel from '../components/LeadFlowPanel.jsx';
 import { getRegion } from '../format.js';
 import { leadMessage, useCompanyName, waLink } from '../components/WhatsApp.jsx';
 import EmailComposeModal from '../components/EmailCompose.jsx';
+import DeleteLinksDialog, { checkThenDelete } from '../components/DeleteLinks.jsx';
 import { dateTimeUtc } from '../format.js';
 
 const TOOLS = [
@@ -208,6 +209,7 @@ export default function ContactWorkspace() {
   const [editing, setEditing] = useState(false);
   const undo = useUndoDelete('contacts');
   const [deleting, setDeleting] = useState(false);
+  const [linked, setLinked] = useState(null);
   const [tagEdit, setTagEdit] = useState(null);
   const [portal, setPortal] = useState(null);
   // email from the workspace's own domain (plans with workspace email); otherwise the mail app link stays
@@ -237,7 +239,7 @@ export default function ContactWorkspace() {
             {can('crm', 'edit') && <button onClick={() => setEditing(true)}>Edit contact</button>}
             {can('customers', 'edit') && c.is_customer && <button onClick={async () => { try { const r = await api.post(`/api/customers/${c.id}/portal-access`, {}); setPortal(r); } catch (e) { setPortal({ error: e.message }); } }}>Customer portal access…</button>}
             {can('customers', 'view') && c.is_customer && !user.own_scope && <Link to={`/customers/${c.id}/statement`}>Account statement</Link>}
-            {can('crm', 'delete') && <button className="danger" onClick={() => setDeleting(true)}>Delete contact</button>}
+            {can('crm', 'delete') && <button className="danger" onClick={() => checkThenDelete('contact', c.id, { onClear: () => setDeleting(true), onLinked: setLinked }).catch((e) => toast(e.message, 'err'))}>Delete contact</button>}
           </Menu>
         </div>
       </div>
@@ -328,6 +330,7 @@ export default function ContactWorkspace() {
       {emailing && <EmailComposeModal contact={c} onClose={() => setEmailing(false)} onSent={() => { setEmailing(false); setMailSent((n) => n + 1); setTab('communication'); reload(); }} />}
       {deleting && <ConfirmDialog danger title="Delete contact" message={`Delete ${c.full_name}? Timeline, notes and tasks are removed too.`} confirmLabel="Delete" onCancel={() => setDeleting(false)}
         onConfirm={async () => { setDeleting(false); undo.remove(c.id, `${c.full_name} deleted`, () => api.del(`/api/contacts/${c.id}`)); nav('/contacts'); }} />}
+      {linked && <DeleteLinksDialog kind="contact" id={c.id} onClose={() => setLinked(null)} onDeleted={() => nav('/contacts')} />}
       {portal && (
         <Modal title="Customer portal access" size="sm" onClose={() => setPortal(null)} footer={<button className="btn primary" onClick={() => setPortal(null)}>Done</button>}>
           {portal.error ? <div className="alert err">{portal.error}</div> : portal.password

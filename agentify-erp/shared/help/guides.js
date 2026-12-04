@@ -163,6 +163,30 @@ export const GUIDES = {
     ],
     internal: ['POST /api/site-admin/ai-edit (services/siteAiEdit.js): Claude via services/anthropicGateway.js (platform key anthropic_api_key, models claude-sonnet-5-5 edit / claude-opus-5-5 redesign), gated by aiGate (feature website_ai), ledger provider anthropic. Output is cleaned: known blocks only, internal links, own-library pictures (asset:ID, gen:key), facts must appear in the owner message or site, contrast check on primary/dark. Pictures: POST /api/site-admin/ai-edit/picture (Gemini, feature creative_post, 3 credits, free backup via FreeLLMAPI). Favicon: config brand.favicon, applied in client/src/site/siteCore.jsx useTitle.'],
   },
+  'delete-linked-records': {
+    title: 'Delete a record that other records use (see what it is linked to)', since: 'v1.169', module: 'Contacts',
+    who: 'Anyone whose role can edit or delete contacts, properties or leases; only the workspace owner (the top role) deletes with the linked records',
+    keywords: ['delete', 'cannot delete', 'linked', 'linked to', 'kept because', 'delete contact', 'delete customer', 'delete tenant', 'delete owner', 'delete property', 'delete lease', 'deletion', 'ask to delete', 'force delete'],
+    steps: [
+      'Press Delete on the contact, property or lease as usual. If nothing uses it, it is deleted the normal way.',
+      'If other records use it, the window "What is it linked to?" opens. Each sale, receipt, lease, rent payment, allotment letter or estimate is listed by name with a link; open any of them to look.',
+      'Workspace owner: each line says what will happen to it (for example "Delete lease: voids 1 confirmed rent payment"). Type the name or reference shown and press Delete these too.',
+      'Anyone else: write why it should go and press Request deletion. The workspace owner is notified.',
+      'The workspace owner opens Settings > Delete Requests, presses Review, checks the list and approves (types the name) or rejects with a reason. The person who asked is notified.',
+      'After deleting several contacts at once, the ones kept are listed with See links.',
+    ],
+    limits: [
+      'Money is reversed, never dropped: confirmed rent payments and owner account entries are voided first, so the books stay balanced. Voided receipts are removed with their reversal.',
+      'A sale that still holds money (valid receipts, payment claims, money with the developer, paid commission) is not deleted. Its line says what to void or refund first.',
+      'An owner who still has rent held or live account entries is not removed from their leases until that is settled under Rentals > Owners.',
+      'Deleting cannot be undone. Every delete with linked records, and every request, approval and rejection, is written to Settings > Audit Log.',
+    ],
+    faq: [
+      { q: 'I am an Admin. Why can I not delete it myself?', a: 'Deleting records that hold history or money is kept for the workspace owner. Press Request deletion with your reason; they see exactly what is linked and decide.' },
+      { q: 'Deleting a tenant: does it delete the property or the owner?', a: 'No. The tenant\'s leases go (their rent payments are voided first). The property and the owner stay; only the lease that tied them is removed.' },
+    ],
+    internal: ['GET /api/delete-links/:kind/:id (contact|property|lease) lists groups/items with blocked reasons (services/deleteLinks.js). POST /api/delete-links/:kind/:id/force {confirm} is Super Admin only, one transaction: sales cancel+purgeSale (void receipts dropped with their reversal journal), leases: voidRentPayment + voidOwnerEntry then purgeLeaseRows, owner leases unlinked (refused while ownerHeld != 0 or active owner entries), letters/estimates/bundles deleted; audit "Deleted <noun> with linked records". DELETE routes return { linked: {kind,id} } when blocked. Requests: table delete_requests, /api/delete-requests (create needs edit or delete on the area; approve/reject Super Admin; notify type delete_request).'],
+  },
   'delete-test-records': {
     title: 'Delete test or wrongly entered sales, plots and projects', since: 'v1.126', module: 'Sales',
     who: 'The workspace owner (deleting a sale); staff whose role can delete properties, projects or contacts (the rest)',
