@@ -234,6 +234,27 @@ export const GUIDES = {
       'Console > Support > Support desk: reply, internal notes, priority, assignee, status and the reply targets per priority. First-reply and solve clocks are plain clock time from when the ticket was raised.',
       'New-ticket and customer-reply alerts go to the address in Reply targets and alerts (support_notify_email), falling back to PLATFORM_SUPPORT_EMAIL.'],
   },
+  'main-sign-in': {
+    title: 'One sign-in for every workspace', since: 'v1.160', module: 'Sign in',
+    who: 'Staff who sign in to a workspace, especially people who forget their company\'s address or work in more than one workspace',
+    keywords: ['sign in', 'login', 'workspace address', 'forgot address', 'find my workspace', 'picker', 'google', 'suspended', 'closed workspace'],
+    steps: [
+      'Open the main sign-in page (Sign in at the top of the Agentify website).',
+      'Enter your work email and password and press Sign in, or press Continue with Google.',
+      'If your email belongs to one workspace, you go straight into it.',
+      'If it belongs to several, choose the workspace from the list. Each one shows its address and your role there.',
+      'Your company\'s own sign-in page, for example yourcompany.agentifyerp.co/login, keeps working with its own logo and colours.',
+      'Forgot password? opens a form that emails you the address of each of your workspaces, with a link to reset your password there.',
+    ],
+    limits: ['Closed (suspended or cancelled) workspaces are never offered. If any are on file for your email, the list says how many.', 'Customer, vendor and developer portal logins are not found here; they use the portal sign-in on the company\'s own address.', 'Two-step sign-in, email codes and temporary passwords still apply inside the workspace.'],
+    faq: [
+      { q: 'Why did it say my email and password do not match?', a: 'One of them is wrong, or the workspace is closed. The message is the same in both cases on purpose, to protect accounts. Reset your password on your workspace\'s own page, or ask your administrator.' },
+      { q: 'I belong to two companies with different passwords. Which one do I use?', a: 'Either. The list shows the workspaces where that password matches. Use Continue with Google to see every workspace at once.' },
+    ],
+    internal: ['Main domain only: POST /api/platform/sign-in (email + password, checked against every open workspace), /sign-in/pick and /sign-in/choose. Google uses GET /api/platform/oauth/google/sign-in (state purpose "find").',
+      'The hand-over reuses the one-time code of Google sign-in (oauth_login_codes, 2 minutes, once) to <workspace>/login?sso=. Wrong passwords count towards each workspace account\'s own lock; locked accounts are skipped.',
+      'Closed workspace databases are never opened; only a count of closed workspaces whose owner email matches is shown, to a person who already proved who they are.'],
+  },
   'sign-in-security': {
     title: 'Sign-in protection: account lock, 2FA codes and password rules', since: 'v1.94', module: 'Sign in',
     who: 'Everyone who signs in to the workspace, the customer portal and the vendor and developer portals',

@@ -796,9 +796,53 @@ const reachable = (url) => fetch(`${String(url).replace(/\/$/, '')}/health`, { m
 const WS_KEY = 'agentify_workspace';
 const rememberWorkspace = (s) => { try { localStorage.setItem(WS_KEY, s); } catch { /* storage blocked */ } };
 const lastWorkspace = () => { try { return localStorage.getItem(WS_KEY) || ''; } catch { return ''; } };
+const GoogleG = () => <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" /><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.5 5.8c4.4-4.1 7-10.1 7-17.5z" /><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 010-9.4l-7.9-6.1a24 24 0 000 21.6l7.9-6.1z" /><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z" /></svg>;
+const SIGNIN_GOOGLE_ERR = { cancelled: 'Google sign-in was cancelled.', email_not_verified: 'Google did not confirm that email address, so it cannot be used.', unsupported: 'Google sign-in is not available yet. Use your email and password.' };
+/**
+ * One sign-in for every workspace (like Slack and Monday.com): email + password, or Google, finds the workspaces that
+ * sign-in opens. One workspace: straight in. Several: pick one. Each company's own branded address keeps working too.
+ */
 function FindWorkspace({ info }) {
+  const loc = useLocation();
+  const q = new URLSearchParams(loc.search);
   const last = lastWorkspace();
+  const [email, setEmail] = useState(q.get('email') || '');
+  const [pw, setPw] = useState('');
+  const [showPw, setShowPw] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(() => {
+    const g = q.get('google_error');
+    if (!g) return '';
+    if (g === 'no_account') return `No workspace has a staff account for ${q.get('email') || 'that Google account'}. Ask your company's administrator to invite you, or sign in with your email and password.`;
+    return SIGNIN_GOOGLE_ERR[g] || 'Google sign-in did not complete. Please try again.';
+  });
+  const [pick, setPick] = useState(null); // { workspaces, closed, pick_token, email }
+  const [going, setGoing] = useState('');
+  const [more, setMore] = useState(''); // '', 'address' or 'forgot'
+  const [slug, setSlug] = useState('');
   const [blocked, setBlocked] = useState('');
+  const [msg, setMsg] = useState('');
+  useTitle(`Sign in | ${info.content.brand}`, 'Sign in to your workspace with your work email.');
+  const enter = (url, s) => { setGoing(s || 'your workspace'); if (s) rememberWorkspace(s); window.location.assign(url); };
+  const answer = (d) => {
+    if (d.enter_url) { enter(d.enter_url, d.workspaces?.[0]?.slug); return; }
+    if (!d.workspaces?.length) { setErr('None of the workspaces for this account are open any more. Contact your company\'s administrator or our support team.'); return; }
+    setPick(d);
+  };
+  useEffect(() => {
+    const t = q.get('pick');
+    if (!t) return;
+    setBusy(true);
+    api.post('/api/platform/sign-in/pick', { pick_token: t }).then(answer).catch((e) => setErr(e.message)).finally(() => setBusy(false));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const submit = async (e) => {
+    e.preventDefault(); setErr(''); setBusy(true);
+    try { answer(await api.post('/api/platform/sign-in', { email, password: pw })); } catch (x) { setErr(x.message); } finally { setBusy(false); }
+  };
+  const choose = async (w) => {
+    setErr('');
+    try { const d = await api.post('/api/platform/sign-in/choose', { pick_token: pick.pick_token, workspace_id: w.id }); enter(d.enter_url, d.slug); } catch (x) { setErr(x.message); setPick(null); }
+  };
   const open = async (s) => {
     const { protocol, port } = window.location;
     const base = `${protocol}//${s}.${info.base_domain}${port ? `:${port}` : ''}`;
@@ -807,31 +851,60 @@ function FindWorkspace({ info }) {
     rememberWorkspace(s);
     window.location.assign(`${base}/login`);
   };
-  const [slug, setSlug] = useState('');
-  const [email, setEmail] = useState('');
-  const [msg, setMsg] = useState('');
-  useTitle(`Sign in | ${info.content.brand}`, 'Sign in to your workspace.');
-  const go = (e) => {
-    e.preventDefault();
-    const s = slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
-    if (!s) return;
-    open(s);
-  };
+  const go = (e) => { e.preventDefault(); const s = slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, ''); if (s) open(s); };
   const find = async (e) => { e.preventDefault(); setMsg(''); try { setMsg((await api.post('/api/platform/find-workspace', { email })).message); } catch (x) { setMsg(x.message); } };
+
+  if (going) return <section><div className="lwrap"><div className="lsh"><h1 style={{ fontSize: 34 }}>Opening {going}…</h1><p>Taking you to your workspace.</p></div></div></section>;
+  if (pick) {
+    return (
+      <section><div className="lwrap">
+        <div className="lsh"><h1 style={{ fontSize: 34 }}>Choose a workspace</h1><p>{pick.email} can sign in to {pick.workspaces.length} workspaces.</p></div>
+        {err && <div className="lerr" role="alert" style={{ maxWidth: 560, margin: '0 auto 14px' }}>{err}</div>}
+        <div className="lform lws-pick" data-testid="workspace-picker">
+          {pick.workspaces.map((w) => (
+            <button key={w.id} type="button" className="lws" onClick={() => choose(w)}>
+              <span className="lws-tile" style={w.color ? { background: w.color } : undefined} aria-hidden="true">{(w.name || w.slug).trim().charAt(0).toUpperCase()}</span>
+              <span className="lws-txt"><b>{w.name}</b><span className="lmini">{w.address}</span><span className="lmini">{w.user_name}{w.role ? ` · ${w.role}` : ''}</span></span>
+              <span className="lws-go" aria-hidden="true">→</span>
+            </button>
+          ))}
+          {pick.closed > 0 && <div className="lmini">{pick.closed === 1 ? 'One older workspace with this email is closed, so it is not listed.' : `${pick.closed} older workspaces with this email are closed, so they are not listed.`}</div>}
+          <button type="button" className="lbtn" onClick={() => { setPick(null); setPw(''); }}>Use a different account</button>
+        </div>
+      </div></section>
+    );
+  }
   return (
     <section><div className="lwrap">
-      <div className="lsh"><h1 style={{ fontSize: 38 }}>Sign in to your workspace</h1><p>Each company has its own address.</p></div>
+      <div className="lsh"><h1 style={{ fontSize: 38 }}>Sign in to your workspace</h1><p>Use your work email. We will take you to your company's workspace.</p></div>
       {blocked && <div className="lerr" role="alert" style={{ maxWidth: 560, margin: '0 auto 14px' }}>{blocked}</div>}
-      {last && <div className="lform" style={{ marginBottom: 18, textAlign: 'center' }}><button type="button" className="lbtn p lg" onClick={() => open(last)}>Continue to {last}.{info.base_domain}</button><div className="lmini">The workspace you used last on this device.</div></div>}
-      <form className="lform" onSubmit={go}>
-        <label>Workspace address<div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="your-company" aria-label="Workspace address" /><span className="lmini">.{info.base_domain}</span></div></label>
+      <form className="lform" onSubmit={submit} data-testid="main-sign-in">
+        {info.google_signup && <>
+          <a className="lbtn" href="/api/platform/oauth/google/sign-in" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: '#fff', color: '#1f2937', border: '1px solid #d0d5dd' }}><GoogleG />Continue with Google</a>
+          <div className="lor"><span>or</span></div>
+        </>}
+        {err && <div className="lerr" role="alert">{err}</div>}
+        <label>Work email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" autoFocus={!info.google_signup} required /></label>
+        <label>Password
+          <span className="lpw"><input type={showPw ? 'text' : 'password'} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required /><button type="button" className="lpw-t" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? 'Hide password' : 'Show password'}>{showPw ? 'Hide' : 'Show'}</button></span>
+        </label>
+        <button className="lbtn p lg" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <div className="lmini" style={{ textAlign: 'center' }}>
+          <button type="button" className="llink" onClick={() => setMore(more === 'forgot' ? '' : 'forgot')}>Forgot password?</button>
+          {' · '}<button type="button" className="llink" onClick={() => setMore(more === 'address' ? '' : 'address')}>Use a workspace address</button>
+          {' · '}<Link to="/signup">Start a free trial</Link>
+        </div>
+      </form>
+      {last && !more && <div className="lmini" style={{ textAlign: 'center', marginTop: 14 }}>Last used on this device: <button type="button" className="llink" onClick={() => open(last)}>{last}.{info.base_domain} →</button></div>}
+      {more === 'address' && <form className="lform" style={{ marginTop: 18 }} onSubmit={go}>
+        <label>Workspace address<span className="lhint">Each company also has its own sign-in page.</span><div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="your-company" aria-label="Workspace address" autoFocus /><span className="lmini">.{info.base_domain}</span></div></label>
         <button className="lbtn p">Continue</button>
-      </form>
-      <form className="lform" style={{ marginTop: 18 }} onSubmit={find}>
-        <label>Forgot your address?<span className="lhint">Enter the owner's email and we will email the workspace address.</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
-        <button className="lbtn">Email me my workspace</button>
+      </form>}
+      {more === 'forgot' && <form className="lform" style={{ marginTop: 18 }} onSubmit={find}>
+        <label>Your work email<span className="lhint">We will email the sign-in address of each workspace you belong to, with a link to reset your password there.</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus /></label>
+        <button className="lbtn">Email me my workspaces</button>
         {msg && <div className="lok">{msg}</div>}
-      </form>
+      </form>}
     </div></section>
   );
 }

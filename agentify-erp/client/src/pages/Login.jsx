@@ -34,7 +34,13 @@ export default function Login({ portal = false, vendor = false, developer = fals
     const code = sp.get('sso'), bad = sp.get('oauth_error');
     if (bad) setErr({ no_account: 'There is no account for that email in this workspace. Ask an administrator to invite you, then try again.', email_not_verified: 'That account\'s email address is not verified with the provider.', cancelled: 'Sign-in cancelled.' }[bad] || 'That sign-in did not complete. Please try again.');
     if (!code) return;
-    api.post('/api/auth/sso/exchange', { code }).then(async (u) => { if (u.mfa_required) { setMfa(u.mfa_token); setCode(''); return; } await adopt(u); nav(next || '/', { replace: true }); }).catch((e) => setErr(e.message));
+    api.post('/api/auth/sso/exchange', { code }).then(async (u) => {
+      if (u.must_change_password) { setChange(u.change_token); return; }
+      if (u.mfa_required) { setMfa(u.mfa_token); setCode(''); return; }
+      if (u.otp_required) { setOtp({ token: u.otp_token, hint: u.email_hint }); setCode(''); return; }
+      // a full page load, so the first "who am I?" answer (sent before the cookie existed) cannot sign the person out again
+      await adopt(u); window.location.replace(/^\/(?!\/)/.test(next) ? next : '/');
+    }).catch((e) => setErr(e.message));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setErr('');

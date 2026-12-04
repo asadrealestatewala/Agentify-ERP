@@ -6,6 +6,13 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.160', date: '2026-12-04', title: 'One sign-in for every workspace',
+    items: [
+      { text: 'Sign in from the main Agentify website with just your work email and password, or with Google. You no longer need to remember your company\'s address: if you belong to one workspace you go straight in, and if you belong to several you pick one from a list. Your company\'s own sign-in page keeps working as before.', where: 'Agentify website > Sign in', guide: 'main-sign-in' },
+      { text: 'Closed workspaces are no longer offered when you sign in, so an old address cannot get in the way. Email me my workspaces now also lists the workspaces you joined as a team member, with a link to reset your password in each.', where: 'Agentify website > Sign in > Forgot password?', guide: 'main-sign-in' },
+    ],
+  },
+  {
     version: 'v1.159', date: '2026-12-03', title: 'Email campaigns, templates and deliverability',
     items: [
       { text: 'Email campaigns: send one email to many contacts, such as a newsletter, a new launch or a price drop. Choose who gets it by smart list, stage, lead source, tags or assigned person, send yourself a test, then send now or schedule. Only contacts who agreed to marketing email receive it, and the unsubscribe link and your business address are added automatically.', where: 'Menu > Email > Campaigns', guide: 'email-campaigns' },

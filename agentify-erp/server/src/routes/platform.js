@@ -2,6 +2,7 @@
 import { listPosts, getPost, publicPost } from '../services/blog.js';
 import crypto from 'node:crypto';
 import { issueLoginCode } from '../services/oauthFlow.js';
+import { matchPassword, matchVerifiedEmail, pickToken, pickList, enterWorkspace, SIGN_IN_FAILED } from '../services/workspaceSignIn.js';
 import express, { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { asyncH, bad, HttpError } from '../util.js';
@@ -116,6 +117,13 @@ r.get('/oauth/google/signup', asyncH((req, res) => {
   for (const k of ['product', 'country']) { const v = String(req.query[k] || ''); if (/^[A-Za-z_]{2,20}$/.test(v)) q.set(k, v); }
   const state = signState({ purpose: 'signup', origin: mainOrigin(req), q: q.toString() });
   res.redirect(303, authorizeUrl('google', 'signup', { state, redirect: redirectUri('google', req) }));
+}));
+/** "Continue with Google" on the main sign-in page: Google proves the email, then we find that person's workspaces. */
+r.get('/oauth/google/sign-in', asyncH((req, res) => {
+  mainOnly(req);
+  if (!appCreds('google')) return res.redirect(303, '/login?google_error=unsupported');
+  const state = signState({ purpose: 'find', origin: mainOrigin(req) });
+  res.redirect(303, authorizeUrl('google', 'login', { state, redirect: redirectUri('google', req) }));
 }));
 /** What the signup page may show after Google sent the visitor back: the name and email inside the signed token. */
 r.get('/google-identity', asyncH((req, res) => {
@@ -352,14 +360,45 @@ r.post('/analytics/collect', analyticsLimiter, asyncH((req, res) => {
   mainOnly(req);
   res.json(collect(req, req.body || {}, BASE_DOMAIN));
 }));
-/** "Which workspaces are mine?": emails the owner the addresses; the answer is the same whether or not any exist. */
+// ---- one sign-in on the main address (see services/workspaceSignIn.js)
+const signInLimiter = rateLimit({ windowMs: 60_000, limit: Number(process.env.LOGIN_LIMIT) || 10, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many sign-in attempts. Try again in a minute.' } });
+const wsUrl = (req) => (slug) => urlFor(slug, req);
+/** The picker's answer; with one workspace the browser is sent straight in. */
+function pickAnswer(req, token) {
+  const list = pickList(token, wsUrl(req));
+  if (!list) throw new HttpError(401, 'This sign-in expired. Please sign in again.');
+  const out = { ...list, pick_token: token };
+  if (list.workspaces.length === 1) out.enter_url = enterWorkspace(token, list.workspaces[0].id, wsUrl(req))?.url || null;
+  return out;
+}
+r.post('/sign-in', signInLimiter, asyncH((req, res) => {
+  mainOnly(req);
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw bad('Please enter a valid email address');
+  if (!req.body?.password) throw bad('Please enter your password');
+  const found = matchPassword(req, email, req.body.password);
+  if (!found.length) throw new HttpError(401, SIGN_IN_FAILED, { code: 'no_match' });
+  res.json(pickAnswer(req, pickToken(email, 'password', found)));
+}));
+/** After Google: the list for a token the callback made (or a picker reloaded within its 15 minutes). */
+r.post('/sign-in/pick', signInLimiter, asyncH((req, res) => { mainOnly(req); res.json(pickAnswer(req, String(req.body?.pick_token || ''))); }));
+r.post('/sign-in/choose', signInLimiter, asyncH((req, res) => {
+  mainOnly(req);
+  const out = enterWorkspace(String(req.body?.pick_token || ''), req.body?.workspace_id, wsUrl(req));
+  if (!out) throw new HttpError(401, 'This sign-in expired or that workspace is no longer open. Please sign in again.');
+  res.json({ enter_url: out.url, slug: out.slug });
+}));
+
+/** "Which workspaces are mine?": emails the addresses (owned or joined as staff); the answer is the same whether or not any exist. */
 r.post('/find-workspace', publicLimiter, asyncH(async (req, res) => {
   mainOnly(req);
   const e = String(req.body?.email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw bad('Please enter a valid email address');
-  const list = listTenants().filter((t) => !t.is_legacy && t.owner_email === e && t.status !== 'cancelled');
-  if (list.length) await sendMail({ type: 'workspace_list', to: e, subject: 'Your Agentify ERP workspaces', ...layout({ brand: 'platform', heading: 'Your workspaces', lines: list.map((t) => `${t.name}: ${urlFor(t.slug, req)}/login`) }) });
-  res.json({ ok: true, message: 'If that email owns a workspace, we have emailed its address.' });
+  const owned = listTenants().filter((t) => !t.is_legacy && String(t.owner_email || '').toLowerCase() === e && t.status === 'active');
+  const joined = matchVerifiedEmail(e).map((a) => a.tenant);
+  const list = [...new Map([...owned, ...joined].map((t) => [t.id, t])).values()];
+  if (list.length) await sendMail({ type: 'workspace_list', to: e, subject: 'Your Agentify ERP workspaces', ...layout({ brand: 'platform', heading: 'Your workspaces', lines: [...list.map((t) => `${t.name}: sign in at ${urlFor(t.slug, req)}/login (forgot your password? ${urlFor(t.slug, req)}/forgot-password)`), 'You can also sign in to any of them at the main sign-in page with your email and password.'] }) });
+  res.json({ ok: true, message: 'If that email has a workspace, we have emailed its address.' });
 }));
 r.use((_req, _res, next) => next(new HttpError(404, 'Endpoint not found')));
 

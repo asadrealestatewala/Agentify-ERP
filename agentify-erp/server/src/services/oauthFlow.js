@@ -6,6 +6,7 @@ import { saveIntegration } from '../integrations/store.js';
 import { appCreds, exchangeCode, readState, redirectUri, signState, PROVIDERS } from './oauthApps.js';
 import { onSocialConnected } from '../integrations/social.js';
 import { saveConnection } from './trainingYoutube.js';
+import { matchVerifiedEmail, pickToken } from './workspaceSignIn.js';
 
 const CODES = `CREATE TABLE IF NOT EXISTS oauth_login_codes(code TEXT PRIMARY KEY, tenant_id INTEGER NOT NULL, user_id INTEGER NOT NULL, provider TEXT NOT NULL, expires_at INTEGER NOT NULL);`;
 let ready = false;
@@ -61,6 +62,20 @@ export async function handleCallback(provider, params, req) {
       const token = signState({ purpose: 'google-signup', email: String(who.email).toLowerCase(), name: who.name || '' });
       return { redirect: back(`google=${encodeURIComponent(token)}${st.q ? '&' + st.q : ''}`) };
     } catch (e) { return { redirect: back(`google_error=failed${st.q ? '&' + st.q : ''}`), detail: e.message }; }
+  }
+  // "Continue with Google" on the main sign-in page: find this person's workspaces and let the page offer them.
+  if (st.purpose === 'find') {
+    const back = (q) => `${st.origin}/login?${q}`;
+    if (provider !== 'google') return { redirect: back('google_error=unsupported') };
+    if (params.error) return { redirect: back(`google_error=${params.error === 'access_denied' ? 'cancelled' : 'failed'}`) };
+    try {
+      const tokens = await exchangeCode('google', params.code, redirectUri('google', req));
+      const who = await googleIdentity(tokens.access_token);
+      if (!who.email || !who.verified) return { redirect: back('google_error=email_not_verified') };
+      const found = matchVerifiedEmail(who.email);
+      if (!found.length) return { redirect: back(`google_error=no_account&email=${encodeURIComponent(String(who.email).toLowerCase())}`) };
+      return { redirect: back(`pick=${encodeURIComponent(pickToken(who.email, 'google', found))}`) };
+    } catch (e) { return { redirect: back('google_error=failed'), detail: e.message }; }
   }
   // The Super Admin connecting the platform's YouTube channel (training videos); no workspace is involved.
   if (st.purpose === 'youtube') {
