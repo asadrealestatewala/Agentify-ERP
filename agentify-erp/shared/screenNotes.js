@@ -77,6 +77,7 @@ export const SCREEN_NOTES = {
   '/accounting/coa': 'Chart of accounts: the list of accounts your books use.',
   '/receipts': 'Receipt vouchers for money received, printable and sendable to the customer.',
   '/expenses': 'Expense vouchers for money paid out.',
+  '/accounting/bills': 'Recurring bills the workspace pays (internet, utilities, SIM packages, groceries, salaries) with their due day, reminders before the due date, and Pay or Skip for each due date.',
   '/assets': 'Company assets such as laptops and vehicles, and who holds them.',
   '/accounting/income-statement': 'Profit and loss for any period.',
   '/accounting/balance-sheet': 'Assets, liabilities and equity at a date.',

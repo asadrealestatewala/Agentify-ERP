@@ -56,6 +56,7 @@ const IncomeStatement = lazy(() => import('./pages/Accounting.jsx').then((m) => 
 const Journals = lazy(() => import('./pages/Accounting.jsx').then((m) => ({ default: m.Journals })));
 const Treasury = lazy(() => import('./pages/Accounting.jsx').then((m) => ({ default: m.Treasury })));
 const CreditBook = lazy(() => import('./pages/Vendors.jsx').then((m) => ({ default: m.CreditBook })));
+const Bills = lazy(() => import('./pages/Bills.jsx'));
 const ExpenseDetail = lazy(() => import('./pages/Vendors.jsx').then((m) => ({ default: m.ExpenseDetail })));
 const ExpenseForm = lazy(() => import('./pages/Vendors.jsx').then((m) => ({ default: m.ExpenseForm })));
 const ExpenseList = lazy(() => import('./pages/Vendors.jsx').then((m) => ({ default: m.ExpenseList })));
@@ -379,6 +380,7 @@ export default function App() {
         <Route path="receipts" element={G('payments', <ReceiptList />)} />
         <Route path="receipts/new" element={G('payments', <ReceiptForm />, 'create')} />
         <Route path="receipts/:id" element={G('payments', <ReceiptDetail />)} />
+        <Route path="accounting/bills" element={G('accounting', <Bills />)} />
         <Route path="expenses" element={G('accounting', <ExpenseList />)} />
         <Route path="expenses/new" element={G('accounting', <ExpenseForm />, 'create')} />
         <Route path="expenses/:id" element={G('accounting', <ExpenseDetail />)} />
