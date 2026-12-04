@@ -50,6 +50,10 @@ function prepare(body, existing) {
   for (const k of ['features', 'amenities', 'videos']) if (d[k] !== undefined && typeof d[k] !== 'string') d[k] = JSON.stringify(d[k]);
   for (const k of ['project_id', 'agent_id']) if (d[k] === '') d[k] = null;
   for (const k of ['installment_available', 'ready_possession']) if (d[k] !== undefined) d[k] = d[k] ? 1 : 0;
+  // a property for rent has no sale price: the price is optional (it holds the monthly rent) and has no discount
+  const forRent = (d.purpose ?? existing?.purpose) === 'Rent';
+  if (forRent && d.total_price === '') d.total_price = 0;
+  if (forRent && (d.total_price !== undefined || d.purpose !== undefined)) d.discount = 0;
   const total = d.total_price !== undefined ? int(d.total_price) : existing?.total_price ?? 0;
   const discount = d.discount !== undefined ? int(d.discount) : existing?.discount ?? 0;
   const area = d.area_size !== undefined ? num(d.area_size) : existing?.area_size ?? 0;
@@ -278,7 +282,7 @@ r.post('/:id(\\d+)/approve', can('properties', 'approve'), asyncH((req, res) => 
 r.post('/:id(\\d+)/publish', canPublish, asyncH((req, res) => {
   const a = setState(req, res, (p) => {
     needNotSold(p);
-    if (!p.title || !p.net_price) throw bad('A listing needs a title and a price before it can be published');
+    if (!p.title || !p.net_price) throw bad(p.purpose === 'Rent' ? 'A rental listing needs a title and its monthly rent before it can be published on the website' : 'A listing needs a title and a price before it can be published');
     if (currentRegion().config.permit_required && !get("SELECT 1 FROM region_ext_values WHERE entity='property' AND entity_id=? AND key='rera_permit_no' AND value<>''", p.id)) throw bad('A listing in the UAE needs its advertising permit number before it can be published. Add it under the UAE details.');
     if (!['approved', 'published'].includes(p.review_state)) run("UPDATE properties SET review_state='approved' WHERE id=?", p.id);
     run("UPDATE properties SET published=1, review_state='published', status=CASE WHEN status IN ('draft','on_hold') THEN 'available' ELSE status END, updated_at=? WHERE id=?", now(), p.id);

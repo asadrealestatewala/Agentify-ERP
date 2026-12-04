@@ -131,7 +131,8 @@ export default function PropertyForm() {
   }, [geoKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const feat = (k, v) => setF((x) => ({ ...x, features: { ...x.features, [k]: v } }));
   const pk = getRegion().config.region === 'PK';
-  const rental = f.purpose === 'Rent' && !['Plots', 'Files'].includes(f.property_type);
+  const forRent = f.purpose === 'Rent';
+  const rental = forRent && !['Plots', 'Files'].includes(f.property_type);
   // Pakistan joint-venture plots: the source decides whose plot it is (own or a partner developer's)
   const devList = useFetch(pk && can('developers', 'view') ? '/api/developers' : null);
   const devOne = useFetch(f.inventory_source === 'developer' && f.developer_id ? `/api/developers/${f.developer_id}` : null);
@@ -150,8 +151,9 @@ export default function PropertyForm() {
     if (!f.title?.trim()) e.title = 'Title is required';
     if (!f.property_type) e.property_type = 'Select a property type';
     if (!f.project_id && projectRequired && f.purpose !== 'Rent') e.project_id = 'Every unit must belong to a project';
-    if (!f.total_price) e.total_price = 'Enter the total price';
-    if (Number(f.discount) > Number(f.total_price)) e.discount = 'Discount cannot exceed the price';
+    // a property for rent has no sale price; the monthly rent is optional and can be filled later
+    if (!f.total_price && f.purpose !== 'Rent') e.total_price = 'Enter the total price';
+    if (f.purpose !== 'Rent' && Number(f.discount) > Number(f.total_price)) e.discount = 'Discount cannot exceed the price';
     if (f.lat && Math.abs(f.lat) > 90) e.lat = 'Latitude must be within ±90';
     if (f.lng && Math.abs(f.lng) > 180) e.lng = 'Longitude must be within ±180';
     setErrors(e);
@@ -170,7 +172,7 @@ export default function PropertyForm() {
     if (!validate()) { toast('Please fix the highlighted fields', 'err'); window.scrollTo?.(0, 0); document.getElementById('content')?.scrollTo({ top: 0 }); return; }
     setBusy(true);
     try {
-      const body = { ...f, total_price: Number(f.total_price) || 0, discount: Number(f.discount) || 0, area_size: f.area_size === '' ? null : f.area_size };
+      const body = { ...f, total_price: Number(f.total_price) || 0, discount: forRent ? 0 : Number(f.discount) || 0, area_size: f.area_size === '' ? null : f.area_size };
       delete body.media; delete body.id; delete body.code; delete body.status;
       const saved = editing ? await api.put(`/api/properties/${id}`, body) : await api.post('/api/properties', body);
       if (pending.length) await uploadPending(saved.id);
@@ -249,17 +251,21 @@ export default function PropertyForm() {
             : <div className="dropzone" style={{ cursor: 'default' }}><Icon name="map" size={20} /><div>Type a location above, or enter GPS coordinates, to preview the map location.</div></div>}
         </Section>
 
-        <Section icon="dollar" title="Price & area" hint="Size, price and payment options">
+        <Section icon="dollar" title={forRent ? 'Rent & area' : 'Price & area'} hint={forRent ? 'Size and monthly rent' : 'Size, price and payment options'}>
           <div className="form-grid">
             <Field label="Area size"><input className="input" type="number" min="0" step="any" value={f.area_size ?? ''} onChange={(e) => set('area_size', e.target.value)} /></Field>
             <Field label="Unit"><Select allowEmpty={false} value={f.unit} onChange={(v) => set('unit', v)} options={regionUnits()} /></Field>
             <Field label="Dimensions" hint="Width x depth, e.g. 25x45 (shown on allotment letters)"><input className="input" value={f.dimensions ?? ''} onChange={(e) => set('dimensions', e.target.value)} placeholder="25x45" /></Field>
-            <Field label="Total price" required error={err('total_price')}><CurrencyInput value={f.total_price} onChange={(v) => set('total_price', v)} disabled={locked} /></Field>
-            <Field label="Price per unit" hint="Calculated"><CurrencyInput value={ppu ?? ''} onChange={() => {}} disabled /></Field>
-            <Field label="Discount" error={err('discount')}><CurrencyInput value={f.discount} onChange={(v) => set('discount', v === '' ? 0 : v)} disabled={locked} /></Field>
-            <Field label="Net price" hint="Total − discount"><CurrencyInput value={net} onChange={() => {}} disabled /></Field>
+            {forRent ? (
+              <Field label="Monthly rent" hint="Optional. The rent agreed with each tenant is set on the lease." error={err('total_price')}><CurrencyInput value={f.total_price} onChange={(v) => set('total_price', v)} disabled={locked} /></Field>
+            ) : (<>
+              <Field label="Total price" required error={err('total_price')}><CurrencyInput value={f.total_price} onChange={(v) => set('total_price', v)} disabled={locked} /></Field>
+              <Field label="Price per unit" hint="Calculated"><CurrencyInput value={ppu ?? ''} onChange={() => {}} disabled /></Field>
+              <Field label="Discount" error={err('discount')}><CurrencyInput value={f.discount} onChange={(v) => set('discount', v === '' ? 0 : v)} disabled={locked} /></Field>
+              <Field label="Net price" hint="Total − discount"><CurrencyInput value={net} onChange={() => {}} disabled /></Field>
+            </>)}
           </div>
-          <div className="row between" style={{ padding: '4px 0' }}><div><b>Installment available</b><div className="muted">Enable if the listing can be bought on installments</div></div><Toggle value={f.installment_available} onChange={(v) => set('installment_available', v)} /></div>
+          {!forRent && <div className="row between" style={{ padding: '4px 0' }}><div><b>Installment available</b><div className="muted">Enable if the listing can be bought on installments</div></div><Toggle value={f.installment_available} onChange={(v) => set('installment_available', v)} /></div>}
           <div className="row between" style={{ padding: '4px 0' }}><div><b>Ready for possession</b><div className="muted">Enable if the listing is ready for possession</div></div><Toggle value={f.ready_possession} onChange={(v) => set('ready_possession', v)} /></div>
         </Section>
 
