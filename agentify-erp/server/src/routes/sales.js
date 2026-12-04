@@ -11,7 +11,7 @@ import { customerSearchClause, receiptRecord } from '../services/customers.js';
 import { sendTable } from './helpers.js';
 import { asyncH, bad, forbidden, notFound, int, now, today, moneyText, region } from '../util.js';
 import { assertUserEmailFree } from '../services/uniqueEmail.js';
-import { createSale, cancelSale, purgeSale, planSchedule, saleSummary, ensurePortalUser } from '../services/sales.js';
+import { createSale, cancelSale, purgeSale, changeSaleAgent, planSchedule, saleSummary, ensurePortalUser } from '../services/sales.js';
 import { sendPdf } from '../services/pdf.js';
 import { scheduleFor } from '../services/schedule.js';
 import { letterDraft, lettersForSale, letterById, issueLetter, cancelLetter, sendLetterPdf, sendLettersPdf, verifyUrl, assertAllotmentEnabled, listLetters, bulkCandidates, bulkIssue, scansFor } from '../services/allotment.js';
@@ -147,6 +147,8 @@ r.post('/sales/:id(\\d+)/cancel', can('sales', 'delete'), asyncH((req, res) => {
   res.json({ ok: true });
 }));
 /** Super Admin only: remove a cancelled sale that never took money (test or wrong entries). See purgeSale. */
+// give the sale (and its commission and lead) to another seller: sales manager / admin, with a reason
+r.post('/sales/:id(\\d+)/agent', can('sales', 'edit'), asyncH((req, res) => res.json(changeSaleAgent(Number(req.params.id), req.body || {}, req))));
 r.delete('/sales/:id(\\d+)', can('sales', 'delete'), asyncH((req, res) => res.json(purgeSale(Number(req.params.id), req))));
 
 // ---------------- Customers
