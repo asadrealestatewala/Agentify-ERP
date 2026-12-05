@@ -14,9 +14,10 @@ const B = `${A}/service-billing`;
 const today = () => new Date().toISOString().slice(0, 10);
 const amt = (n, cur) => `${cur || ''} ${Number(n || 0).toLocaleString('en-US')}`.trim();
 const STATUS = { paid: ['Paid', 'green'], unpaid: ['Unpaid', 'amber'], void: ['Cancelled', 'red'] };
-const blankLine = (service = 'onsite_training', services = {}) => ({ key: Math.random().toString(36).slice(2), service, title: services[service] || '', details: '', qty: 1, unit_price: '', free: false });
+const usual = (profile, service) => profile?.[`price_${service}`] || '';
+const blankLine = (service = 'onsite_training', services = {}, profile = null) => ({ key: Math.random().toString(36).slice(2), service, title: services[service] || '', details: '', qty: 1, unit_price: usual(profile, service), free: false });
 
-function LineEditor({ lines, setLines, services, currency }) {
+function LineEditor({ lines, setLines, services, currency, profile }) {
   const set = (i, patch) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const opts = Object.entries(services).map(([value, label]) => ({ value, label }));
   return (
@@ -24,16 +25,16 @@ function LineEditor({ lines, setLines, services, currency }) {
       {lines.map((l, i) => (
         <div key={l.key} className="card" style={{ padding: 12 }}>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 8 }}>
-            <Field label="Service"><Select value={l.service} allowEmpty={false} options={opts} onChange={(v) => set(i, { service: v, title: !l.title || l.title === services[l.service] ? services[v] : l.title })} /></Field>
+            <Field label="Service"><Select value={l.service} allowEmpty={false} options={opts} onChange={(v) => set(i, { service: v, title: !l.title || l.title === services[l.service] ? services[v] : l.title, unit_price: !l.unit_price || String(l.unit_price) === usual(profile, l.service) ? usual(profile, v) : l.unit_price })} /></Field>
             <Field label="Line title (printed in bold)"><TextInput value={l.title} maxLength={120} onChange={(v) => set(i, { title: v })} /></Field>
             <Field label="Qty"><TextInput type="number" min={1} value={l.qty} onChange={(v) => set(i, { qty: v })} /></Field>
             <Field label={`Unit price (${currency})`}><TextInput inputMode="numeric" disabled={l.free} value={l.free ? '0' : l.unit_price} onChange={(v) => set(i, { unit_price: v.replace(/[^\d.]/g, '') })} /></Field>
           </div>
-          <Field label="Details (optional, printed in grey under the title)"><TextInput value={l.details} maxLength={300} onChange={(v) => set(i, { details: v })} placeholder="Team training at your office, 3 hours" /></Field>
+          <Field label="What it covers (optional, one item per row, printed as bullets under the title; no prices)"><textarea className="input" rows={3} value={l.details} onChange={(e) => set(i, { details: e.target.value })} placeholder={'Onsite training for your team\nAccount setup customisation (roles, menus, settings)'} /></Field>
           <div className="row between"><Check checked={l.free} onChange={(v) => set(i, { free: v })}>Complimentary (shows FREE, amount 0)</Check>
             <button type="button" className="btn sm" onClick={() => setLines(lines.filter((_, j) => j !== i))}>Remove line</button></div>
         </div>))}
-      <div><button type="button" className="btn sm" onClick={() => setLines([...lines, blankLine('other', services)])}>+ Add line</button></div>
+      <div><button type="button" className="btn sm" onClick={() => setLines([...lines, blankLine('other', services, profile)])}>+ Add line</button></div>
     </div>
   );
 }
@@ -44,7 +45,7 @@ const linesOut = (lines) => lines.map(({ key: _k, ...l }) => ({ ...l, qty: Numbe
 function ChargeModal({ data, tenantId, onClose, reload }) {
   const toast = useToast();
   const [ws, setWs] = useState(tenantId || '');
-  const [l, setL] = useState([blankLine('onsite_training', data.services)]);
+  const [l, setL] = useState([blankLine('onsite_training', data.services, data.profile)]);
   const [date, setDate] = useState(today());
   const [ask, setAsk] = useState(true);
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
@@ -64,7 +65,7 @@ function ChargeModal({ data, tenantId, onClose, reload }) {
         <Field label="Workspace" required><Select value={ws} onChange={setWs} options={data.workspaces.map((w) => ({ value: w.id, label: `${w.name} (${w.currency})` }))} /></Field>
         <Field label="Date of the service"><TextInput type="date" value={date} onChange={setDate} /></Field>
       </div>
-      {t && <LineEditor lines={l} setLines={setL} services={data.services} currency={t.currency} />}
+      {t && <LineEditor lines={l} setLines={setL} services={data.services} currency={t.currency} profile={data.profile} />}
       <div style={{ marginTop: 10 }}><Check checked={ask} onChange={setAsk}>Ask the client for feedback on training, setup, support and customisation</Check></div>
     </Modal>
   );
@@ -77,7 +78,7 @@ function InvoiceModal({ data, tenantId, preselect = [], onClose, reload }) {
   const t = data.workspaces.find((w) => String(w.id) === String(ws));
   const pool = data.unbilled.filter((c) => String(c.tenant_id) === String(ws));
   const [picked, setPicked] = useState(preselect);
-  const [lines, setLines] = useState(preselect.length ? [] : [blankLine('subscription', data.services)]);
+  const [lines, setLines] = useState(preselect.length ? [] : [blankLine('subscription', data.services, data.profile)]);
   const [f, setF] = useState({ number: '', issue_date: today(), due_date: '', billed_name: '', billed_attn: '', billed_email: '', notes: '' });
   const [withSub, setWithSub] = useState(false);
   const [sub, setSub] = useState({ plan: '', status: 'Active', interval: 'Monthly', from: '', to: '', note: '' });
@@ -129,7 +130,7 @@ function InvoiceModal({ data, tenantId, preselect = [], onClose, reload }) {
           {pool.map((c) => <div key={c.id}><Check checked={picked.includes(c.id)} onChange={(v) => setPicked(v ? [...picked, c.id] : picked.filter((x) => x !== c.id))}>{c.service_date} · {c.service_label}: {c.title} · {c.free ? 'Free' : amt(c.amount, c.currency)}</Check></div>)}
         </>)}
         <h4 style={{ margin: '14px 0 6px' }}>New lines</h4>
-        <LineEditor lines={lines} setLines={setLines} services={data.services} currency={t.currency} />
+        <LineEditor lines={lines} setLines={setLines} services={data.services} currency={t.currency} profile={data.profile} />
         <h4 style={{ margin: '14px 0 6px' }}>Payment</h4>
         <div className="row" style={{ gap: 8 }}><button type="button" className={`btn sm ${!paid ? 'primary' : ''}`} onClick={() => setPaid(false)}>Unpaid (shows bank details)</button><button type="button" className={`btn sm ${paid ? 'primary' : ''}`} onClick={() => setPaid(true)}>Already paid</button></div>
         {paid && (
@@ -164,7 +165,7 @@ function PaidModal({ inv, methods, onClose, reload }) {
 const PROFILE_FIELDS = [['company', 'Company name'], ['trading', 'Brand (wordmark)'], ['tagline', 'Slogan'], ['registration', 'Registration'], ['phone', 'Phone'], ['email', 'Email'], ['website', 'Website'],
   ['office1_title', 'Office 1 country'], ['office1_sub', 'Office 1 label'], ['office2_title', 'Office 2 country'], ['office2_sub', 'Office 2 label'],
   ['bank', 'Bank'], ['account_title', 'Account title'], ['account_number', 'Account number'], ['iban', 'IBAN'], ['receipts_to', 'Send receipts to'], ['tax_note', 'Taxes line'], ['prefix', 'Number prefix']];
-function ProfileCard({ profile, canEdit, reload }) {
+function ProfileCard({ profile, services, canEdit, reload }) {
   const toast = useToast();
   const [p, setP] = useState(profile);
   const save = async () => { try { await api.put(`${B}/profile`, p); toast('Invoice details saved'); reload(); } catch (e) { toast(e.message, 'err'); } };
@@ -175,6 +176,10 @@ function ProfileCard({ profile, canEdit, reload }) {
       </div>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 8 }}>
         {['office1_lines', 'office2_lines'].map((k, i) => <Field key={k} label={`Office ${i + 1} address (one line per row)`}><textarea className="input" rows={3} disabled={!canEdit} value={p[k]} onChange={(e) => setP({ ...p, [k]: e.target.value })} /></Field>)}
+      </div>
+      <h4 style={{ margin: '12px 0 6px' }}>Usual prices (filled in when you pick the service; empty = type it each time)</h4>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 8 }}>
+        {Object.entries(services).map(([k, label]) => <Field key={k} label={label}><TextInput inputMode="numeric" disabled={!canEdit} value={p[`price_${k}`]} onChange={(v) => setP({ ...p, [`price_${k}`]: v.replace(/[^\d]/g, '') })} /></Field>)}
       </div>
       {canEdit && <button className="btn primary" onClick={save}>Save invoice details</button>}
     </FoldCard>
@@ -228,7 +233,7 @@ export default function ClientInvoicesPage() {
                   {manage && i.status === 'unpaid' && <> <button className="btn sm primary" onClick={() => setPaying(i)}>Mark paid</button> <button className="btn sm" onClick={() => setVoiding(i)}>Cancel</button></>}
                   {manage && i.status === 'paid' && <> <button className="btn sm" onClick={() => unpaidAction(i)}>Mark unpaid</button></>}</td></tr>); })}
           </tbody></table></div></Card>)}
-        <div style={{ marginTop: 16 }}><ProfileCard key={JSON.stringify(data.profile)} profile={data.profile} canEdit={can('billing.configure')} reload={load} /></div>
+        <div style={{ marginTop: 16 }}><ProfileCard key={JSON.stringify(data.profile)} profile={data.profile} services={data.services} canEdit={can('billing.configure')} reload={load} /></div>
       </>)}
       {logging && <ChargeModal data={data} tenantId={ws} onClose={() => setLogging(false)} reload={load} />}
       {creating && <InvoiceModal data={data} tenantId={creating.tenantId} preselect={creating.preselect} onClose={() => setCreating(null)} reload={load} />}

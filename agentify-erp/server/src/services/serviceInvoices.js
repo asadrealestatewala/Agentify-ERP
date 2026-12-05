@@ -23,7 +23,7 @@ export const SERVICES = {
   deployment: 'Deployment support',
   customer_care: 'Customer care',
   personalised_support: 'Personalised support',
-  onsite_training: 'Onsite training',
+  onsite_training: 'Onsite setup and training',
   online_training: 'Online training',
   customisation: 'Customisation',
   other: 'Other service',
@@ -41,6 +41,8 @@ export const DEFAULT_PROFILE = {
   office2_title: 'United States', office2_sub: 'Regional office', office2_lines: '7901 4th St N # 24416\nSt. Petersburg, FL 33702',
   bank: 'Meezan Bank', account_title: 'Hifi Marketing and Technologies Private Limited', account_number: '08330112018534', iban: 'PK39MEZN0008330112018534',
   receipts_to: 'hello@agentifyerp.co', tax_note: 'Included', prefix: 'AERP-INV',
+  // usual prices, filled in when the service is picked on a new line (whole units of the workspace currency; empty = type it each time)
+  ...Object.fromEntries(Object.keys(SERVICES).map((k) => [`price_${k}`, k === 'onsite_training' ? '3500' : ''])),
 };
 const PROFILE_MAX = { office1_lines: 400, office2_lines: 400 };
 
@@ -70,6 +72,7 @@ export function profile() {
 export function saveProfile(body, actor) {
   const next = { ...profile() };
   for (const k of Object.keys(DEFAULT_PROFILE)) if (body?.[k] != null) next[k] = clean(body[k], PROFILE_MAX[k] || 160);
+  for (const k of Object.keys(SERVICES)) { const v = String(next[`price_${k}`] || '').replace(/[^\d]/g, ''); next[`price_${k}`] = v; }
   if (!/^[A-Z0-9][A-Z0-9-]{0,18}$/i.test(next.prefix)) throw bad('Invoice number prefix: letters, numbers and dashes only (for example AERP-INV)');
   pdb().prepare("INSERT INTO platform_settings(key,value,updated_by,updated_at) VALUES(?,?,?,datetime('now')) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_by=excluded.updated_by, updated_at=excluded.updated_at")
     .run(PROFILE_KEY, JSON.stringify(next), actor || null);
@@ -94,8 +97,13 @@ function cleanLine(l, currency) {
   const qty = Math.round(Number(l?.qty ?? 1));
   if (!Number.isInteger(qty) || qty < 1 || qty > 10000) throw bad('Quantity must be a whole number from 1');
   const unit = free ? 0 : wholeMoney(l?.unit_price, `Price for "${title}"`);
-  return { service, title, details: clean(l?.details, 300).replace(/\s+/g, ' '), qty, unit_price: unit, amount: unit * qty, free, currency, service_date: isDay(l?.service_date) ? l.service_date : null };
+  return { service, title, details: cleanDetails(l?.details), qty, unit_price: unit, amount: unit * qty, free, currency, service_date: isDay(l?.service_date) ? l.service_date : null };
 }
+/** What the line covers: up to 8 short lines, printed as bullets under the line title (one line prints as plain text). */
+function cleanDetails(v) {
+  return String(v ?? '').split(/\r?\n/).map((x) => clean(x, 200).replace(/\s+/g, ' ').replace(/^[-*\u2022]\s*/, '')).filter(Boolean).slice(0, 8).join('\n').slice(0, 900);
+}
+const detailsText = (d) => { const xs = String(d || '').split('\n').filter(Boolean); return xs.length > 1 ? xs.map((x) => `\u2022  ${x}`).join('\n') : xs[0] || ''; };
 const chargeOut = (c) => ({ ...c, free: !!c.free, service_label: SERVICES[c.service] || c.service });
 
 /** Log a charge to bill later (unbilled until it is put on an invoice). */
@@ -310,7 +318,7 @@ export function answerFeedback(tenantId, id, user, body) {
 }
 
 // ---------------------------------------------------------------- PDF (same layout as AERP-INV-2026-1201)
-const latin = (s) => String(s ?? '').replace(/[^ -~ -ÿ–—‘’“”•€™]/g, '?');
+const latin = (s) => String(s ?? '').replace(/[^\n -~ -ÿ–—‘’“”•€™]/g, '?');
 let fontsOk = null;
 function fonts(doc) {
   if (fontsOk == null) fontsOk = ['400', '600', '700'].every((w) => fs.existsSync(path.join(FONT_DIR, `inter-latin-${w}-normal.woff`)));
@@ -420,13 +428,13 @@ export function invoicePdf(inv) {
     for (const l of lines) {
       const dw = col.qty - 50 - col.desc;
       doc.font('B').fontSize(9.5); const titleH = doc.heightOfString(latin(l.title), { width: dw - (l.free ? 40 : 0) });
-      doc.font('R').fontSize(9); const detH = l.details ? doc.heightOfString(latin(l.details), { width: dw }) : 0;
+      doc.font('R').fontSize(9); const det = latin(detailsText(l.details)); const detH = det ? doc.heightOfString(det, { width: dw, lineGap: 1.5 }) + 2 : 0;
       const rh = Math.max(36, 26 + titleH + detH);
       if (y + rh > bottom) { doc.addPage(); topBar(); y = 50; head(); }
       const ty = y + 13;
       doc.font('B').fontSize(9.5).fillColor(INK).text(latin(l.title), col.desc, ty, { width: dw - (l.free ? 40 : 0) });
       if (l.free) { doc.font('B').fontSize(9.5); pill(doc, 'FREE', col.desc + Math.min(dw - 40, doc.widthOfString(latin(l.title))) + 6, ty - 1); }
-      if (l.details) doc.font('R').fontSize(9).fillColor(GREY).text(latin(l.details), col.desc, ty + titleH + 1, { width: dw });
+      if (det) doc.font('R').fontSize(9).fillColor(GREY).text(det, col.desc, ty + titleH + 2, { width: dw, lineGap: 1.5 });
       doc.font('R').fontSize(9.5).fillColor(INK).text(String(l.qty), col.qty - 30, ty, { width: 30, align: 'right', lineBreak: false });
       doc.text(amountText(l.unit_price), col.unit - 70, ty, { width: 70, align: 'right', lineBreak: false });
       doc.text(amountText(l.amount), col.amt - 80, ty, { width: 80, align: 'right', lineBreak: false });

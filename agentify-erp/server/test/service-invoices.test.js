@@ -71,7 +71,7 @@ test('issue an invoice, log a charge to bill later, and the workspace sees both 
   mine = (await w.get('/api/billing')).data;
   assert.equal(mine.service_invoices.length, 2);
   assert.deepEqual(mine.service_invoices.map((i) => i.number), ['AERP-INV-2026-1202', 'AERP-INV-2026-1201']);
-  assert.match(mine.service_invoices[0].services, /Onsite training/);
+  assert.match(mine.service_invoices[0].services, /Onsite setup and training/);
   const pdf = await w.get(`/api/billing/service-invoices/${later.data.id}/pdf`);
   assert.equal(pdf.status, 200); assert.equal(pdf.data.toString('latin1', 0, 5), '%PDF-');
   // another workspace cannot read it
