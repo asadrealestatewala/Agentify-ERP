@@ -117,6 +117,8 @@ export const TOURS = {
     steps: [
       { target: 'plan-card', title: 'Your plan and what is left', text: 'See your AI credits, posts, emails and the longest reel your plan allows. A bar fills as you use them.' },
       { target: 'upgrade', title: 'Need more?', text: 'Press Upgrade to compare plans and choose a bigger one. Any launch offer is shown with the normal price beside it.' },
+      { target: 'service-invoices', title: 'Invoices from Agentify', text: 'Each invoice for a service, with its date, what it was for, the amount and a PDF.' },
+      { target: 'service-feedback', title: 'How did we do?', text: 'Rate a training or service and tell the team what to improve.' },
       { target: 'take-tour', title: 'See this again', text: 'Press this button to replay the tour for the page you are on.' },
     ],
   },
