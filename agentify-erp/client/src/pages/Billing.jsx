@@ -30,6 +30,7 @@ export function BillingBanner() {
   if (data.locked) return <div className="alert err no-print" role="alert" style={{ margin: '0 0 12px' }}>{data.message}{manage}</div>;
   if (data.status === 'past_due') return <div className="alert warn no-print" role="alert" style={{ margin: '0 0 12px' }}>Your last payment failed or your renewal is due. Pay by {data.grace_until} to keep editing.{manage}</div>;
   if (data.status === 'canceled') return <div className="alert warn no-print" style={{ margin: '0 0 12px' }}>Your subscription is cancelled and ends on {data.period_end}.{manage}</div>;
+  if (data.feedback_pending > 0 && can('settings', 'view') && !data.locked) return <div className="alert info no-print" role="status" style={{ margin: '0 0 12px' }}>The Agentify team would like to hear how your recent training or service went. <Link to="/settings/billing#feedback"><b>Share feedback</b></Link></div>;
   if (data.status === 'trialing' && data.days_left != null && data.days_left <= 7) return <div className="alert info no-print" style={{ margin: '0 0 12px' }}>Your free trial ends {data.days_left === 0 ? 'today' : `in ${data.days_left} day${data.days_left === 1 ? '' : 's'}`} ({localWhen(data.trial_ends_at)}).{manage}</div>;
   return null;
 }
@@ -42,6 +43,56 @@ export function VerifyBanner() {
   if (!user || user.portal || user.email_verified !== false) return null;
   const resend = async () => { try { await api.post('/api/auth/resend-verification'); setSent(true); } catch (e) { toast(e.message, 'err'); } };
   return <div className="alert info no-print" role="status" style={{ margin: '0 0 12px' }}>Please confirm your email address with the link we sent to {user.email}. {sent ? 'Sent again, check your inbox.' : <button className="btn sm" onClick={resend}>Resend the email</button>}</div>;
+}
+
+const SVC_TONE = { paid: 'active', unpaid: 'pending', void: 'inactive' };
+const SVC_LABEL = { paid: 'Paid', unpaid: 'Unpaid', void: 'Cancelled' };
+/** Invoices the Agentify team issued for services (subscription, setup, training, support, customisation ...), each with its PDF. */
+function ServiceInvoices({ rows }) {
+  if (!rows?.length) return null;
+  return (
+    <Card title="Invoices from Agentify" flush style={{ marginTop: 16 }}>
+      <div className="table-wrap"><table className="t" data-tour="service-invoices"><thead><tr><th>Date</th><th>Invoice</th><th>Service</th><th className="num">Amount</th><th>Status</th><th /></tr></thead>
+        <tbody>{rows.map((i) => (
+          <tr key={i.id}><td className="nowrap">{i.issue_date}</td><td className="nowrap">{i.number}</td>
+            <td>{i.lines.map((l, k) => <div key={k}><b>{l.service}</b> <span className="muted">{l.title}{l.free ? ' (free)' : ''}</span></div>)}</td>
+            <td className="num nowrap">{fmtMoney(i.total, i.currency)}</td>
+            <td><StatusBadge status={SVC_TONE[i.status]} label={SVC_LABEL[i.status]} />{i.status === 'paid' && i.paid_at && <div className="muted">{i.paid_at}{i.paid_method ? ` · ${i.paid_method}` : ''}</div>}{i.status === 'unpaid' && <div className="muted">Due {i.due_date || 'on receipt'}</div>}</td>
+            <td className="right"><a className="btn sm" href={`/api/billing/service-invoices/${i.id}/pdf`}>PDF</a></td></tr>))}</tbody></table></div>
+    </Card>
+  );
+}
+
+/** "How did we do?": rate a training or service the Agentify team delivered (1-5 stars, how it went, suggestions). */
+function FeedbackCard({ rows, onChange }) {
+  const toast = useToast();
+  const [f, setF] = useState({});
+  const [busy, setBusy] = useState(0);
+  if (!rows?.length) return null;
+  const open = rows.filter((r) => r.status === 'requested');
+  const done = rows.filter((r) => r.status === 'answered');
+  const set = (id, patch) => setF({ ...f, [id]: { ...f[id], ...patch } });
+  const send = async (r) => {
+    setBusy(r.id);
+    try { await api.post(`/api/billing/feedback/${r.id}`, f[r.id] || {}); toast('Thank you. Your feedback was sent to the Agentify team.', 'ok'); onChange(); } catch (e) { toast(e.message, 'err'); } finally { setBusy(0); }
+  };
+  return (
+    <div id="feedback"><Card title={open.length ? 'How did we do?' : 'Your feedback'} style={{ marginTop: 16 }}>
+      <div className="stack" data-tour="service-feedback">
+        {open.map((r) => (
+          <div key={r.id} className="card" style={{ padding: 14 }}>
+            <b>{r.service_label}: {r.title}</b>
+            <div className="row" role="radiogroup" aria-label="Rating" style={{ gap: 4, margin: '8px 0' }}>
+              {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" role="radio" aria-checked={f[r.id]?.rating === n} aria-label={`${n} star${n === 1 ? '' : 's'}`} className="btn sm" style={{ fontSize: 18, lineHeight: 1, color: (f[r.id]?.rating || 0) >= n ? '#d39b00' : '#c0c6cf' }} onClick={() => set(r.id, { rating: n })}>★</button>)}
+            </div>
+            <Field label="How was it?"><textarea className="input" rows={2} maxLength={2000} value={f[r.id]?.experience || ''} onChange={(e) => set(r.id, { experience: e.target.value })} placeholder="What went well, what was unclear" /></Field>
+            <Field label="Any suggestions for improvement?"><textarea className="input" rows={2} maxLength={2000} value={f[r.id]?.suggestions || ''} onChange={(e) => set(r.id, { suggestions: e.target.value })} /></Field>
+            <button className="btn primary sm" disabled={!f[r.id]?.rating || busy === r.id} onClick={() => send(r)}>{busy === r.id ? 'Sending…' : 'Send feedback'}</button>
+          </div>))}
+        {done.map((r) => <div key={r.id} className="muted">{r.service_label}: {r.title} · you rated {'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)} on {String(r.answered_at).slice(0, 10)}</div>)}
+      </div>
+    </Card></div>
+  );
 }
 
 /** The server's price for a purchase (plan + setup fee + add-ons - coupon). Shown before paying; the payment is checked against it. */
@@ -265,6 +316,7 @@ function BillingPage() {
   const { can } = useAuth();
   const toast = useToast();
   const { data, reload } = useFetch('/api/billing');
+  useEffect(() => { if (data && window.location.hash === '#feedback') document.getElementById('feedback')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [!!data]); // eslint-disable-line react-hooks/exhaustive-deps
   const [interval, setInterval] = useState('month');
   const [busy, setBusy] = useState('');
   const [manual, setManual] = useState(null);
@@ -358,6 +410,8 @@ function BillingPage() {
           </div>
         </Card></div>
       )}
+      <FeedbackCard rows={data.feedback} onChange={reload} />
+      <ServiceInvoices rows={data.service_invoices} />
       {data.invoices?.length > 0 && (
         <Card title="Invoices & receipts" flush style={{ marginTop: 16 }}>
           <table className="t"><thead><tr><th>Date</th><th>Amount</th><th>Covers</th><th>Status</th><th /></tr></thead>
@@ -365,13 +419,13 @@ function BillingPage() {
         </Card>
       )}
       {data.plan !== 'legacy' && <PaymentHistory rows={data.history} canEdit={can('settings', 'edit')} onChange={reload} />}
-      {data.plan !== 'legacy' && (data.invoices?.length > 0 || data.history?.length > 0) && <StatementCard currency={data.invoices?.[0]?.currency} />}
+      {data.plan !== 'legacy' && (data.invoices?.length > 0 || data.history?.length > 0 || data.service_invoices?.length > 0) && <StatementCard currency={data.invoices?.[0]?.currency || data.service_invoices?.[0]?.currency} />}
       {data.refunds?.length > 0 && (
         <Card title="Refunds" flush style={{ marginTop: 16 }}>
           <table className="t"><tbody>{data.refunds.map((r) => <tr key={r.id}><td>{dateTime(r.created_at)}</td><td>{fmtMoney(r.amount, r.currency)}</td><td className="muted">{r.reason || ''}</td></tr>)}</tbody></table>
         </Card>
       )}
-      {!data.invoices?.length && data.plan !== 'legacy' && <Empty title="No invoices yet" />}
+      {!data.invoices?.length && !data.service_invoices?.length && data.plan !== 'legacy' && <Empty title="No invoices yet" />}
       {data.plan !== 'legacy' && can('settings', 'edit') && <CloseAccount slug={data.slug} />}
       {paying && <PayModal data={data} plan={paying} interval={interval} onClose={() => setPaying(null)} onDone={() => { setPaying(null); reload(); }} />}
       {manual && <Modal title="Activate your plan" size="sm" onClose={() => setManual(null)} footer={<button className="btn primary" onClick={() => setManual(null)}>Close</button>}><p>{manual.text}</p></Modal>}

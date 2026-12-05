@@ -166,6 +166,25 @@ CREATE TABLE IF NOT EXISTS training_posts(
 CREATE TABLE IF NOT EXISTS platform_sessions(id TEXT PRIMARY KEY, admin_id INTEGER NOT NULL REFERENCES platform_admins(id) ON DELETE CASCADE, ip TEXT, user_agent TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')), last_seen TEXT NOT NULL DEFAULT (datetime('now')), expires_at TEXT NOT NULL, revoked_at TEXT, revoked_by TEXT);
 CREATE INDEX IF NOT EXISTS idx_platform_sessions_admin ON platform_sessions(admin_id, revoked_at);
+-- client invoices issued from the console (services/serviceInvoices.js): service charges (billed now or logged to bill later), the invoices
+-- (with a frozen copy of their lines, so a PDF never changes after issue) and the client's feedback on training and services
+CREATE TABLE IF NOT EXISTS service_invoices(
+  id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, number TEXT UNIQUE NOT NULL COLLATE NOCASE,
+  issue_date TEXT NOT NULL, due_date TEXT, currency TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'unpaid' CHECK(status IN ('unpaid','paid','void')),
+  billed_name TEXT, billed_attn TEXT, billed_email TEXT, subscription TEXT, lines TEXT NOT NULL DEFAULT '[]', notes TEXT,
+  subtotal INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, paid_at TEXT, paid_method TEXT, paid_reference TEXT,
+  void_reason TEXT, voided_at TEXT, voided_by TEXT, created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_service_invoices_tenant ON service_invoices(tenant_id, issue_date);
+CREATE TABLE IF NOT EXISTS service_charges(
+  id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, invoice_id INTEGER REFERENCES service_invoices(id) ON DELETE SET NULL,
+  service TEXT NOT NULL, title TEXT NOT NULL, details TEXT, qty INTEGER NOT NULL DEFAULT 1, unit_price INTEGER NOT NULL DEFAULT 0, amount INTEGER NOT NULL DEFAULT 0,
+  free INTEGER NOT NULL DEFAULT 0, currency TEXT NOT NULL, service_date TEXT, created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX IF NOT EXISTS idx_service_charges_tenant ON service_charges(tenant_id, invoice_id);
+CREATE TABLE IF NOT EXISTS service_feedback(
+  id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, service TEXT NOT NULL, title TEXT NOT NULL,
+  charge_id INTEGER, invoice_id INTEGER, status TEXT NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','answered','withdrawn')),
+  rating INTEGER, experience TEXT, suggestions TEXT, answered_by TEXT, answered_at TEXT, requested_by TEXT, requested_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX IF NOT EXISTS idx_service_feedback_tenant ON service_feedback(tenant_id, status);
 `;
 
 /** Subdomains that can never be a tenant: they belong to the product itself. */

@@ -265,6 +265,29 @@ export const GUIDES = {
     ],
     internal: ['POST /api/site-admin/ai-edit (services/siteAiEdit.js): Claude via services/anthropicGateway.js (platform key anthropic_api_key, models claude-sonnet-5-5 edit / claude-opus-5-5 redesign), gated by aiGate (feature website_ai), ledger provider anthropic. Output is cleaned: known blocks only, internal links, own-library pictures (asset:ID, gen:key), facts must appear in the owner message or site, contrast check on primary/dark. Pictures: POST /api/site-admin/ai-edit/picture (Gemini, feature creative_post, 3 credits, free backup via FreeLLMAPI). Favicon: config brand.favicon, applied in client/src/site/siteCore.jsx useTitle.'],
   },
+  'agentify-invoices': {
+    title: 'Invoices from Agentify for services, and sending feedback on training', since: 'v1.180', module: 'Settings',
+    who: 'Workspace owners and admins who can open Plan & billing',
+    keywords: ['invoice', 'agentify invoice', 'service invoice', 'training invoice', 'setup fee', 'account setup', 'customisation', 'deployment support', 'customer care', 'personalised support', 'onsite training', 'what was i charged', 'charged for', 'bill from agentify', 'feedback', 'rate training', 'how did we do', 'suggestions'],
+    steps: [
+      'Open Settings > Plan & billing.',
+      'Under "Invoices from Agentify" each invoice shows its date, number, the services on it (subscription, account setup, deployment support, customer care, personalised support, training, customisation or other), the amount and whether it is paid.',
+      'Press PDF to download the invoice. An unpaid invoice shows the bank details; quote the invoice number as the payment reference and send the receipt to the address on the invoice.',
+      'When the Agentify team asks how a training or service went, a blue note appears at the top of your pages. Press Share feedback.',
+      'Under "How did we do?" choose 1 to 5 stars, write how it went and any suggestions, and press Send feedback.',
+      'The statement of account (CSV or PDF) on the same page includes these invoices and their payments.',
+    ],
+    limits: [
+      'Invoices are issued by the Agentify team; a workspace cannot create, change or delete them.',
+      'A cancelled invoice stays on the list marked Cancelled and is not counted as money owed.',
+      'Feedback can be sent once per request.',
+    ],
+    faq: [
+      { q: 'I was charged for something I do not recognise.', a: 'Open the invoice PDF to see each line, then open Help & Support and quote the invoice number.' },
+      { q: 'I paid but the invoice still says Unpaid.', a: 'The team marks it paid once the transfer is confirmed. Send the receipt with the invoice number to the email on the invoice.' },
+    ],
+    internal: ['Console > Billing > Client invoices (billing.manage to issue; billing.configure for company/bank details). Charges can be logged as unbilled and invoiced later; cancelling an invoice returns its charges to unbilled. Tables service_invoices (frozen lines JSON), service_charges, service_feedback in platform.db; services/serviceInvoices.js. Number PREFIX-YYYY-MMNN, editable. Ledger skips a service invoice whose number equals the reference of an existing recorded subscription payment (no double counting). Feedback answers: Console > Leads & reviews > Client feedback. No email is sent when invoicing.'],
+  },
   'recurring-bills': {
     title: 'Recurring bills and due reminders (internet, utilities, SIM packages, salaries)', since: 'v1.174', module: 'Accounting',
     who: 'Owners, admins and accounts staff who pay the office bills; anyone picked to get the reminders',

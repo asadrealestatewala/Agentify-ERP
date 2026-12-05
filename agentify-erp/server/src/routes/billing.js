@@ -21,6 +21,7 @@ import { postsUsage } from '../services/socialCalendar.js';
 import { allowanceSummary } from '../services/tenantEmail.js';
 import { publicOffer } from '../services/launchOffer.js';
 import { keepContext } from '../context.js';
+import * as svc from '../services/serviceInvoices.js';
 import { paymentHistory, ledger, statementCsv, statementPdf, invoicePdf, ownInvoice, invoiceNumber, saveProof, sendProof, PROOF_MAX_BYTES } from '../services/billingStatements.js';
 
 const r = Router();
@@ -42,12 +43,13 @@ const appLinks = (s) => (!s.free_site && ['active', 'past_due'].includes(s.statu
 r.get('/status', (req, res) => {
   const s = summary(req);
   res.json({ status: s.status, locked: s.locked, reason: s.reason || null, message: s.message, days_left: s.days_left ?? null, trial_ends_at: s.trial_ends_at || null, plan: s.plan,
-    grace_until: s.grace_until || null, period_end: s.period_end || null, products: s.products, product: s.product, project_kinds: projectKinds(s.products), allotment_letters: allotmentEnabled(), project_required: projectRequired(), modules: s.limits.modules, limits: s.limits, legacy: !!req.tenant.is_legacy, app: appLinks(s) });
+    grace_until: s.grace_until || null, period_end: s.period_end || null, feedback_pending: req.tenant.is_legacy ? 0 : svc.pendingFeedbackCount(req.tenant.id), products: s.products, product: s.product, project_kinds: projectKinds(s.products), allotment_letters: allotmentEnabled(), project_required: projectRequired(), modules: s.limits.modules, limits: s.limits, legacy: !!req.tenant.is_legacy, app: appLinks(s) });
 });
 
 r.get('/', can('settings', 'view'), (req, res) => res.json({ ...summary(req), invoices: req.tenant.is_legacy ? [] : invoicesFor(req.tenant.id), payments: req.tenant.is_legacy ? [] : submissionsFor(req.tenant.id),
   refunds: req.tenant.is_legacy ? [] : refundsFor(req.tenant.id), addons: listAddons({ activeOnly: true, product: req.tenant.product === 'bundle' ? null : req.tenant.product }),
-  my_addons: req.tenant.is_legacy ? [] : tenantAddons(req.tenant.id), card_portal: ['stripe', 'paddle'].includes(req.tenant.billing_provider), history: req.tenant.is_legacy ? [] : paymentHistory(req.tenant.id) }));
+  my_addons: req.tenant.is_legacy ? [] : tenantAddons(req.tenant.id), card_portal: ['stripe', 'paddle'].includes(req.tenant.billing_provider), history: req.tenant.is_legacy ? [] : paymentHistory(req.tenant.id),
+  service_invoices: req.tenant.is_legacy ? [] : svc.tenantInvoices(req.tenant.id), feedback: req.tenant.is_legacy ? [] : svc.tenantFeedback(req.tenant.id) }));
 
 /** The plan card: plan name, credits left, posts left, emails left, reel length and features, plus the plans to upgrade to. */
 r.get('/allowance', can('settings', 'view'), asyncH((req, res) => {
@@ -128,6 +130,22 @@ r.get('/invoices/:id/pdf', can('settings', 'view'), asyncH(async (req, res) => {
   const inv = ownInvoice(req.tenant.id, req.params.id);
   res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', `attachment; filename="${invoiceNumber(inv)}.pdf"`); res.setHeader('X-Content-Type-Options', 'nosniff');
   res.send(await invoicePdf(req.tenant, inv));
+}));
+
+/** Invoices from the Agentify team for services (subscription, setup, training, support, customisation ...), issued from the console. */
+r.get('/service-invoices', can('settings', 'view'), (req, res) => res.json(svc.tenantInvoices(req.tenant.id)));
+r.get('/service-invoices/:id(\\d+)/pdf', can('settings', 'view'), asyncH(async (req, res) => {
+  const inv = svc.ownServiceInvoice(req.tenant.id, req.params.id);
+  res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', `attachment; filename="${inv.number.replace(/[^\w.-]/g, '_')}.pdf"`); res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.send(await svc.invoicePdf(inv));
+}));
+/** "How did we do?": the team asks for feedback after training or a service; the workspace answers once. */
+r.get('/feedback', can('settings', 'view'), (req, res) => res.json(svc.tenantFeedback(req.tenant.id)));
+r.post('/feedback/:id(\\d+)', can('settings', 'view'), asyncH((req, res) => {
+  const f = svc.answerFeedback(req.tenant.id, req.params.id, req.user, req.body || {});
+  audit(req, 'Sent feedback to Agentify', 'billing', f.id, `${f.service_label}: ${f.rating}/5`);
+  logTenantEvent(req.tenant.id, 'feedback:answered', { id: f.id, rating: f.rating });
+  res.json(f);
 }));
 
 /** Partner certificate: a printable certificate and shareable badges for paid workspaces (see services/partnerCert.js). */

@@ -6,6 +6,15 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.180', date: '2026-12-05', title: 'Invoices from Agentify for each service, and feedback on training',
+    items: [
+      { text: 'Plan & billing now lists every invoice from the Agentify team, with the date, the service (subscription, account setup, deployment support, customer care, personalised support, training, customisation or other), the amount, whether it is paid and a PDF to download.', where: 'Settings > Plan & billing > Invoices from Agentify', guide: 'agentify-invoices' },
+      { text: 'After a training or service you may be asked "How did we do?". Give 1 to 5 stars, say how it went and suggest improvements.', where: 'Settings > Plan & billing > How did we do?', guide: 'agentify-invoices' },
+      { text: 'Client invoices: bill a workspace in the One World invoice layout for subscription, setup, deployment support, customer care, personalised support, onsite or online training, customisation or other services. Bill now, or log the charge as unbilled and invoice it later; preview the PDF, mark paid or unpaid, or cancel (its charges become unbilled again). Company, offices, bank and number prefix are editable.', where: 'Console > Billing > Client invoices', audience: 'platform' },
+      { text: 'Client feedback: ask a workspace to rate a training or service (also offered when you bill one) and read the ratings, comments and suggestions with the average score.', where: 'Console > Leads & reviews > Client feedback', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.178', date: '2026-12-05', title: 'Rent agreements and agreements to sell, in English and Urdu',
     items: [
       { text: 'Prepare a tenancy agreement (kraya nama) from a lease. Owner, tenant, rent, due days, term, yearly increase, security deposit, notice period and the police registration clause are filled in for you; add the e-stamp details and two witnesses, then download it in English, Urdu or both, on your letterhead or laid out for e-stamp paper.', where: 'Rentals > Leases & tenants > a lease > Agreement', guide: 'agreements' },

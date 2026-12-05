@@ -72,6 +72,7 @@ import * as aiGate from '../services/aiGate.js';
 import * as aiReports from '../services/aiReports.js';
 import * as brands from '../services/brands.js';
 import * as partner from '../services/partnerCert.js';
+import * as svcInv from '../services/serviceInvoices.js';
 import { siteOrigin } from '../services/marketing.js';
 import * as lib from '../services/sharedLibrary.js';
 import { profit, saveCostConfig } from '../services/profitReport.js';
@@ -975,6 +976,38 @@ r.get('/partner-certificates/:id(\\d+)/badge/:kind.svg', requireOperator, need('
   const c = partner.getCertificate(req.params.id); if (!c) throw notFound('Certificate not found');
   res.type('image/svg+xml').send(partner.badgeSvg(c, siteOrigin(req), req.params.kind, req.query.theme === 'light' ? 'light' : 'midnight'));
 }));
+
+// ---- client invoices for services (subscription, setup, training, support, customisation ...) and the client's feedback
+const sendInvoicePdf = async (res, inv, buf) => { res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', `inline; filename="${String(inv.number).replace(/[^\w.-]/g, '_')}.pdf"`); res.setHeader('X-Content-Type-Options', 'nosniff'); res.send(await buf); };
+r.get('/service-billing', requireOperator, need('billing.view'), (req, res) => res.json(svcInv.consoleOverview({ tenant_id: req.query.tenant_id })));
+r.get('/service-billing/next-number', requireOperator, need('billing.view'), (req, res) => res.json({ number: svcInv.nextNumber(req.query.date) }));
+r.put('/service-billing/profile', requireOperator, need('billing.configure'), asyncH((req, res) => { const p = svcInv.saveProfile(req.body || {}, req.operator.email); audit(req.operator.email, 'service-invoice-profile-changed', { fields: Object.keys(req.body || {}) }); res.json(p); }));
+r.post('/service-billing/charges', requireOperator, need('billing.manage'), asyncH((req, res) => {
+  const c = svcInv.addCharge(req.body?.tenant_id, req.body || {}, req.operator.email);
+  audit(req.operator.email, 'service-charge-logged', { tenant: c.tenant_id, id: c.id, service: c.service, amount: c.amount, currency: c.currency }); res.status(201).json(c);
+}));
+r.put('/service-billing/charges/:id(\\d+)', requireOperator, need('billing.manage'), asyncH((req, res) => { const c = svcInv.updateCharge(req.params.id, req.body || {}); audit(req.operator.email, 'service-charge-edited', { tenant: c.tenant_id, id: c.id, amount: c.amount }); res.json(c); }));
+r.delete('/service-billing/charges/:id(\\d+)', requireOperator, need('billing.manage'), asyncH((req, res) => { const c = svcInv.removeCharge(req.params.id); audit(req.operator.email, 'service-charge-removed', { tenant: c.tenant_id, id: c.id, amount: c.amount }); res.json({ ok: true }); }));
+r.post('/service-billing/preview', requireOperator, need('billing.view'), asyncH(async (req, res) => sendInvoicePdf(res, { number: 'preview' }, svcInv.previewPdf(req.body || {}))));
+r.post('/service-billing/invoices', requireOperator, need('billing.manage'), limiter, asyncH((req, res) => {
+  const i = svcInv.issueInvoice(req.body || {}, req.operator.email);
+  audit(req.operator.email, 'service-invoice-issued', { tenant: i.tenant_id, number: i.number, total: i.total, currency: i.currency, status: i.status }); res.status(201).json(i);
+}));
+r.post('/service-billing/invoices/:id(\\d+)/paid', requireOperator, need('billing.manage'), asyncH((req, res) => {
+  const i = svcInv.setPaid(req.params.id, req.body || {}, req.operator.email);
+  audit(req.operator.email, i.status === 'paid' ? 'service-invoice-paid' : 'service-invoice-unpaid', { tenant: i.tenant_id, number: i.number, method: i.paid_method, reference: i.paid_reference }); res.json(i);
+}));
+r.post('/service-billing/invoices/:id(\\d+)/void', requireOperator, need('billing.manage'), asyncH((req, res) => {
+  const i = svcInv.voidInvoice(req.params.id, req.body?.reason, req.operator.email);
+  audit(req.operator.email, 'service-invoice-cancelled', { tenant: i.tenant_id, number: i.number, reason: i.void_reason }); res.json(i);
+}));
+r.get('/service-billing/invoices/:id(\\d+)/pdf', requireOperator, need('billing.view'), asyncH(async (req, res) => { const i = svcInv.getInvoice(req.params.id); return sendInvoicePdf(res, i, svcInv.invoicePdf(i)); }));
+r.get('/service-feedback', requireOperator, need('workspaces.view'), (_req, res) => res.json(svcInv.feedbackOverview()));
+r.post('/service-feedback', requireOperator, need('workspaces.edit'), asyncH((req, res) => {
+  const f = svcInv.requestFeedback(req.body?.tenant_id, { service: req.body?.service, title: req.body?.title }, req.operator.email);
+  audit(req.operator.email, 'service-feedback-requested', { tenant: f.tenant_id, id: f.id, service: f.service }); res.status(201).json(f);
+}));
+r.post('/service-feedback/:id(\\d+)/withdraw', requireOperator, need('workspaces.edit'), asyncH((req, res) => { const f = svcInv.withdrawFeedback(req.params.id); audit(req.operator.email, 'service-feedback-withdrawn', { tenant: f.tenant_id, id: f.id }); res.json(f); }));
 
 r.get('/brands', requireOperator, need('workspaces.view'), (_req, res) => res.json(brands.listBrands()));
 r.get('/brands/:id(\\d+)', requireOperator, need('workspaces.view'), asyncH((req, res) => {

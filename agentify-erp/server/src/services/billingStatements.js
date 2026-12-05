@@ -12,6 +12,7 @@ import { PLANS } from './plans.js';
 import { platformBrand } from './mailer.js';
 import { methodLabel } from './billing.js';
 import { storageEnabled, putFile, getStream, removeRef, isStoredRef } from './storage.js';
+import { ledgerRows as serviceLedgerRows } from './serviceInvoices.js';
 
 const pdb = () => platformDb();
 const TEAL = '#0e7c6b', INK = '#1f2937', GREY = '#6b7280', LINE = '#e5e7eb';
@@ -49,6 +50,8 @@ export function ledger(tenantId, { from, to } = {}) {
   for (const r of pdb().prepare('SELECT r.*, i.provider_invoice_id inv_ref, i.currency inv_cur FROM refunds r LEFT JOIN invoices i ON i.id=r.invoice_id WHERE r.tenant_id=?').all(tenantId)) {
     all.push({ date: day(r.created_at), at: r.created_at, ord: 2, description: `Refund${r.reason ? `: ${r.reason}` : ''}`, reference: r.provider_refund_id || r.inv_ref || '', method: '', charge: 0, payment: 0, refund: r.amount, currency: r.currency || r.inv_cur || '' });
   }
+  // invoices the Agentify team issued from the console for services (training, setup, customisation ...)
+  for (const row of serviceLedgerRows(tenantId)) all.push(row);
   all.sort((a, b) => String(a.at).localeCompare(String(b.at)) || a.ord - b.ord);
   // balance due = charges - payments; net paid = payments - refunds. Both run from the first record ever, so a date range keeps correct opening figures.
   let due = 0, net = 0; const rows = []; let openingDue = 0, openingNet = 0;
