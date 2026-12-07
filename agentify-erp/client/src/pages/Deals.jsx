@@ -285,7 +285,7 @@ export function DealDetail() {
       <div style={{ height: 12 }} />
       <DealTerms d={d} meta={meta} canEdit={agentOk && d.status !== 'cancelled'} onSaved={setD} />
       <div style={{ height: 12 }} />
-      <AgreementPanel kind="sale" recordId={d.id} docCategory="Agreement to sell (signed)" assurances={meta?.assurances} />
+      <div id="agreement" style={{ scrollMarginTop: 72 }}><AgreementPanel kind="sale" recordId={d.id} docCategory="Agreement to sell (signed)" assurances={meta?.assurances} /></div>
       <div style={{ height: 12 }} />
       <Card title="Documents"><DocumentsPanel entityType="deal" entityId={d.id} canEdit={can('sales', 'edit')} categories={DEAL_DOCS} /></Card>
 

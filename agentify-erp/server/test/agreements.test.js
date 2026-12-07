@@ -135,3 +135,21 @@ test('agreement to sell from a deal: deadline, penalties, assurances checklist, 
   const c = ok(await w.post(`/api/deals/${d.id}/cancel`, { refund: 1_000_000, reason: 'Seller refused', default_by: 'seller', method: 'Bank Transfer', txn_id: 'R1', bank: 'Meezan', account_id: acc.id }));
   assert.equal(c.default_by, 'seller'); assert.equal(c.deadline.seller_penalty_left, 1_000_000);
 });
+
+test('Agreements page lists every agreement the person may see, with search and filters (v1.181)', async () => {
+  const w = await workspace('agreeall');
+  const owner = ok(await w.post('/api/contacts', { full_name: 'List Owner', phone: '03001239001' }), 201);
+  const l = ok(await w.post('/api/rentals/leases', { renter_name: 'List Tenant', renter_phone: '03001239002', unit: 'Flat 7', rent: 50000, start_date: '2026-11-01', collect_for: 'owner', owner_contact_id: owner.id }), 201);
+  const dr = ok(await w.get(`/api/agreements?lease_id=${l.id}`)).draft;
+  const a = ok(await w.post('/api/agreements', { ...dr, lease_id: l.id }), 201);
+  const all = ok(await w.get('/api/agreements/all'));
+  assert.deepEqual(all.kinds, ['rent', 'sale']);
+  const row = all.rows.find((r) => r.id === a.id);
+  assert.ok(row, 'new agreement listed');
+  assert.equal(row.kind, 'rent'); assert.equal(row.status, 'draft'); assert.equal(row.record_id, l.id);
+  assert.equal(row.second_party, 'List Tenant'); assert.equal(row.first_party, 'List Owner');
+  assert.equal(ok(await w.get('/api/agreements/all?q=list%20tenant')).rows.length, 1);
+  assert.equal(ok(await w.get('/api/agreements/all?q=nobody-here')).rows.length, 0);
+  assert.equal(ok(await w.get('/api/agreements/all?status=signed')).rows.length, 0);
+  assert.equal(ok(await w.get('/api/agreements/all?kind=sale')).rows.length, 0);
+});

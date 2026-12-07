@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Icon from './Icon.jsx';
-import { Modal } from './ui.jsx';
+import { Modal, minimizedWindows } from './ui.jsx';
 import { useToast } from '../context.jsx';
 import { getDraft, isOpen, listDrafts, markOpen, removeDraft, saveDraft } from '../drafts.js';
 
@@ -102,7 +102,7 @@ export function useFormDraft({ id, label, value, apply, enabled = true, popup = 
   };
   draft.ui = on ? <>
     {restored && <div className="alert info draft-note" role="status"><Icon name="history" size={14} /><span className="grow">Draft restored from {timeOf(restored)}. Carry on where you left off.</span><button type="button" className="btn sm ghost" onClick={discard}>Discard draft</button></div>}
-    {asking && <Modal title="Keep this as a draft?" size="sm" onClose={() => setAsking(null)}
+    {asking && <Modal title="Keep this as a draft?" size="sm" noMinimize onClose={() => setAsking(null)}
       footer={<><button type="button" className="btn danger" onClick={() => { const fn = asking.onClose; setAsking(null); discard(); s.cleared = true; fn?.(); }}>Discard</button>
         <button type="button" className="btn primary" autoFocus onClick={() => { const fn = asking.onClose; setAsking(null); close(fn)(); }}>Keep as draft</button></>}>
       <div>You have typed details in this {String(label || 'form').toLowerCase()}. Keep them as a draft to finish later from the Drafts bar, or discard them.</div>
@@ -127,21 +127,24 @@ export function useDraftReopen(id, open) {
   }, [want]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** Bottom bar listing unfinished forms ("Drafts: Journal entry, Receipt"); a click reopens one. */
+/** Bottom bar: minimized windows ("Minimized: Add vendor") and unfinished forms ("Drafts: Journal entry, Receipt"); a click reopens one. */
 export function DraftsBar() {
   const nav = useNavigate();
   const toast = useToast();
   const [list, setList] = useState(() => listDrafts());
+  const [wins, setWins] = useState(() => minimizedWindows());
   const [hidden, setHidden] = useState([]);
   const [more, setMore] = useState(false);
   useEffect(() => {
     const h = () => setList(listDrafts());
-    window.addEventListener('erp:drafts', h);
-    h();
-    return () => window.removeEventListener('erp:drafts', h);
-  }, []);
+    const w = () => setWins(minimizedWindows());
+    const lost = (e) => toast(`${e.detail?.title || 'A minimized window'} was closed when you left its page. Forms with drafts are kept in Drafts.`, 'info');
+    window.addEventListener('erp:drafts', h); window.addEventListener('erp:windows', w); window.addEventListener('erp:window-lost', lost);
+    h(); w();
+    return () => { window.removeEventListener('erp:drafts', h); window.removeEventListener('erp:windows', w); window.removeEventListener('erp:window-lost', lost); };
+  }, [toast]);
   const shown = list.filter((d) => !isOpen(d.id) && !hidden.includes(d.id));
-  if (!shown.length) return null;
+  if (!shown.length && !wins.length) return null;
   const visible = more ? shown : shown.slice(0, 3);
   const drop = (d) => {
     setHidden((h) => [...h, d.id]);
@@ -149,7 +152,14 @@ export function DraftsBar() {
   };
   return (
     <div className="drafts-bar no-print" role="region" aria-label="Unfinished forms" data-tour="drafts-bar">
-      <span className="drafts-h"><Icon name="file" size={14} />Drafts</span>
+      {wins.length > 0 && <span className="drafts-h"><Icon name="minus" size={14} />Minimized</span>}
+      {wins.map((w) => (
+        <span key={w.key} className="draft-chip win-chip">
+          <button type="button" className="draft-open" onClick={w.restore} title="Bring this window back">{w.title}</button>
+          <button type="button" className="draft-x" onClick={w.close} aria-label={`Close ${w.title}`} title="Close window"><Icon name="x" size={12} /></button>
+        </span>
+      ))}
+      {shown.length > 0 && <span className="drafts-h"><Icon name="file" size={14} />Drafts</span>}
       {visible.map((d) => (
         <span key={d.id} className="draft-chip">
           <button type="button" className="draft-open" onClick={() => nav(d.path)} title={`Saved ${timeOf(d.at)}. Open to finish it.`}>{d.label}</button>

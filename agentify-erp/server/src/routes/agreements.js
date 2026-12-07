@@ -3,7 +3,7 @@ import { hasPerm, requireStaff } from '../rbac.js';
 import { asyncH, bad, int } from '../util.js';
 import { assertDealAccess } from '../services/deals.js';
 import {
-  agreementDraft, listAgreements, createAgreement, fileExistingAgreement, updateAgreement, markSigned, cancelAgreement, agreementById, sendAgreementPdf, assertAgreementAccess,
+  agreementDraft, listAgreements, listAllAgreements, createAgreement, fileExistingAgreement, updateAgreement, markSigned, cancelAgreement, agreementById, sendAgreementPdf, assertAgreementAccess,
 } from '../services/agreements.js';
 import { currentRegion } from '../regions/runtime.js';
 
@@ -27,6 +27,9 @@ const load = (req, write = false) => {
 };
 const pk = () => { try { return currentRegion().isPK; } catch { return true; } };
 
+r.get('/all', asyncH((req, res) => {
+  res.json({ ...listAllAgreements(req, { hasPerm, assertDealAccess, kind: req.query.kind, status: req.query.status, q: req.query.q }), urdu: pk() });
+}));
 r.get('/', asyncH((req, res) => {
   const [kind, id] = target(req.query);
   guard(req, kind, id);

@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.181', date: '2026-12-07', title: 'Agreements in the menu, find any page by typing, and minimize any window',
+    items: [
+      { text: 'Agreements now has its own page in the menu. It lists every tenancy agreement and agreement to sell with the property, both parties, date and status (draft, signed, cancelled, e-stamp lapsing). Search by number, name, property or e-stamp, filter by type and status, and open one to print or upload the signed copy.', where: 'Customers > Agreements, or Rentals > Agreements', guide: 'agreements' },
+      { text: 'Find a page: type part of a menu name in the search box at the top of the menu (or press /) and press Enter. It also finds pages you hid from your menu and common words such as "bayana", "salary" or "rent agreement".', where: 'Top of the menu', guide: 'menu-search' },
+      { text: 'Every pop-up window and side panel now has a Minimize button next to the X. The window waits in the bar at the bottom of the screen, with what you typed, while you use the page behind it; press its name to bring it back. Add forms on lists such as vendors, holidays or categories are now also kept in Drafts.', where: 'Any window > Minimize', guide: 'form-drafts' },
+    ],
+  },
+  {
     version: 'v1.180', date: '2026-12-05', title: 'Invoices from Agentify for each service, and feedback on training',
     items: [
       { text: 'Plan & billing now lists every invoice from the Agentify team, with the date, the service (subscription, account setup, deployment support, customer care, personalised support, training, customisation or other), the amount, whether it is paid and a PDF to download.', where: 'Settings > Plan & billing > Invoices from Agentify', guide: 'agentify-invoices' },

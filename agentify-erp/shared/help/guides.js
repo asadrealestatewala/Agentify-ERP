@@ -109,9 +109,10 @@ export const GUIDES = {
   agreements: {
     title: 'Tenancy agreements and agreements to sell (with e-stamp, witnesses and deadlines)', since: 'v1.178', module: 'Rentals',
     who: 'Agencies that write a rent agreement (kraya nama) for a lease or an agreement to sell (iqrar nama / bayana agreement) for a Token & Bayana deal. Rent agreements follow Rentals permissions; sale agreements follow the deal (agents on their own deals).',
-    keywords: ['agreement', 'rent agreement', 'tenancy agreement', 'kraya nama', 'kiraya nama', 'iqrar nama', 'agreement to sell', 'bayana agreement', 'sale agreement', 'e-stamp', 'estamp', 'stamp paper', 'psid', 'witness', 'witnesses', 'urdu agreement', 'police registration', 'notice period', 'transfer deadline', 'double bayana', 'forfeit', 'seller assurances', 'signed copy'],
+    keywords: ['agreement', 'agreements', 'agreement tab', 'agreements page', 'rent agreement', 'tenancy agreement', 'kraya nama', 'kiraya nama', 'iqrar nama', 'agreement to sell', 'bayana agreement', 'sale agreement', 'e-stamp', 'estamp', 'stamp paper', 'psid', 'witness', 'witnesses', 'urdu agreement', 'police registration', 'notice period', 'transfer deadline', 'double bayana', 'forfeit', 'seller assurances', 'signed copy'],
     steps: [
-      'For a rent agreement open the lease (Rentals > Leases & tenants) and go to the Agreement tab. For a sale open the deal (Customers > Token & Bayana).',
+      'To find an agreement, open Agreements in the menu (Customers > Agreements or Rentals > Agreements): every agreement is listed with its parties, property and status; press one to open it.',
+      'For a new rent agreement open the lease (Rentals > Leases & tenants) and go to the Agreement tab. For a sale open the deal (Customers > Token & Bayana).',
       'Press Prepare agreement. Everything is filled from the records: owner and tenant (or seller and buyer) with father name, CNIC and address, rent and due days, term, yearly increase, deposit and notice; or price, bayana, balance, deadline and penalties. Correct any wording on the form.',
       'Enter the e-stamp number, PSID, value, issue date and valid-until date, and the two witnesses (name, S/O, CNIC, address). Add any extra clause, one per line.',
       'Choose English, Urdu or both, and Our letterhead or E-stamp paper (the top of page 1 is left blank for the stamp). Press Prepare agreement, then download the PDF and print it.',
@@ -316,6 +317,20 @@ export const GUIDES = {
     ],
     internal: ['Tables recurring_bills + recurring_bill_dues (server/src/billSchema.js), service services/recurringBills.js (occurrences, runBillTick in the 30-minute tenant-jobs tick, payDue via createVoucher/submit/approve/payVoucher). Routes /api/accounting/bills*. Notifications type bill/overdue with dedupe bill-<dueId>-soon|today|late-<week>. Due rows are only created from max(start_date, created_at date) up to today+remind_days. Salaries kind: period = previous or same month; auto-done when every payroll row for that period is paid.'],
   },
+  'menu-search': {
+    title: 'Find a page in the menu by typing its name', since: 'v1.181', module: 'Dashboard',
+    who: 'Everyone',
+    keywords: ['find page', 'search menu', 'menu search', 'find tab', 'search tab', 'where is', 'cannot find', 'navigation', 'go to page', 'shortcut', 'slash'],
+    steps: [
+      'Click the Find a page box at the top of the menu, or press / anywhere outside a text box. On a phone, open the menu first.',
+      'Type part of the page name, for example "agree", "bayana", "salary" or "rent". Matching pages show with the menu group they belong to.',
+      'Press Enter to open the first one, use the arrow keys to pick another, or click it. Esc clears the box.',
+      'Pages you hid with Arrange my menu are found too, so a tidy menu never hides a page from you.',
+    ],
+    limits: ['Only pages your role and plan allow are listed. To search records (contacts, plots, receipts) use the search at the top of the screen or Ctrl K.'],
+    faq: [{ q: 'A page is not found.', a: 'Your role may not include it, or your plan may not have it. Ask your workspace admin to check Settings > Roles & Permissions.' }],
+    internal: ['client/src/components/Layout.jsx MenuSearch: searches menuPages(useNavGroups) (permission/plan filtered, before Arrange my menu hiding) plus PAGE_WORDS synonyms.'],
+  },
   'form-drafts': {
     title: 'Switch to something urgent without losing a half-filled form (Drafts)', since: 'v1.170', module: 'Accounting',
     who: 'Everyone who adds journal entries, receipts, expense vouchers, sales, properties, leads/contacts or leases',
@@ -323,6 +338,7 @@ export const GUIDES = {
     steps: [
       'Start a form as usual, for example a manual journal entry, a receipt, an expense voucher, a new sale, a new property, a new lead or a new lease.',
       'Something urgent comes up (a lead calls)? Press the minimize button (the line next to the X) at the top of the window, or simply close it, press Back or go to another screen. What you typed is kept as a draft on this device.',
+      'Every other window and side panel has the same Minimize button too: it waits in the bar at the bottom of the screen ("Minimized: ...") while you use the page behind it. Press its name to bring it back, or its x to close it.',
       'A Drafts bar appears at the bottom of the screen, for example "Drafts: Journal entry, Receipt · Ali Khan". Do the urgent work.',
       'Press a draft in the bar to open the form again. It shows "Draft restored" and everything you typed is back.',
       'Finish and save as usual. The draft is removed by itself once the record is saved.',

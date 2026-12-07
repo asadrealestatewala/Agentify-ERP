@@ -70,6 +70,7 @@ export const SCREEN_NOTES = {
   '/customers/portal': 'Give customers a login to see their account and payments.',
   '/customers/promos': 'Offers and announcements shown to customers in their portal.',
   '/customers/support': 'Requests and complaints from residents and customers (website, portal or logged by your team): assign, reply, resolve.',
+  '/agreements': 'Every tenancy agreement and agreement to sell in one list: number, type, property, owner or seller, tenant or buyer, date and status (draft, signed, cancelled, e-stamp lapsing). Search and filter, then open one on its lease or deal to print it or upload the signed copy.',
   '/sales/deals': 'Token & Bayana: deals where the agency sells an owner\'s property. Refundable tokens held for the client, bayana (token included), closing the sale with commission and charges, and paying the seller or recording that the buyer paid the seller directly.',
   '/sales/allotment-letters': 'Allotment letters for sold plots in housing societies and developer projects: every letter issued, how often each QR code was scanned, issuing letters for a whole block at once and printing a block as one PDF.',
   '/customers/notices': 'Launch notices such as possession, allotment or new services. They pop up once on your website and show in the customer portal.',
