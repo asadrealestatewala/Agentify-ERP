@@ -13,7 +13,7 @@ import { cleanModules } from './plansStore.js';
 import { recordSubscriptionChange, subscriptionHistory } from './subscriptions.js';
 import { approveSubmission, LOCAL_METHODS } from './billing.js';
 import path from 'node:path';
-import { ROLES, TOP_ROLES, mayManageOwners, setOwnerCounter } from './platformAccess.js';
+import { ROLES, TOP_ROLES, mayManageOwners, setOwnerCounter, seesMoney, can } from './platformAccess.js';
 import { checkPassword } from './platformStaff.js';
 import { adminResetLink, issueVerification } from './accessLinks.js';
 import { sendMail, layout } from './mailer.js';
@@ -99,6 +99,18 @@ export function expiryOf(t) {
   return { kind, date: date || null, days_left: days, locked: !!st.locked, reason: st.reason || null, billing_status: st.status, level, limits: st.limits };
 }
 
+/** Console users without billing access (e.g. Onboarding & Support Manager) get workspace data with every amount taken out. */
+const moneyHidden = (req) => !!req?.operator && !seesMoney(req.operator);
+const MONEY_EVENT = /billing|payment|refund|invoice|price|coupon|addon/i;
+function withoutMoney(d) {
+  return { ...d, price: null, money_hidden: true, invoices: [], payments: [], refunds: [],
+    history: (d.history || []).map(({ price_amount, price_currency, ...h }) => h),
+    addons: (d.addons || []).map(({ price, amount, unit_price, ...a }) => a),
+    available_addons: (d.available_addons || []).map(({ price, ...a }) => a),
+    plans: (d.plans || []).map(({ price, ...p }) => p),
+    events: (d.events || []).map((e) => (MONEY_EVENT.test(e.action) ? { ...e, detail: null } : e)) };
+}
+
 const tenantRow = (t, req) => ({
   id: t.id, slug: t.slug, name: t.name, owner_email: t.owner_email, is_legacy: !!t.is_legacy, status: t.status, plan: t.plan, product: t.product || 'real_estate', products: tenantProducts(t),
   trial_started_at: t.trial_started_at || null, trial_note: t.trial_note || null, canceled_at: t.canceled_at || null, data_deleted_at: t.data_deleted_at || null,
@@ -106,7 +118,7 @@ const tenantRow = (t, req) => ({
   trial_ends_at: t.trial_ends_at, current_period_end: t.current_period_end, grace_until: t.grace_until, custom_domain: t.custom_domain,
   timezone: t.timezone, currency: t.currency, created_at: t.created_at, url: workspaceUrl(t, req), expiry: expiryOf(t),
   brand_id: t.brand_id || null, owner_name: t.owner_name || null, owner_phone: t.owner_phone || null, account_manager: t.account_manager || null,
-  price: t.price_amount != null ? { amount: t.price_amount, currency: t.price_currency, interval: t.billing_interval } : null,
+  price: t.price_amount != null && !moneyHidden(req) ? { amount: t.price_amount, currency: t.price_currency, interval: t.billing_interval } : null,
   entitlements: (() => { try { return t.entitlements ? JSON.parse(t.entitlements) : null; } catch { return null; } })(),
 });
 
@@ -132,7 +144,7 @@ export function tenantDetail(id, req) {
     });
   } catch (e) { error = e.message; }
   const pdb = platformDb();
-  return {
+  const out = {
     ...tenantRow(t, req), stats, progress, users, pending_invites, activity, error,
     events: pdb.prepare('SELECT action, detail, created_at FROM tenant_events WHERE tenant_id=? ORDER BY id DESC LIMIT 50').all(t.id),
     invoices: pdb.prepare('SELECT * FROM invoices WHERE tenant_id=? ORDER BY id DESC LIMIT 20').all(t.id),
@@ -142,6 +154,7 @@ export function tenantDetail(id, req) {
     storage: storageOf(t), modules: MODULES, plans: Object.entries(PLANS).map(([id, p]) => ({ id, name: p.name, product: p.product, active: p.active, price: p.price })),
     refunds: refundsFor(t.id), addons: tenantAddons(t.id), available_addons: listAddons({ activeOnly: true }), retention: retentionState(t), close_requested_at: t.close_requested_at || null, data_deleted_at: t.data_deleted_at || null,
   };
+  return moneyHidden(req) ? withoutMoney(out) : out;
 }
 
 function mustTenant(id) {
@@ -349,7 +362,8 @@ export function overview(req, operator) {
   const recent = tenants.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 5).map((t) => tenantRow(t, req));
   const byPlan = {};
   for (const x of exp) if (x.t.status === 'active') { const k = x.e.billing_status === 'trialing' ? 'trial' : x.t.plan; byPlan[k] = (byPlan[k] || 0) + 1; }
-  return { counts, mrr: { amount: mrr, currency: 'PKR' }, revenue_30d: revenue30, by_plan: byPlan, expiring, recent, setup: setupChecklist(operator) };
+  const money = !operator || can(operator, 'finance.view');
+  return { counts, mrr: money ? { amount: mrr, currency: 'PKR' } : null, revenue_30d: money ? revenue30 : [], by_plan: byPlan, expiring, recent, setup: setupChecklist(operator) };
 }
 
 /** Platform credentials and configuration the super admin should have in place before taking real customers. */

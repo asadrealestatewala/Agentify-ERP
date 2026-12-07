@@ -66,7 +66,7 @@ function Decide({ b, settings, onClose, reload }) {
   );
 }
 
-function Row({ b, can, onOpen, reload }) {
+function Row({ b, can, onOpen, reload, showMoney = true }) {
   const toast = useToast();
   const [cancel, setCancel] = useState(null);
   const post = async (url, body, msg) => { try { await api.post(url, body); toast(msg); reload(); } catch (e) { toast(e.message, 'err'); } };
@@ -75,11 +75,12 @@ function Row({ b, can, onOpen, reload }) {
       <td className="nowrap">{b.when}</td>
       <td><b>{b.workspace}</b><div className="muted">{b.contact_name} · +{b.contact_phone}</div></td>
       <td>{b.kind_label}{b.city ? `, ${b.city}` : ''}<div className="muted">{b.topic_label}</div></td>
-      <td className="nowrap">{b.complimentary ? 'FREE' : money(b.price, b.currency)}{b.invoice && <div className="muted">{b.invoice.number}</div>}</td>
+      {showMoney && <td className="nowrap">{b.complimentary ? 'FREE' : money(b.price, b.currency)}{b.invoice && <div className="muted">{b.invoice.number}</div>}</td>}
       <td><StatusBadge status={b.status} tone={TONE[b.status]} label={b.status_label} />{b.status === 'held' && b.hold_until && <div className="muted">held until {new Date(b.hold_until).toLocaleString()}</div>}{b.notified && <div className="muted" style={{ fontSize: 11 }}>{sentText(b.notified)}</div>}</td>
       <td className="right nowrap">
         {can('billing.manage') && ['held', 'review'].includes(b.status) && <button className="btn sm primary" onClick={() => onOpen(b)}>{b.status === 'review' ? 'Check' : 'Open'}</button>}
-        {can('billing.manage') && b.status === 'confirmed' && <> <button className="btn sm" onClick={() => post(`${B}/${b.id}/done`, {}, 'Marked done. The client is asked how it went.')}>Done</button> <button className="btn sm" onClick={() => post(`${B}/${b.id}/resend`, {}, 'Confirmation sent again')}>Resend</button></>}
+        {(can('billing.manage') || can('bookings.deliver')) && b.status === 'confirmed' && <> <button className="btn sm" onClick={() => post(`${B}/${b.id}/done`, {}, 'Marked done. The client is asked how it went.')}>Done</button></>}
+        {can('billing.manage') && b.status === 'confirmed' && <> <button className="btn sm" onClick={() => post(`${B}/${b.id}/resend`, {}, 'Confirmation sent again')}>Resend</button></>}
         {b.status === 'confirmed' && <> <a className="btn sm ghost" href={`${B}/${b.id}/ics`}>Calendar</a></>}
         {b.whatsapp_link && <> <a className="btn sm" href={b.whatsapp_link} target="_blank" rel="noreferrer">WhatsApp</a></>}
         {can('billing.manage') && ['held', 'review', 'confirmed'].includes(b.status) && <> <button className="btn sm ghost" onClick={() => setCancel('')}>Cancel</button></>}
@@ -282,16 +283,19 @@ export default function BookingsPage() {
     past: data.bookings.filter((b) => !['review', 'held', 'confirmed'].includes(b.status) || Date.parse(b.ends_at) < now - 864e5).sort((a, b) => b.starts_at.localeCompare(a.starts_at)),
   };
   const rows = groups[tab] || [];
+  // roles without billing access (Onboarding & Support Manager) get the sessions without amounts or payment proof from the server
+  const showMoney = !data.money_hidden;
   return (
     <div>
-      <PageTitle title="Bookings" sub="Training, demos and support sessions clients book from their workspace. Check the payment screenshot and approve: the invoice is marked paid and the client gets an email and WhatsApp." />
+      {showMoney ? <PageTitle title="Bookings" sub="Training, demos and support sessions clients book from their workspace. Check the payment screenshot and approve: the invoice is marked paid and the client gets an email and WhatsApp." />
+        : <PageTitle title="Sessions calendar" sub="Training, demos and support sessions clients booked from their workspace. Payment checks and approvals are done by the billing team; you see who, what, when and where, and mark a session done after it is delivered." />}
       {!data.whatsapp_ready && <div className="alert info">WhatsApp confirmations go out automatically once the Botlinkd keys (Integrations) and an approved template (settings below) are set. Until then, approving opens WhatsApp with the message ready to send.</div>}
       <FilterTabs value={tab} onChange={setTab} tabs={[['calendar', 'Calendar'], ['review', 'To approve', groups.review.length], ['held', 'Waiting for payment', groups.held.length], ['upcoming', 'Confirmed', groups.upcoming.length], ['past', 'Past and closed', groups.past.length]]} />
       {tab === 'calendar' ? <WeekCalendar bookings={data.bookings} settings={data.settings} onOpen={(b) => (['held', 'review'].includes(b.status) && can('billing.manage') ? setOpen(b) : setView(b))} /> :
       <div className="card flush" style={{ marginTop: 10 }}>
         {!rows.length ? <Empty title={tab === 'review' ? 'Nothing to approve' : 'No bookings here'} /> :
-          <div className="table-wrap"><table className="t"><thead><tr><th>When</th><th>Workspace</th><th>Service</th><th>Amount</th><th>Status</th><th /></tr></thead>
-            <tbody>{rows.map((b) => <Row key={b.id} b={b} can={can} onOpen={setOpen} reload={load} />)}</tbody></table></div>}
+          <div className="table-wrap"><table className="t"><thead><tr><th>When</th><th>Workspace</th><th>Service</th>{showMoney && <th>Amount</th>}<th>Status</th><th /></tr></thead>
+            <tbody>{rows.map((b) => <Row key={b.id} b={b} can={can} onOpen={setOpen} reload={load} showMoney={showMoney} />)}</tbody></table></div>}
       </div>}
       <div className="stack" style={{ gap: 12, marginTop: 16 }}>
         {can('billing.configure') && <SettingsCard key={JSON.stringify(data.settings)} s={{ ...data.settings, currency: data.currency }} reload={load} />}

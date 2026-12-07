@@ -41,7 +41,7 @@ export const NAV = [
   ] },
   { section: 'Marketing & help', pages: [
     { key: 'website', label: 'Website & content', icon: 'globe', tabs: [['Landing page editor', '/platform/website/visual', 'content.manage'], ['Content, partners & legal', '/platform/website', 'content.manage'], ['Free websites', '/platform/free-sites', 'system.view'], ['Content calendar', '/platform/content', 'content.calendar'], ['Blog agent', '/platform/blog-agent', 'content.manage'], ['Social posting', '/platform/social-posting', 'finance.view'], ['Announcements & releases', '/platform/announcements', 'dashboard.view']] },
-    { key: 'support', label: 'Support', icon: 'chat', tabs: [['Support desk', '/platform/support', 'support.manage'], ['Support knowledge', '/platform/support-knowledge', 'system.view']] },
+    { key: 'support', label: 'Support', icon: 'chat', tabs: [['Support desk', '/platform/support', 'support.manage'], ['Sessions calendar', '/platform/support/sessions', 'bookings.view'], ['Support knowledge', '/platform/support-knowledge', 'system.view']] },
     { key: 'mailbox', label: 'Mailbox', icon: 'mail', tabs: [['Inbox', '/platform/mailbox', 'mailbox.manage'], ['Sent log', '/platform/mailbox/sent', 'mailbox.manage'], ['Settings', '/platform/mailbox/settings', 'mailbox.manage'], ['Workspace email', '/platform/email', 'system.view']] },
   ] },
   { section: 'Platform', pages: [

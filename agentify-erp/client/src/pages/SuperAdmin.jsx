@@ -62,6 +62,7 @@ const matches = (t, f) => {
 
 export function Workspaces({ onOpen }) {
   const toast = useToast();
+  const mayDelete = useCan()('workspaces.delete');
   const [rows, setRows] = useState(null);
   const [q, setQ] = useState('');
   const [prod, setProd] = useState('');
@@ -94,7 +95,7 @@ export function Workspaces({ onOpen }) {
   const counts = useMemo(() => { const base = (rows || []).filter((t) => (!prod || t.product === prod) && (!q || `${t.name} ${t.slug} ${t.owner_email}`.toLowerCase().includes(q.toLowerCase()))); return Object.fromEntries(FILTERS.map(([k]) => [k, base.filter((t) => matches(t, k)).length])); }, [rows, prod, q]);
   const tests = (rows || []).filter(isTest);
   const removable = (t) => !!t.data_deleted_at && !t.remove_blocker;
-  const pickable = pageRows.filter((t) => deletable(t) || removable(t));
+  const pickable = mayDelete ? pageRows.filter((t) => deletable(t) || removable(t)) : [];
   const toggle = (id) => setSel((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const doRemove = async () => {
     try {
@@ -126,9 +127,9 @@ export function Workspaces({ onOpen }) {
       <input className="input pa-ws-search" placeholder="Search name, address, owner" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} aria-label="Search workspaces" />
       <select className="input pa-ws-sel" value={prod} onChange={(e) => { setProd(e.target.value); setPage(0); }} aria-label="Product"><option value="">Both products</option><option value="real_estate">Real estate</option><option value="construction">Construction</option><option value="bundle">Bundle</option></select>
       <button className="btn sm" onClick={exportCsv} disabled={!shown.length}>Export CSV</button>
-      {tests.length > 0 && <button className="btn sm danger" onClick={() => setDel({ ids: tests.map((t) => t.id), names: tests.map((t) => t.name), reason: 'Test workspace cleanup', owner_request: true, keep_archive: false, confirm: '' })}>Delete {tests.length} unused test workspace{tests.length === 1 ? '' : 's'}…</button>}
-      {sel.size > 0 && <button className="btn sm danger" onClick={() => setDel({ ids: [...sel], names: (rows || []).filter((t) => sel.has(t.id)).map((t) => t.name), reason: '', owner_request: false, keep_archive: false, confirm: '' })}>Delete {sel.size} selected…</button>}
-      {f === 'deleted' && sel.size > 0 && <button className="btn sm danger" onClick={() => setRem({ ids: [...sel], names: (rows || []).filter((t) => sel.has(t.id)).map((t) => t.name), reason: '', confirm: '' })}>Remove {sel.size} record{sel.size === 1 ? '' : 's'}…</button>}
+      {mayDelete && tests.length > 0 && <button className="btn sm danger" onClick={() => setDel({ ids: tests.map((t) => t.id), names: tests.map((t) => t.name), reason: 'Test workspace cleanup', owner_request: true, keep_archive: false, confirm: '' })}>Delete {tests.length} unused test workspace{tests.length === 1 ? '' : 's'}…</button>}
+      {mayDelete && sel.size > 0 && <button className="btn sm danger" onClick={() => setDel({ ids: [...sel], names: (rows || []).filter((t) => sel.has(t.id)).map((t) => t.name), reason: '', owner_request: false, keep_archive: false, confirm: '' })}>Delete {sel.size} selected…</button>}
+      {mayDelete && f === 'deleted' && sel.size > 0 && <button className="btn sm danger" onClick={() => setRem({ ids: [...sel], names: (rows || []).filter((t) => sel.has(t.id)).map((t) => t.name), reason: '', confirm: '' })}>Remove {sel.size} record{sel.size === 1 ? '' : 's'}…</button>}
       <button className="btn primary sm" onClick={() => setCreate(blank)}>New workspace</button>
     </>}>
       <FilterTabs label="Workspace status" value={f} onChange={setF} tabs={FILTERS.map(([k, l]) => [k, k === 'deleted' ? 'Data deleted' : l, counts[k], k === 'deleted'])} />
@@ -136,7 +137,7 @@ export function Workspaces({ onOpen }) {
         <div className="table-wrap"><table className="t pa-ws"><thead><tr><th style={{ width: 28 }}>{pickable.length > 0 && <input type="checkbox" aria-label="Select all removable on this page" checked={pickable.every((t) => sel.has(t.id))} onChange={(e) => setSel((x) => { const n = new Set(x); pickable.forEach((t) => (e.target.checked ? n.add(t.id) : n.delete(t.id))); return n; })} />}</th>{th('name', 'Workspace')}{th('progress', 'Setup progress')}{th('users', 'Usage')}{th('active', 'Last active')}{th('expiry', 'Plan / expiry')}<th>Status</th></tr></thead><tbody>
           {pageRows.map((t) => (
             <tr key={t.id} style={{ cursor: 'pointer' }} onClick={() => onOpen(t.id)}>
-              <td onClick={(e) => e.stopPropagation()}>{(deletable(t) || removable(t)) && <input type="checkbox" aria-label={`Select ${t.name}`} checked={sel.has(t.id)} onChange={() => toggle(t.id)} />}</td>
+              <td onClick={(e) => e.stopPropagation()}>{mayDelete && (deletable(t) || removable(t)) && <input type="checkbox" aria-label={`Select ${t.name}`} checked={sel.has(t.id)} onChange={() => toggle(t.id)} />}</td>
               <td><div className="pa-cell"><b>{t.name}</b><div className="muted">{t.slug}{t.custom_domain ? ` · ${t.custom_domain}` : ''}</div><div className="muted">{t.owner_email || ''}</div>{t.owner_dupes > 1 && <div><span className="muted" style={{ color: 'var(--warn, #b45309)' }} title="Several workspaces share this owner email">{t.owner_dupes} workspaces on this email</span></div>}</div></td>
               <td className="pa-ws-prog">{t.progress ? <><ProgressBar value={t.progress.percent} tone="green" /><div className="muted">{t.progress.done} of {t.progress.total} steps</div></> : <span className="err">{t.error || '—'}</span>}</td>
               <td>{t.stats && <div className="pa-cell"><div className="nowrap">{limit(t.stats.seats, t.expiry.limits?.seats)} users</div><div className="muted">{limit(t.stats.projects, t.expiry.limits?.projects)} projects · {num(t.stats.properties)} properties · {num(t.stats.sales)} sales</div></div>}</td>
@@ -227,6 +228,8 @@ export function WorkspaceDetail({ id, onClose, onChanged }) {
   const billed = !d.is_legacy;
   const lim = e.limits || {};
   const planNames = Object.fromEntries((d.plans || []).map((p) => [p.id, p.name]));
+  // roles without billing access get no amounts from the server; leave out the money tab instead of showing it empty
+  const tabs = TABS.filter(([k]) => k !== 'payments' || can('billing.view'));
   return (
     <Drawer title={d.name} onClose={onClose} size="lg">
       <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
@@ -242,20 +245,20 @@ export function WorkspaceDetail({ id, onClose, onChanged }) {
           {billed && can('workspaces.suspend') && d.status !== 'active' && <button onClick={() => setAsk({ status: 'active' })}>Reactivate workspace</button>}
           {billed && can('workspaces.suspend') && d.status === 'active' && <button className="danger" onClick={() => setAsk({ status: 'suspended' })}>Suspend workspace</button>}
           {billed && can('workspaces.suspend') && d.status !== 'cancelled' && <button className="danger" onClick={() => setAsk({ status: 'cancelled' })}>Cancel workspace</button>}
-          {billed && can('workspaces.suspend') && d.status === 'cancelled' && !d.data_deleted_at && <button className="danger" onClick={() => setModal({ kind: 'delete', confirm_slug: '', reason: '', owner_request: !!d.close_requested_at, keep_archive: false })}>Delete workspace data…</button>}
+          {billed && can('workspaces.delete') && d.status === 'cancelled' && !d.data_deleted_at && <button className="danger" onClick={() => setModal({ kind: 'delete', confirm_slug: '', reason: '', owner_request: !!d.close_requested_at, keep_archive: false })}>Delete workspace data…</button>}
         </Menu>
       </div>
       {d.error && <div className="alert err">Could not read this workspace's database: {d.error}</div>}
       {d.close_requested_at && !d.data_deleted_at && <div className="alert warn">The owner asked to close this account and delete its data on {d10(d.close_requested_at)}. Confirm with them, cancel the workspace, then delete its data.</div>}
       {d.data_deleted_at && <div className="alert info">This workspace's data was deleted on {d10(d.data_deleted_at)}. Billing records are kept.</div>}
       {d.retention?.applies && !d.data_deleted_at && <div className="alert info">Cancelled on {d.retention.cancelled_on}. Data is kept until {d.retention.keep_until} ({d.retention.retention_days}-day retention){d.retention.eligible ? ': it can now be reviewed for deletion.' : '.'}</div>}
-      <Tabs tabs={TABS.map(([key, label]) => ({ key, label: key === 'users' ? `${label} (${d.users.length})` : key === 'notes' && d.notes.length ? `${label} (${d.notes.length})` : label }))} value={tab} onChange={setTab} />
+      <Tabs tabs={tabs.map(([key, label]) => ({ key, label: key === 'users' ? `${label} (${d.users.length})` : key === 'notes' && d.notes.length ? `${label} (${d.notes.length})` : label }))} value={tab} onChange={setTab} />
       <div style={{ marginTop: 12 }} className="stack">
         {tab === 'overview' && <>
           <Card title="At a glance">
             <KV items={[['Address', d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.url}</a> : d.slug], ['Product', `${PRODUCT_SHORT[d.product] || d.product}${d.products ? ` (uses: ${d.products.map((x) => PRODUCT_SHORT[x]).join(', ')})` : ''}`], ...(d.trial_note ? [['Trial', d.trial_note]] : []), ['Owner', [d.owner_name, d.owner_email, d.owner_phone].filter(Boolean).join(' · ') || '—'], ['Status', <StatusBadge key="s" status={d.status} />],
               ['Plan', d.is_legacy ? 'Original install (unmetered)' : `${e.kind === 'trial' ? 'Free trial' : planNames[d.plan] || d.plan}${d.billing_interval && e.kind !== 'trial' ? ` · ${d.billing_interval}ly` : ''}`],
-              ['Price', d.price ? `${d.price.currency} ${num(d.price.amount)} per ${d.price.interval}` : '—'], ['Access', <ExpiryBadge key="e" e={e} />],
+              ['Price', d.price ? `${d.price.currency} ${num(d.price.amount)} per ${d.price.interval}` : d.money_hidden ? 'Not shown for your role' : '—'], ['Access', <ExpiryBadge key="e" e={e} />],
               ['Account manager', d.account_manager], ['Created', d10(d.created_at)], ['Last sign-in', ago(s.last_login)], ['Last activity', ago(s.last_activity)]]} />
           </Card>
           {d.progress && <Card title={`Onboarding · ${d.progress.percent}%`}>
@@ -291,7 +294,7 @@ export function WorkspaceDetail({ id, onClose, onChanged }) {
         </>}
         {tab === 'subscription' && <>
           <Card title="Current subscription"><KV items={[['Plan', planNames[d.plan] || d.plan], ['Billing status', <StatusBadge key="b" status={d.subscription_status} />], ['Billing cycle', d.billing_interval ? `${d.billing_interval}ly` : '—'],
-            ['Price paid', d.price ? `${d.price.currency} ${num(d.price.amount)}` : '—'], ['Trial', d.trial_started_at ? `${new Date(d.trial_started_at).toLocaleString()} → ${new Date(d.trial_ends_at).toLocaleString()}` : d10(d.trial_ends_at)], ['Cancelled on', d10(d.canceled_at)], ['Paid until / next renewal', d10(d.current_period_end)], ['Grace until', d10(d.grace_until)], ['Paid via', d.billing_provider || '—']]} /></Card>
+            ['Price paid', d.price ? `${d.price.currency} ${num(d.price.amount)}` : d.money_hidden ? 'Not shown for your role' : '—'], ['Trial', d.trial_started_at ? `${new Date(d.trial_started_at).toLocaleString()} → ${new Date(d.trial_ends_at).toLocaleString()}` : d10(d.trial_ends_at)], ['Cancelled on', d10(d.canceled_at)], ['Paid until / next renewal', d10(d.current_period_end)], ['Grace until', d10(d.grace_until)], ['Paid via', d.billing_provider || '—']]} /></Card>
           <Card title="History" flush>
             {!d.history.length ? <Empty title="No changes recorded yet" /> : <div className="table-wrap"><table className="t"><tbody>{d.history.map((h) => <tr key={h.id}><td className="nowrap muted">{fmtWhen(h.created_at)}</td><td>{historyLine(h)}</td><td>{h.actor || h.source}</td><td className="muted">{h.reason || ''}</td></tr>)}</tbody></table></div>}
           </Card>
@@ -306,7 +309,7 @@ export function WorkspaceDetail({ id, onClose, onChanged }) {
           {!!d.refunds?.length && <Card title="Refunds" flush><div className="table-wrap"><table className="t"><tbody>{d.refunds.map((r) => <tr key={r.id}><td className="nowrap">{d10(r.created_at)}</td><td className="mono">{r.provider_invoice_id}</td><td className="mono nowrap">{r.currency} {num(r.amount)}</td><td>{r.provider}{r.reference ? ` · ${r.reference}` : ''}</td><td className="muted">{r.reason}</td></tr>)}</tbody></table></div></Card>}
         </>}
         {tab === 'limits' && billed && <AddonsBox d={d} canEdit={can('billing.manage')} onChange={(body) => post(`${A}/workspaces/${id}/addons`, body, 'Add-ons updated')} />}
-        {tab === 'limits' && <LimitsForm d={d} onSave={(body) => post(`${A}/workspaces/${id}/entitlements`, body, 'Limits saved', 'put')} />}
+        {tab === 'limits' && <LimitsForm d={d} canEdit={can('billing.manage')} onSave={(body) => post(`${A}/workspaces/${id}/entitlements`, body, 'Limits saved', 'put')} />}
         {tab === 'activity' && <>
           <Card title="Account history" flush>
             <div className="table-wrap"><table className="t"><tbody>{d.events.map((ev, i) => <tr key={i}><td className="nowrap muted">{fmtWhen(ev.created_at)}</td><td>{ev.action}</td><td className="muted">{ev.detail && ev.detail !== 'null' ? ev.detail : ''}</td></tr>)}</tbody></table></div>
@@ -458,7 +461,7 @@ function BrandCard({ d, onSave }) {
   );
 }
 
-function LimitsForm({ d, onSave }) {
+function LimitsForm({ d, onSave, canEdit = true }) {
   const lim = d.expiry.limits || {};
   const o = d.entitlements || {};
   const [f, setF] = useState({ seats: o.seats !== undefined ? (o.seats ?? '') : 'plan', projects: o.projects !== undefined ? (o.projects ?? '') : 'plan', modules: o.modules !== undefined ? o.modules : 'plan', reason: '' });
@@ -480,7 +483,7 @@ function LimitsForm({ d, onSave }) {
           ['Customers & leads', num(s.contacts)], ['Sales', num(s.sales)], ['Receipts', num(s.receipts)], ['Portal users', num(s.portal_users)],
           ['Database size', fmtBytes(st.database_bytes)], ['Uploaded files', st.upload_bytes == null ? 'Shared folder (original install)' : `${fmtBytes(st.upload_bytes)} in ${num(st.upload_files)} files`]]} />
       </Card>
-      <Card title="Limits and modules for this workspace" actions={o && Object.keys(o).length ? <StatusBadge status="pending" label="Has overrides" /> : null}>
+      {canEdit && <Card title="Limits and modules for this workspace" actions={o && Object.keys(o).length ? <StatusBadge status="pending" label="Has overrides" /> : null}>
         <p className="muted">Normally a workspace gets its plan's limits. Set a custom value here for special deals or pilots. Changes apply immediately.</p>
         {numField('seats', 'Users', s.seats)}
         {numField('projects', 'Projects', s.projects)}
@@ -494,7 +497,7 @@ function LimitsForm({ d, onSave }) {
           <button className="btn primary sm" disabled={f.reason.trim().length < 3} onClick={() => onSave({ seats: f.seats === 'plan' ? 'plan' : f.seats === '' ? null : Number(f.seats), projects: f.projects === 'plan' ? 'plan' : f.projects === '' ? null : Number(f.projects), modules: f.modules, reason: f.reason })}>Save limits</button>
           {o && Object.keys(o).length > 0 && <button className="btn sm" disabled={f.reason.trim().length < 3} onClick={() => onSave({ clear: true, reason: f.reason })}>Remove all overrides</button>}
         </div>
-      </Card>
+      </Card>}
     </>
   );
 }
