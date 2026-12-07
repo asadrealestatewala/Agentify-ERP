@@ -13,68 +13,106 @@ const money = (n, c) => `${c} ${Number(n || 0).toLocaleString('en-US')}`;
 const TONE = { held: 'amber', review: 'blue', confirmed: 'green', done: 'green', cancelled: 'red', expired: 'grey' };
 const hoursLeft = (iso) => { const h = (Date.parse(iso) - Date.now()) / 3600e3; return h <= 0 ? 'less than an hour' : h < 1 ? 'less than an hour' : `${Math.floor(h)} hour${Math.floor(h) === 1 ? '' : 's'}`; };
 
-function ServiceChoice({ o, kind, setKind }) {
-  const card = (k, title, price, sub, list, disabled) => (
-    <button type="button" className={`card ${kind === k ? 'active' : ''}`} disabled={disabled} aria-pressed={kind === k} onClick={() => setKind(k)}
-      style={{ textAlign: 'start', padding: 14, cursor: disabled ? 'not-allowed' : 'pointer', borderColor: kind === k ? 'var(--primary)' : undefined, boxShadow: kind === k ? '0 0 0 2px var(--primary-l)' : undefined, opacity: disabled ? 0.6 : 1 }}>
-      <div className="row between"><b>{title}</b><b className="mono">{price}</b></div>
-      <div className="muted" style={{ fontSize: 12, margin: '4px 0 6px' }}>{sub}</div>
-      <ul style={{ margin: 0, paddingInlineStart: 18, fontSize: 12.5 }}>{list.map((x) => <li key={x}>{x}</li>)}</ul>
-    </button>
-  );
-  const on = o.onsite;
-  const onsitePrice = on.complimentary ? 'FREE' : on.price != null ? money(on.price, o.currency) : on.city ? 'Not offered' : 'Pick your city';
-  const onsiteSub = on.complimentary ? `Your first onsite visit is complimentary on your plan${on.city ? ` (${on.city})` : ''}.` : on.city ? `At your office in ${on.city}. Book ${on.notice_hours} hours ahead.` : `At your office. Offered in ${on.cities.join(', ')}.`;
+const STEPS = ['What you need', 'Day and time', 'Confirm'];
+const when = (iso) => new Date(iso).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi' });
+
+function Stepper({ step }) {
   return (
-    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 10 }} data-tour="booking-services">
-      {card('online', 'Online session', money(o.online.price, o.currency), `${o.online.minutes} minutes on Google Meet or Zoom.`, o.online.covers, false)}
-      {card('onsite', 'Onsite visit', onsitePrice, onsiteSub, on.covers, !!on.city && on.price == null && !on.complimentary)}
-    </div>
+    <ol className="row wrap" style={{ gap: 6, listStyle: 'none', padding: 0, margin: '0 0 14px' }} aria-label="Steps">
+      {STEPS.map((l, i) => (
+        <li key={l} className="row" style={{ gap: 6, color: i <= step ? 'var(--primary)' : 'var(--muted, #8a9593)', fontWeight: i === step ? 700 : 500, fontSize: 13 }} aria-current={i === step ? 'step' : undefined}>
+          <span style={{ width: 22, height: 22, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, background: i < step ? 'var(--primary)' : i === step ? 'var(--primary-l, #e7f3f0)' : 'var(--grey-bg, #f1f3f2)', color: i < step ? '#fff' : 'inherit' }}>{i < step ? '✓' : i + 1}</span>
+          {l}{i < STEPS.length - 1 && <span aria-hidden="true" style={{ margin: '0 4px', color: 'var(--border-2, #cfd8d6)' }}>—</span>}
+        </li>))}
+    </ol>
+  );
+}
+
+function BigChoice({ on, title, price, sub, onClick, disabled }) {
+  return (
+    <button type="button" className="card" disabled={disabled} aria-pressed={on} onClick={onClick}
+      style={{ textAlign: 'start', padding: 16, cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.55 : 1, borderColor: on ? 'var(--primary)' : undefined, boxShadow: on ? '0 0 0 2px var(--primary-l)' : undefined }}>
+      <div style={{ fontSize: 16, fontWeight: 700 }}>{title}</div>
+      <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--primary)', margin: '4px 0' }}>{price}</div>
+      <div className="muted" style={{ fontSize: 12.5 }}>{sub}</div>
+    </button>
   );
 }
 
 function NewBooking({ o, onDone }) {
   const { user } = useAuth();
   const toast = useToast();
-  const [kind, setKind] = useState('online');
+  const [step, setStep] = useState(0);
+  const [kind, setKind] = useState('');
   const [topic, setTopic] = useState('training');
   const [start, setStart] = useState('');
   const [city, setCity] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState(user?.email || '');
+  const [phone, setPhone] = useState(o.defaults?.phone || '');
+  const [email, setEmail] = useState(o.defaults?.email || user?.email || '');
   const [notes, setNotes] = useState('');
+  const [edit, setEdit] = useState(!(o.defaults?.phone));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const pickCity = kind === 'onsite' && !o.onsite.city;
-  const price = kind === 'online' ? o.online.price : o.onsite.complimentary ? 0 : o.onsite.price;
+  const on = o.onsite;
+  const pickCity = kind === 'onsite' && !on.city;
+  const price = kind === 'online' ? o.online.price : on.complimentary ? 0 : on.price;
+  const priceText = (p) => (p === 0 ? 'FREE' : p == null ? '' : money(p, o.currency));
   const book = async () => {
     setBusy(true); setErr('');
     try {
       const b = await api.post('/api/billing/bookings', { kind, topic, starts_at: start, city: pickCity ? city : undefined, phone, email, notes });
-      toast(b.complimentary ? 'Booked. Our team will confirm the time shortly.' : `Booked and held for ${o.hold_hours} hours. Pay the invoice and upload the screenshot below.`);
-      setStart(''); setNotes(''); onDone();
+      toast(b.complimentary ? 'Booked. We will confirm the time shortly.' : 'Booked. Now pay and send the screenshot below.');
+      setStep(0); setKind(''); setStart(''); setNotes(''); onDone();
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
   return (
     <Card title="Book a session">
-      <div className="stack" style={{ gap: 14 }}>
-        <ServiceChoice o={o} kind={kind} setKind={(k) => { setKind(k); setStart(''); }} />
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 10 }}>
-          <Field label="What is it for"><select className="input" value={topic} onChange={(e) => setTopic(e.target.value)}>{Object.entries(o.topics).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
-          {pickCity && <Field label="Your office city" required hint="Kept for your workspace. The price is for this city."><select className="input" value={city} onChange={(e) => setCity(e.target.value)}><option value="">Choose your city</option>{o.onsite.cities.map((c) => <option key={c} value={c}>{c}</option>)}</select></Field>}
-          <Field label="Mobile for WhatsApp" required hint="For the confirmation and reminders"><TextInput value={phone} onChange={setPhone} inputMode="tel" placeholder="03001234567" maxLength={30} /></Field>
-          <Field label="Email for the confirmation" required><TextInput value={email} onChange={setEmail} type="email" maxLength={160} /></Field>
+      <Stepper step={step} />
+      {step === 0 && <div className="stack" style={{ gap: 14 }} data-tour="booking-services">
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
+          <BigChoice on={kind === 'online'} title="Online" price={priceText(o.online.price)} sub={`${o.online.minutes} minutes on Google Meet or Zoom`} onClick={() => { setKind('online'); setStart(''); }} />
+          <BigChoice on={kind === 'onsite'} title="At your office" price={on.complimentary ? 'FREE' : on.price != null ? priceText(on.price) : on.city ? 'Not offered' : 'Price for your city'}
+            sub={on.complimentary ? 'Your first visit is free on your plan' : on.city ? `In ${on.city}, book ${on.notice_hours} hours ahead` : `${on.cities.join(', ')}`} disabled={!!on.city && on.price == null && !on.complimentary} onClick={() => { setKind('onsite'); setStart(''); }} />
         </div>
-        <Field label="Pick a free time" required><SlotPicker kind={kind} value={start} onChange={setStart} /></Field>
-        <Field label="Anything we should prepare (optional)"><textarea className="input" rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="For example: train two new agents on leads and rent collection" /></Field>
+        {pickCity && <Field label="Your office city" hint="Kept for your workspace"><select className="input" value={city} onChange={(e) => setCity(e.target.value)}><option value="">Choose your city</option>{on.cities.map((c) => <option key={c} value={c}>{c}</option>)}</select></Field>}
+        <div>
+          <div style={{ fontWeight: 600, marginBottom: 6 }}>What is it for?</div>
+          <div className="row wrap" style={{ gap: 6 }}>{Object.entries(o.topics).map(([k, l]) => <button key={k} type="button" className={`chip ${topic === k ? 'active' : ''}`} aria-pressed={topic === k} onClick={() => setTopic(k)}>{l}</button>)}</div>
+        </div>
+        <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn primary" disabled={!kind || (pickCity && !city)} onClick={() => setStep(1)}>Next: pick a time</button></div>
+      </div>}
+      {step === 1 && <div className="stack" style={{ gap: 14 }}>
+        <SlotPicker kind={kind} value={start} onChange={(t) => { setStart(t); }} />
+        <div className="row between"><button className="btn" onClick={() => setStep(0)}>Back</button><button className="btn primary" disabled={!start} onClick={() => setStep(2)}>Next: confirm</button></div>
+      </div>}
+      {step === 2 && <div className="stack" style={{ gap: 12 }}>
+        <div className="card" style={{ padding: 14, background: 'var(--primary-l, #e7f3f0)', borderColor: 'transparent' }}>
+          <div style={{ fontSize: 16, fontWeight: 700 }}>{kind === 'online' ? 'Online session' : `Visit at your office${on.city || city ? `, ${on.city || city}` : ''}`} · {o.topics[topic]}</div>
+          <div style={{ margin: '4px 0' }}>{when(start)} (Pakistan time)</div>
+          <div style={{ fontWeight: 700, color: 'var(--primary)' }}>{price === 0 ? 'Free' : money(price, o.currency)}</div>
+        </div>
+        {!edit ? <div className="row wrap between"><span className="muted">We will confirm on WhatsApp <b>{phone}</b> and email <b>{email}</b>.</span><button type="button" className="btn sm ghost" onClick={() => setEdit(true)}>Change</button></div>
+          : <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 10 }}>
+            <Field label="Mobile for WhatsApp" required><TextInput value={phone} onChange={setPhone} inputMode="tel" placeholder="03001234567" maxLength={30} /></Field>
+            <Field label="Email" required><TextInput value={email} onChange={setEmail} type="email" maxLength={160} /></Field>
+          </div>}
+        <Field label="Anything we should prepare? (optional)"><TextInput value={notes} onChange={setNotes} maxLength={500} placeholder="For example: train two new agents on leads" /></Field>
         <ErrorBox error={err} />
-        <div className="row wrap between">
-          <div className="muted" style={{ fontSize: 12.5 }}>{price === 0 ? 'Complimentary: nothing to pay. Our team confirms the time.' : price != null ? <>You will get an invoice for <b>{money(price, o.currency)}</b>. Pay it within {o.hold_hours} hours to keep the time.</> : 'Choose your city to see the price.'}</div>
-          <button className="btn primary" data-tour="booking-book" disabled={busy || !start || !phone.trim() || !email.trim() || (pickCity && !city)} onClick={book}>{busy ? 'Booking…' : price === 0 ? 'Book the free visit' : 'Book and get the invoice'}</button>
+        <div className="row between">
+          <button className="btn" onClick={() => setStep(1)}>Back</button>
+          <button className="btn primary" data-tour="booking-book" disabled={busy || !phone.trim() || !email.trim()} onClick={book}>{busy ? 'Booking…' : price === 0 ? 'Book free visit' : 'Book now'}</button>
         </div>
-      </div>
+        {price !== 0 && <div className="muted" style={{ fontSize: 12.5 }}>Next you pay {money(price, o.currency)} and send the screenshot. We keep the time for {o.hold_hours} hours.</div>}
+      </div>}
     </Card>
   );
+}
+
+function CopyRow({ label, value }) {
+  const toast = useToast();
+  if (!value) return null;
+  const copy = () => { try { navigator.clipboard.writeText(value); toast(`${label} copied`); } catch { /* not allowed */ } };
+  return <div className="row between" style={{ gap: 8, padding: '4px 0', borderBottom: '1px solid var(--border)' }}><span className="muted" style={{ fontSize: 12.5 }}>{label}</span><span className="row" style={{ gap: 6 }}><b className="mono" style={{ fontSize: 13 }}>{value}</b><button type="button" className="btn sm ghost" onClick={copy}>Copy</button></span></div>;
 }
 
 function ProofForm({ b, o, onDone }) {
@@ -88,18 +126,30 @@ function ProofForm({ b, o, onDone }) {
     try {
       const fd = new FormData(); fd.append('reference', ref); fd.append('method', method); fd.append('file', file);
       await api.upload(`/api/billing/bookings/${b.id}/proof`, fd);
-      toast('Sent. We will confirm by email and WhatsApp once the payment is checked.'); onDone();
+      toast('Sent. You will get a confirmation on WhatsApp and email.'); onDone();
     } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
   return (
-    <div className="stack" style={{ gap: 8, marginTop: 8 }} data-tour="booking-proof">
-      <div className="alert info" style={{ margin: 0 }}>Pay <b>{money(b.price, b.currency)}</b> to {o.pay_to.bank}, {o.pay_to.account_title}, account {o.pay_to.account_number}{o.pay_to.iban ? ` (IBAN ${o.pay_to.iban}, Raast works too)` : ''}. Then upload the screenshot{b.hold_until ? `. Time held for ${hoursLeft(b.hold_until)} more.` : '.'}</div>
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 8 }}>
-        <Field label="Paid by"><select className="input" value={method} onChange={(e) => setMethod(e.target.value)}>{o.methods.map((m) => <option key={m}>{m}</option>)}</select></Field>
-        <Field label="Transaction ID" required><TextInput value={ref} onChange={setRef} maxLength={80} placeholder="From your receipt" /></Field>
-        <Field label="Screenshot or PDF" required hint="PNG, JPG, WEBP or PDF, up to 5 MB"><input className="input" type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} /></Field>
+    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 14, marginTop: 10 }} data-tour="booking-proof">
+      <div>
+        <div style={{ fontWeight: 700, marginBottom: 4 }}>1. Pay {money(b.price, b.currency)}</div>
+        <CopyRow label="Bank" value={o.pay_to.bank} />
+        <CopyRow label="Account title" value={o.pay_to.account_title} />
+        <CopyRow label="Account number" value={o.pay_to.account_number} />
+        <CopyRow label="IBAN (also for Raast)" value={o.pay_to.iban} />
+        <CopyRow label="Amount" value={String(b.price)} />
+        {b.hold_until && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>Your time is kept for {hoursLeft(b.hold_until)} more.</div>}
       </div>
-      <div><button className="btn primary sm" disabled={busy || !file || ref.trim().length < 4} onClick={send}>{busy ? 'Sending…' : 'Send payment proof'}</button></div>
+      <div className="stack" style={{ gap: 8 }}>
+        <div style={{ fontWeight: 700 }}>2. Send the screenshot</div>
+        <label className="card" style={{ padding: 14, textAlign: 'center', borderStyle: 'dashed', cursor: 'pointer' }}>
+          <input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" style={{ display: 'none' }} onChange={(e) => setFile(e.target.files?.[0] || null)} />
+          {file ? <><b>{file.name}</b><div className="muted" style={{ fontSize: 12 }}>Tap to choose another</div></> : <><b>Tap to attach the screenshot</b><div className="muted" style={{ fontSize: 12 }}>Photo or PDF, up to 5 MB</div></>}
+        </label>
+        <TextInput value={ref} onChange={setRef} maxLength={80} placeholder="Transaction ID from the receipt" aria-label="Transaction ID" />
+        <div className="row wrap" style={{ gap: 6 }}>{['Bank transfer', 'Raast', 'Easypaisa', 'JazzCash'].filter((m) => o.methods.includes(m)).map((m) => <button key={m} type="button" className={`chip ${method === m ? 'active' : ''}`} aria-pressed={method === m} onClick={() => setMethod(m)}>{m}</button>)}</div>
+        <button className="btn primary" disabled={busy || !file || ref.trim().length < 4} onClick={send}>{busy ? 'Sending…' : 'Send'}</button>
+      </div>
     </div>
   );
 }
@@ -123,7 +173,7 @@ function Bookings({ o, canEdit, reload }) {
   if (!o.bookings.length) return null;
   const cancel = async (b) => { try { await api.post(`/api/billing/bookings/${b.id}/cancel`); toast('Cancelled. The invoice was cancelled too.'); reload(); } catch (e) { toast(e.message, 'err'); } };
   return (
-    <Card title="Your bookings">
+    <Card title={o.bookings.some((b) => b.status === 'held') ? 'Pay to confirm your booking' : 'Your bookings'}>
       <div className="stack" style={{ gap: 10 }} data-tour="booking-list">
         {o.bookings.map((b) => (
           <div key={b.id} className="card" style={{ padding: 12 }}>
@@ -135,6 +185,7 @@ function Bookings({ o, canEdit, reload }) {
             {b.complimentary && <div className="muted" style={{ fontSize: 12 }}>Complimentary first onsite visit</div>}
             {b.status === 'held' && b.decision_note && <div className="alert warn" style={{ margin: '8px 0 0' }}>We could not confirm the payment: {b.decision_note}. Please send it again.</div>}
             {b.status === 'held' && canEdit && <ProofForm b={b} o={o} onDone={reload} />}
+            {b.status === 'held' && !canEdit && <div className="muted" style={{ marginTop: 6 }}>Waiting for payment. Your workspace admin can pay and send the screenshot.</div>}
             {b.status === 'review' && <div className="muted" style={{ marginTop: 6 }}>{b.complimentary ? 'Our team is confirming the time.' : `Payment proof sent (${b.proof_reference}). Our team is checking it.`}</div>}
             {b.status === 'confirmed' && <div className="row wrap" style={{ marginTop: 6, gap: 6 }}><span>Confirmed.{b.trainer ? ` Trainer: ${b.trainer}.` : ''}</span>{b.meeting_link && <a className="btn sm primary" href={b.meeting_link} target="_blank" rel="noreferrer">Join the meeting</a>}
               <a className="btn sm" href={`/api/billing/bookings/${b.id}/ics`}>Add to calendar</a>{b.google_calendar && <a className="btn sm" href={b.google_calendar} target="_blank" rel="noreferrer">Google Calendar</a>}</div>}
@@ -160,9 +211,11 @@ export default function BookTraining() {
       </PageHead>
       {loading && !o ? <Loading /> : error ? <ErrorBox error={error} /> : !o.enabled ? <Empty title="Booking is not open right now" hint="Raise a ticket in Help & Support and we will arrange a session." to="/support" />
         : <div className="stack" style={{ gap: 16 }}>
+          {/* a booking waiting for payment comes first, so the next step is right at the top */}
+          {o.bookings.some((b) => b.status === 'held') && <Bookings o={o} canEdit={canEdit} reload={reload} />}
           {!o.supported ? <div className="alert info">Online booking is open for workspaces billed in Pakistani rupees. Raise a ticket in Help & Support and we will arrange your session.</div>
-            : canEdit ? <NewBooking o={o} onDone={reload} /> : <div className="alert info">Ask your workspace admin to book a session. You can see your workspace's bookings below.</div>}
-          <Bookings o={o} canEdit={canEdit} reload={reload} />
+            : canEdit ? <NewBooking key={o.bookings.length} o={o} onDone={reload} /> : <div className="alert info">Ask your workspace admin to book a session. You can see your workspace's bookings below.</div>}
+          {!o.bookings.some((b) => b.status === 'held') && <Bookings o={o} canEdit={canEdit} reload={reload} />}
         </div>}
     </div>
   );

@@ -155,7 +155,7 @@ r.post('/feedback/:id(\\d+)', can('settings', 'view'), asyncH((req, res) => {
  * then a payment screenshot + transaction ID for the team to approve (services/serviceBookings.js). Prices are for the workspace's own city.
  */
 const bizAddress = () => [getSetting('company_address', ''), getSetting('print_address', '')].filter(Boolean).join(', ');
-r.get('/bookings', can('settings', 'view'), (req, res) => res.json(bookings.offer(req.tenant, bizAddress())));
+r.get('/bookings', can('settings', 'view'), (req, res) => res.json(bookings.offer(req.tenant, bizAddress(), { phone: req.user?.phone || getSetting('company_phone', '') })));
 r.get('/bookings/slots', can('settings', 'view'), (req, res) => res.json(bookings.freeSlots(req.query.kind, { from: req.query.from, days: req.query.days, exceptId: Number(req.query.except) ? bookings.ownBookingView(req.tenant.id, req.query.except).id : null })));
 r.post('/bookings', can('settings', 'edit'), asyncH((req, res) => {
   const b = bookings.book(req.tenant, req.user, req.body || {}, { address: bizAddress() });

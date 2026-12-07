@@ -134,7 +134,7 @@ export function freeOnsiteLeft(t) {
 }
 
 /** What the workspace sees on the booking page: its services and prices (only its own city), and its bookings. */
-export function offer(ws, address = '') {
+export function offer(ws, address = '', { phone = '' } = {}) {
   sweep();
   const tenant = getTenant(ws.id) || ws;
   const s = settings();
@@ -149,6 +149,9 @@ export function offer(ws, address = '') {
     topics: TOPICS, hold_hours: s.hold_hours, reschedule_hours: s.reschedule_hours, days_ahead: s.days_ahead,
     pay_to: (() => { const p = inv.profile(); return { bank: p.bank, account_title: p.account_title, account_number: p.account_number, iban: p.iban }; })(),
     methods: inv.PAY_METHODS.filter((m) => !['Cash', 'Cheque', 'Card'].includes(m)),
+    // filled in for the client: the number and email used last time, else the business phone
+    defaults: (() => { const last = pdb().prepare('SELECT contact_phone, contact_email FROM service_bookings WHERE tenant_id=? ORDER BY id DESC LIMIT 1').get(tenant.id);
+      return { phone: last?.contact_phone ? `+${last.contact_phone}` : line1(phone, 30), email: last?.contact_email || '' }; })(),
     bookings: tenantBookings(tenant.id),
   };
 }
