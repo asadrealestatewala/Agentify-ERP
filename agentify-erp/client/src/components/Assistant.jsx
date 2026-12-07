@@ -7,6 +7,7 @@ import { date, money } from '../format.js';
 import BackLayer from './BackLayer.jsx';
 import { ASK_ACTIONS, startValues, orderForRole } from '../../../shared/help/askActions.js';
 import PropertyPicker from './PropertyPicker.jsx';
+import SlotPicker from './SlotPicker.jsx';
 
 const START = ['How many leads this month?', 'Receivables and overdue', 'Sales this month by agent', 'What should I set up next?'];
 const bold = (s) => String(s).split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith('**') ? <b key={i}>{p.slice(2, -2)}</b> : p));
@@ -57,7 +58,7 @@ function Rich({ text }) {
 const QUICK = {
   add_lead: ['user', 'Add a lead'], add_property: ['building', 'Add a property'], book_visit: ['calendar', 'Book a visit'],
   record_rent_payment: ['wallet', 'Record rent received'], send_rent_reminder: ['bell', 'Send a rent reminder'], add_lease: ['file', 'Create a lease'],
-  add_followup: ['task', 'Add a follow-up'], import_sheet: ['upload', 'Import a sheet'], invite_user: ['users', 'Invite a teammate'], business_details: ['settings', 'Business details'],
+  add_followup: ['task', 'Add a follow-up'], import_sheet: ['upload', 'Import a sheet'], invite_user: ['users', 'Invite a teammate'], book_training: ['calendar', 'Book training'], business_details: ['settings', 'Business details'],
 };
 function ActionChips({ keys, top = 3, onPick }) {
   const [more, setMore] = useState(false);
@@ -217,27 +218,28 @@ function ActionCard({ action, onDone }) {
       const body = Object.fromEntries(Object.entries(v).filter(([k, x]) => !hidden.has(k) && String(x ?? '').trim() !== ''));
       const r = await api[a.method](typeof a.url === 'function' ? a.url(body) : a.url, body);
       const to = typeof a.done === 'function' ? a.done(r) : a.done;
-      setSaved(to); onDone?.(); toast(a.submit === 'Send' ? `${a.label}: sent` : `${a.label}: done`);
+      setSaved(to); onDone?.(); toast(a.submit === 'Send' ? `${a.label}: sent` : a.submit === 'Book' ? (r?.complimentary ? 'Booked. Our team will confirm the time.' : 'Booked and held for 24 hours. Pay the invoice and upload the screenshot on Book training.') : `${a.label}: done`);
     } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
   const verb = a.submit || 'Save';
-  if (saved) return <div className="ask-card done"><Icon name="check" size={15} /><b>{verb === 'Send' ? 'Sent.' : 'Saved.'}</b> <button className="btn sm" onClick={() => nav(saved)}>Open it</button></div>;
+  if (saved) return <div className="ask-card done"><Icon name="check" size={15} /><b>{verb === 'Send' ? 'Sent.' : verb === 'Book' ? 'Booked. Pay the invoice and upload the screenshot on Book training.' : 'Saved.'}</b> <button className="btn sm" onClick={() => nav(saved)}>Open it</button></div>;
   return (
     <div className="ask-card">
       <div className="ask-card-head"><Icon name={QUICK[action.key]?.[0] || 'plus'} size={15} /><b>{a.label}</b></div>
-      <div className="muted" style={{ fontSize: 11.5, marginBottom: 8 }}>Check the details, fill in anything missing, then press {verb}. Nothing is {verb === 'Send' ? 'sent' : 'saved'} before that.{(a.oneOf || []).length ? ` Fill at least one of: ${a.oneOf.map((keys) => keys.map((k) => a.fields.find((f) => f.key === k)?.label).join(' or ')).join('; ')}.` : ''}</div>
+      <div className="muted" style={{ fontSize: 11.5, marginBottom: 8 }}>Check the details, fill in anything missing, then press {verb}. Nothing is {verb === 'Send' ? 'sent' : verb === 'Book' ? 'booked' : 'saved'} before that.{(a.oneOf || []).length ? ` Fill at least one of: ${a.oneOf.map((keys) => keys.map((k) => a.fields.find((f) => f.key === k)?.label).join(' or ')).join('; ')}.` : ''}</div>
       {a.fields.filter((f) => !f.when || f.when(v)).map((f) => (
         <label key={f.key} className="ask-field">{f.label}{f.required ? ' *' : ''}
-          {f.type === 'lease' ? <LeasePicker value={v[f.key]} onChange={(id) => setV({ ...v, [f.key]: id })} />
+          {f.type === 'slot' ? <SlotPicker kind={v.kind} value={v[f.key] || ''} onChange={(t) => setV({ ...v, [f.key]: t })} compact />
+            : f.type === 'lease' ? <LeasePicker value={v[f.key]} onChange={(id) => setV({ ...v, [f.key]: id })} />
             : f.type === 'property' ? <PropertyPicker value={v[f.key] || null} onChange={(id) => setV({ ...v, [f.key]: id || '' })} />
-            : f.type === 'select' ? <select value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} style={{ display: 'block', width: '100%' }}>{f.options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            : f.type === 'select' ? <select value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value, ...(f.key === 'kind' && a.fields.some((x) => x.type === 'slot') ? { starts_at: '' } : {}) })} style={{ display: 'block', width: '100%' }}>{f.options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             : f.type === 'role'
             ? <select value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value ? Number(e.target.value) : '' })} style={{ display: 'block', width: '100%' }}><option value="">Choose a role</option>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
             : <input type={f.type === 'email' ? 'email' : f.type === 'date' ? 'date' : f.type === 'datetime' ? 'datetime-local' : f.type === 'number' ? 'number' : 'text'} maxLength={f.max || 200} value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} style={{ display: 'block', width: '100%' }} />}
         </label>
       ))}
       <div className="row" style={{ gap: 6 }}>
-        <button className="btn sm primary" disabled={busy || missing} onClick={save}>{busy ? (verb === 'Send' ? 'Sending…' : 'Saving…') : verb}</button>
+        <button className="btn sm primary" disabled={busy || missing} onClick={save}>{busy ? (verb === 'Send' ? 'Sending…' : verb === 'Book' ? 'Booking…' : 'Saving…') : verb}</button>
         {a.screen && <button type="button" className="btn sm ghost" onClick={() => nav(a.screen)}>Open the full form</button>}
       </div>
     </div>

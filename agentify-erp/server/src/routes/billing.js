@@ -22,6 +22,8 @@ import { allowanceSummary } from '../services/tenantEmail.js';
 import { publicOffer } from '../services/launchOffer.js';
 import { keepContext } from '../context.js';
 import * as svc from '../services/serviceInvoices.js';
+import * as bookings from '../services/serviceBookings.js';
+import { getSetting } from '../db.js';
 import { paymentHistory, ledger, statementCsv, statementPdf, invoicePdf, ownInvoice, invoiceNumber, saveProof, sendProof, PROOF_MAX_BYTES } from '../services/billingStatements.js';
 
 const r = Router();
@@ -147,6 +149,28 @@ r.post('/feedback/:id(\\d+)', can('settings', 'view'), asyncH((req, res) => {
   logTenantEvent(req.tenant.id, 'feedback:answered', { id: f.id, rating: f.rating });
   res.json(f);
 }));
+
+/**
+ * Book training, a demo or a support session with the Agentify team: free slots only, an Unpaid invoice at booking, the slot held for 24 hours,
+ * then a payment screenshot + transaction ID for the team to approve (services/serviceBookings.js). Prices are for the workspace's own city.
+ */
+const bizAddress = () => [getSetting('company_address', ''), getSetting('print_address', '')].filter(Boolean).join(', ');
+r.get('/bookings', can('settings', 'view'), (req, res) => res.json(bookings.offer(req.tenant, bizAddress(), { phone: req.user?.phone || getSetting('company_phone', '') })));
+r.get('/bookings/slots', can('settings', 'view'), (req, res) => res.json(bookings.freeSlots(req.query.kind, { from: req.query.from, days: req.query.days, exceptId: Number(req.query.except) ? bookings.ownBookingView(req.tenant.id, req.query.except).id : null })));
+r.post('/bookings', can('settings', 'edit'), asyncH((req, res) => {
+  const b = bookings.book(req.tenant, req.user, req.body || {}, { address: bizAddress() });
+  audit(req, 'Booked a session with Agentify', 'billing', b.id, `${b.kind_label} ${b.when}`);
+  res.status(201).json(b);
+}));
+r.post('/bookings/:id(\\d+)/proof', can('settings', 'edit'), (req, res, next) => proofUpload.single('file')(req, res, keepContext((e) => (e ? next(bad(e.code === 'LIMIT_FILE_SIZE' ? 'The file is over 5 MB. Choose a smaller photo or PDF.' : 'The file could not be read')) : next()))), asyncH(async (req, res) => {
+  const b = await bookings.sendProof(req.tenant, req.user, req.params.id, req.file, req.body || {});
+  audit(req, 'Sent payment proof for a booking', 'billing', b.id, b.proof_reference);
+  res.json(b);
+}));
+r.get('/bookings/:id(\\d+)/proof', can('settings', 'view'), (req, res, next) => bookings.proofFile(res, req.params.id, req.tenant.id).catch(next));
+r.get('/bookings/:id(\\d+)/ics', can('settings', 'view'), (req, res) => { const b = bookings.ownBookingRow(req.tenant.id, req.params.id); if (b.status !== 'confirmed') throw bad('The booking is not confirmed yet'); bookings.sendIcs(res, b); });
+r.post('/bookings/:id(\\d+)/cancel', can('settings', 'edit'), asyncH((req, res) => { const b = bookings.cancelByClient(req.tenant, req.user, req.params.id); audit(req, 'Cancelled a booking with Agentify', 'billing', b.id, b.when); res.json(b); }));
+r.post('/bookings/:id(\\d+)/move', can('settings', 'edit'), asyncH((req, res) => { const b = bookings.reschedule(req.tenant, req.user, req.params.id, req.body?.starts_at); audit(req, 'Moved a booking with Agentify', 'billing', b.id, b.when); res.json(b); }));
 
 /** Partner certificate: a printable certificate and shareable badges for paid workspaces (see services/partnerCert.js). */
 const ownCert = (req) => { const c = partner.activeFor(req.tenant.id); if (!c) throw bad('Get your partner certificate first'); return c; };

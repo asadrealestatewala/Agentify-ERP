@@ -6,6 +6,17 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.181', date: '2026-12-07', title: 'Book training, a demo or support with the Agentify team, and pay online',
+    items: [
+      { text: 'Book an online session or an onsite visit at your office for training, a demo, setup help or an issue. Only free times are shown, so a booking never clashes with another one. Onsite visits are priced for your own city.', where: 'Menu > Book training', guide: 'book-training' },
+      { text: 'Booking makes the invoice at once and holds the time for 24 hours. Pay it, then upload the screenshot and the transaction ID on the booking. Once the team has checked the payment you get a confirmation by email and WhatsApp, with the meeting link for online sessions, and the invoice shows Paid. Add it to your calendar with one tap (Google Calendar, Outlook or Apple). Reminders follow a day and an hour before.', where: 'Menu > Book training > Your bookings', guide: 'book-training' },
+      { text: 'Pro plans get their first onsite visit free. A confirmed booking can be moved once, free, up to a day before it starts.', where: 'Menu > Book training', guide: 'book-training' },
+      { text: 'Ask can book it for you too: say "book an online training" and pick a free time on the card.', where: 'Ask > Book training', guide: 'book-training' },
+      { text: 'Bookings: check each payment screenshot next to its slot and approve (invoice marked Paid, booking confirmed, email and WhatsApp to the client, or a ready WhatsApp message when no template is set) or send it back for new proof. Upcoming and past sessions, Done (asks the client for feedback), resend, cancel. Settings: online price, onsite price per city, working days and hours, travel time, notice, hold time, closed dates, meeting link, team email, WhatsApp template, and per workspace the city and whether the free onsite visit was used (One World is recorded as used).', where: 'Console > Billing > Bookings', audience: 'platform' },
+      { text: 'Bookings calendar: a week view of every booking in the team time zone, with travel time for onsite visits, closed days and colours for confirmed, to approve and waiting for payment. Click a booking to check or open it; add any booking to your own calendar.', where: 'Console > Billing > Bookings > Calendar', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.180', date: '2026-12-05', title: 'Invoices from Agentify for each service, and feedback on training',
     items: [
       { text: 'Plan & billing now lists every invoice from the Agentify team, with the date, the service (subscription, account setup, deployment support, customer care, personalised support, training, customisation or other), the amount, whether it is paid and a PDF to download.', where: 'Settings > Plan & billing > Invoices from Agentify', guide: 'agentify-invoices' },

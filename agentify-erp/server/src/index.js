@@ -92,6 +92,7 @@ import { runAgreementTick } from './services/agreements.js';
 import { runDealDeadlineTick } from './services/deals.js';
 import deleteLinkRoutes from './routes/deleteLinks.js';
 import { runRentTick } from './services/rentals.js';
+import { tick as runBookingTick } from './services/serviceBookings.js';
 import gateways from './routes/gateways.js';
 import emailRoutes from './routes/email.js';
 import leadflowRoutes from './routes/leadflow.js';
@@ -365,6 +366,9 @@ if (isMain) {
   // visit reminders (an hour before, and a nudge when nobody checked in) and location retention; de-duplicated
   const rentTick = () => forEachTenantAsync(async () => { await runRentTick(); try { runDealDeadlineTick(); runAgreementTick(); } catch (e) { console.error('[agreements] tick', e.message); } }).then(() => markJob('rent-reminders')).catch((e) => markJob('rent-reminders', e));
   setInterval(rentTick, 30 * 60 * 1000).unref(); setTimeout(rentTick, 90 * 1000).unref();
+  // training bookings: lapse unpaid holds, remind 24 hours and 1 hour before, close finished sessions (platform-level, not per workspace)
+  const bookingTick = () => runBookingTick().then(() => markJob('booking-reminders')).catch((e) => markJob('booking-reminders', e));
+  setInterval(bookingTick, 5 * 60 * 1000).unref();
   const visitTick = () => { try { forEachTenant(() => runVisitReminders()); markJob('visit-reminders'); } catch (e) { markJob('visit-reminders', e); } };
   setInterval(visitTick, 5 * 60 * 1000).unref();
   // tenant e-mail: the durable queue is drained every 20 seconds; provider usage is read hourly
