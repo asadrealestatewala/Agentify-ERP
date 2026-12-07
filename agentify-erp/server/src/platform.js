@@ -29,6 +29,8 @@ const TENANT_COLUMNS = [['storage_bucket_bytes', 'INTEGER'], ['storage_bucket_fi
   ['billing_provider', 'TEXT'], ['provider_customer_id', 'TEXT'], ['provider_subscription_id', 'TEXT'],
   // per-workspace limit overrides (JSON {seats, projects, modules}), the price this workspace pays, and profile fields
   ['entitlements', 'TEXT'], ['price_amount', 'INTEGER'], ['price_currency', 'TEXT'], ['owner_name', 'TEXT'], ['owner_phone', 'TEXT'], ['account_manager', 'TEXT'],
+  // training bookings: the city onsite visits are priced for, and when the complimentary first onsite visit (Pro plans) was used
+  ['service_city', 'TEXT'], ['free_onsite_used_at', 'TEXT'], ['free_onsite_note', 'TEXT'],
   // SaaS release: product chosen at signup, trial start (UTC), when a subscription was cancelled, why a trial was not granted
   ['product', "TEXT NOT NULL DEFAULT 'real_estate'"], ['trial_started_at', 'TEXT'], ['canceled_at', 'TEXT'], ['trial_note', 'TEXT'],
   ['email_prefs', 'TEXT'], ['terms_version', 'INTEGER'], ['terms_accepted_at', 'TEXT'], ['data_deleted_at', 'TEXT'], ['close_requested_at', 'TEXT'],
@@ -185,6 +187,21 @@ CREATE TABLE IF NOT EXISTS service_feedback(
   charge_id INTEGER, invoice_id INTEGER, status TEXT NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','answered','withdrawn')),
   rating INTEGER, experience TEXT, suggestions TEXT, answered_by TEXT, answered_at TEXT, requested_by TEXT, requested_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE INDEX IF NOT EXISTS idx_service_feedback_tenant ON service_feedback(tenant_id, status);
+-- self-service bookings for training, demos and support sessions (services/serviceBookings.js): the slot, the hold, the payment proof and the decision.
+-- block_start/block_end include travel time for onsite visits and are what clash checks compare.
+CREATE TABLE IF NOT EXISTS service_bookings(
+  id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, invoice_id INTEGER REFERENCES service_invoices(id) ON DELETE SET NULL,
+  kind TEXT NOT NULL CHECK(kind IN ('online','onsite')), topic TEXT NOT NULL DEFAULT 'training', city TEXT,
+  starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, block_start TEXT NOT NULL, block_end TEXT NOT NULL, timezone TEXT NOT NULL DEFAULT 'Asia/Karachi',
+  price INTEGER NOT NULL DEFAULT 0, currency TEXT NOT NULL DEFAULT 'PKR', complimentary INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'held' CHECK(status IN ('held','review','confirmed','done','cancelled','expired')), hold_until TEXT,
+  contact_name TEXT, contact_email TEXT, contact_phone TEXT, notes TEXT,
+  proof_file TEXT, proof_name TEXT, proof_type TEXT, proof_reference TEXT, proof_method TEXT, proof_at TEXT,
+  meeting_link TEXT, trainer TEXT, decision_note TEXT, decided_by TEXT, decided_at TEXT, reschedules INTEGER NOT NULL DEFAULT 0,
+  reminded_24 INTEGER NOT NULL DEFAULT 0, reminded_1 INTEGER NOT NULL DEFAULT 0, notified TEXT,
+  created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_service_bookings_live ON service_bookings(status, block_start);
+CREATE INDEX IF NOT EXISTS idx_service_bookings_tenant ON service_bookings(tenant_id, starts_at);
 `;
 
 /** Subdomains that can never be a tenant: they belong to the product itself. */
@@ -233,6 +250,11 @@ export function platformDb() {
 function seedFromEnv() {
   const flag = (k) => pdb.prepare('SELECT 1 FROM platform_settings WHERE key=?').get(k);
   const mark = (k) => pdb.prepare("INSERT OR IGNORE INTO platform_settings(key,value) VALUES(?,'1')").run(k);
+  // One World's complimentary onsite setup and training was given before self-service booking existed, so it is recorded as used once
+  if (!flag('seeded_free_onsite_oneworld')) {
+    pdb.prepare("UPDATE tenants SET free_onsite_used_at=datetime('now'), free_onsite_note='Complimentary onsite setup and training given before online booking' WHERE (slug='oneworld' OR name LIKE 'One World Real Estate%') AND is_legacy=0 AND free_onsite_used_at IS NULL").run();
+    mark('seeded_free_onsite_oneworld');
+  }
   if (!flag('seeded_pk_accounts')) {
     try {
       let i = 0;

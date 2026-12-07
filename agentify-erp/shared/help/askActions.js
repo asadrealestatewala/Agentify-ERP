@@ -95,6 +95,18 @@ export const ASK_ACTIONS = {
       { key: 'channel', label: 'Send by', type: 'select', options: [['email', 'Email'], ['whatsapp', 'WhatsApp']], required: true, default: 'email' },
     ],
   },
+  book_training: {
+    label: 'Book training with Agentify', perm: ['settings', 'edit'], method: 'post', url: '/api/billing/bookings', done: '/book-training', screen: '/book-training',
+    about: 'Books an online session or an onsite visit with the Agentify team (training, a demo, setup help or an issue) at a free time. An invoice is made at once and the time is held for 24 hours until the payment screenshot is uploaded on Book training; Pro plans get the first onsite visit free. Prices: see Book training (onsite is priced for the workspace own city).',
+    submit: 'Book',
+    fields: [
+      { key: 'kind', label: 'Session', type: 'select', options: [['online', 'Online session'], ['onsite', 'Onsite visit at our office']], required: true, default: 'online' },
+      { key: 'topic', label: 'What is it for', type: 'select', options: [['training', 'Training'], ['demo', 'Demo'], ['support', 'Support or an issue'], ['setup', 'Setup help']], required: true, default: 'training' },
+      { key: 'starts_at', label: 'Free time', type: 'slot', required: true },
+      { key: 'phone', label: 'Mobile for WhatsApp', required: true, max: 30 },
+      { key: 'notes', label: 'Anything we should prepare', max: 500 },
+    ],
+  },
   invite_user: {
     label: 'Invite a team member', perm: ['settings', 'create'], method: 'post', url: '/api/settings/invites', done: '/settings/users',
     about: 'Sends a login invitation to a colleague with the role you choose (Settings > Users).',
@@ -128,6 +140,7 @@ export function cleanAction(raw, can) {
   for (const f of a.fields) {
     const v = src[f.key];
     if (v == null || typeof v === 'object') continue;
+    if (f.type === 'slot') continue; // the person picks a free time on the card
     if (f.type === 'role' || f.type === 'property' || f.type === 'lease') { if (Number.isInteger(Number(v)) && Number(v) > 0) values[f.key] = Number(v); continue; }
     if (f.type === 'number') { const n = Number(String(v).replace(/[,\s]/g, '')); if (Number.isFinite(n) && n > 0) values[f.key] = Math.round(n); continue; }
     if (f.type === 'select') { if (f.options.some(([k]) => k === v)) values[f.key] = v; continue; }
@@ -140,7 +153,7 @@ export function cleanAction(raw, can) {
 }
 
 /** The actions in words for the AI: key, what it does, and its fields. */
-export const actionsText = (list) => list.map((a) => `- ${a.key}: ${a.label}. ${a.about} Fields: ${a.fields.map((f) => `${f.key}${f.required ? ' (required)' : ''}${f.type === 'role' ? ' (leave empty, the person picks it)' : f.type === 'property' ? ' (a property id from a Workspace record, else leave empty)' : f.type === 'lease' ? ' (a lease id from a Workspace record, else leave empty; the person picks it)' : f.type === 'datetime' ? ' (YYYY-MM-DDTHH:MM)' : f.type === 'number' ? ' (a plain number)' : f.type === 'select' ? ` (one of: ${f.options.map(([k]) => k).join(', ')})` : f.type === 'date' ? ' (YYYY-MM-DD)' : ''}`).join(', ')}.`).join('\n');
+export const actionsText = (list) => list.map((a) => `- ${a.key}: ${a.label}. ${a.about} Fields: ${a.fields.map((f) => `${f.key}${f.required ? ' (required)' : ''}${f.type === 'role' ? ' (leave empty, the person picks it)' : f.type === 'property' ? ' (a property id from a Workspace record, else leave empty)' : f.type === 'lease' ? ' (a lease id from a Workspace record, else leave empty; the person picks it)' : f.type === 'slot' ? ' (leave empty, the person picks a free time)' : f.type === 'datetime' ? ' (YYYY-MM-DDTHH:MM)' : f.type === 'number' ? ' (a plain number)' : f.type === 'select' ? ` (one of: ${f.options.map(([k]) => k).join(', ')})` : f.type === 'date' ? ' (YYYY-MM-DD)' : ''}`).join(', ')}.`).join('\n');
 
 /**
  * The order quick actions are offered in, by role, so each person sees the three they use most first (the rest sit under More).
@@ -153,7 +166,7 @@ const ROLE_ORDER = [
   [/inventory|listing/i, ['add_property', 'import_sheet', 'book_visit']],
   [/\bhr\b|human/i, ['invite_user', 'add_followup']],
 ];
-const DEFAULT_ORDER = ['add_lead', 'add_property', 'record_rent_payment', 'book_visit', 'add_lease', 'send_rent_reminder', 'add_followup', 'import_sheet', 'invite_user', 'business_details'];
+const DEFAULT_ORDER = ['add_lead', 'add_property', 'record_rent_payment', 'book_visit', 'add_lease', 'send_rent_reminder', 'add_followup', 'import_sheet', 'invite_user', 'book_training', 'business_details'];
 
 /** Action keys in the order this role should see them. `keys` are the ones this person may use. */
 export function orderForRole(role, keys) {

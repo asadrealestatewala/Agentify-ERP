@@ -33,6 +33,7 @@ import LandingEditorPage from './platform/LandingEditor.jsx';
 import { MailboxPage, SentLogPage, MailboxSettingsPage } from './platform/Mailbox.jsx';
 import BillingMailPage from './platform/BillingMail.jsx';
 import ClientInvoicesPage from './platform/ClientInvoices.jsx';
+import BookingsPage from './platform/Bookings.jsx';
 import ClientFeedbackPage from './platform/ClientFeedback.jsx';
 import EmailOps from './platform/EmailOps.jsx';
 import { RegionsPage } from "./platform/Regions.jsx";
@@ -616,6 +617,7 @@ function ConsoleRoutes() {
         <Route path="transactions" element={<Allowed perm="billing.view"><TransactionsPage /></Allowed>} />
         <Route path="subscriptions/history" element={<Allowed perm="billing.view"><SubscriptionHistoryPage /></Allowed>} />
         <Route path="billing/invoices" element={<Allowed perm="billing.view"><ClientInvoicesPage /></Allowed>} />
+        <Route path="billing/bookings" element={<Allowed perm="billing.view"><BookingsPage /></Allowed>} />
         <Route path="feedback" element={<Allowed perm="workspaces.view"><ClientFeedbackPage /></Allowed>} />
         <Route path="billing/mail" element={<Allowed perm="billing.view">{page('Billing mail', 'Receipts and the send-only billing@ sender.', <BillingMailPage />)}</Allowed>} />
         <Route path="payments" element={<Allowed perm="billing.view">{page('Payment approvals', 'Bank and wallet payments waiting for you to confirm the money arrived.', <Payments />)}</Allowed>} />

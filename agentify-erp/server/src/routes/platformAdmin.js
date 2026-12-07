@@ -73,6 +73,7 @@ import * as aiReports from '../services/aiReports.js';
 import * as brands from '../services/brands.js';
 import * as partner from '../services/partnerCert.js';
 import * as svcInv from '../services/serviceInvoices.js';
+import * as svcBook from '../services/serviceBookings.js';
 import { siteOrigin } from '../services/marketing.js';
 import * as lib from '../services/sharedLibrary.js';
 import { profit, saveCostConfig } from '../services/profitReport.js';
@@ -1002,6 +1003,30 @@ r.post('/service-billing/invoices/:id(\\d+)/void', requireOperator, need('billin
   audit(req.operator.email, 'service-invoice-cancelled', { tenant: i.tenant_id, number: i.number, reason: i.void_reason }); res.json(i);
 }));
 r.get('/service-billing/invoices/:id(\\d+)/pdf', requireOperator, need('billing.view'), asyncH(async (req, res) => { const i = svcInv.getInvoice(req.params.id); return sendInvoicePdf(res, i, svcInv.invoicePdf(i)); }));
+// ---- self-service bookings (training, demos, support sessions): the approval queue, the team calendar and the booking settings
+r.get('/bookings', requireOperator, need('billing.view'), (_req, res) => res.json(svcBook.consoleOverview()));
+r.get('/bookings/slots', requireOperator, need('billing.view'), (req, res) => res.json(svcBook.freeSlots(req.query.kind, { from: req.query.from, days: req.query.days })));
+r.get('/bookings/:id(\\d+)/proof', requireOperator, need('billing.view'), (req, res, next) => svcBook.proofFile(res, req.params.id, null).catch(next));
+r.post('/bookings/:id(\\d+)/approve', requireOperator, need('billing.manage'), asyncH(async (req, res) => {
+  const b = await svcBook.approve(req.params.id, req.body || {}, req.operator.email);
+  audit(req.operator.email, 'booking-approved', { tenant: b.tenant_id, id: b.id, invoice: b.invoice?.number, email: b.sent?.email?.ok, whatsapp: b.sent?.whatsapp?.ok }); res.json(b);
+}));
+r.post('/bookings/:id(\\d+)/reject', requireOperator, need('billing.manage'), asyncH(async (req, res) => {
+  const b = await svcBook.reject(req.params.id, req.body || {}, req.operator.email);
+  audit(req.operator.email, 'booking-proof-rejected', { tenant: b.tenant_id, id: b.id, reason: b.decision_note }); res.json(b);
+}));
+r.post('/bookings/:id(\\d+)/cancel', requireOperator, need('billing.manage'), asyncH((req, res) => { const b = svcBook.cancelByTeam(req.params.id, req.body?.reason, req.operator.email); audit(req.operator.email, 'booking-cancelled', { tenant: b.tenant_id, id: b.id, reason: b.decision_note }); res.json(b); }));
+r.post('/bookings/:id(\\d+)/done', requireOperator, need('billing.manage'), asyncH((req, res) => { const b = svcBook.markDone(req.params.id, req.operator.email); audit(req.operator.email, 'booking-done', { tenant: b.tenant_id, id: b.id }); res.json(b); }));
+r.post('/bookings/:id(\\d+)/resend', requireOperator, need('billing.manage'), asyncH(async (req, res) => {
+  const b = svcBook.getBooking(req.params.id);
+  if (b.status !== 'confirmed') throw bad('Only a confirmed booking can be sent again');
+  const sent = await svcBook.notifyClient(b, 'confirmed'); audit(req.operator.email, 'booking-confirmation-resent', { tenant: b.tenant_id, id: b.id }); res.json({ sent });
+}));
+r.put('/bookings/settings', requireOperator, need('billing.configure'), asyncH((req, res) => { const s2 = svcBook.saveSettings(req.body || {}, req.operator.email); audit(req.operator.email, 'booking-settings-changed', { fields: Object.keys(req.body || {}) }); res.json(s2); }));
+r.put('/bookings/workspaces/:id(\\d+)', requireOperator, need('billing.manage'), asyncH((req, res) => {
+  const t = svcBook.setWorkspace(req.params.id, req.body || {});
+  audit(req.operator.email, 'booking-workspace-changed', { tenant: t.id, city: t.service_city, free_onsite_used: !!t.free_onsite_used_at }); res.json({ ok: true });
+}));
 r.get('/service-feedback', requireOperator, need('workspaces.view'), (_req, res) => res.json(svcInv.feedbackOverview()));
 r.post('/service-feedback', requireOperator, need('workspaces.edit'), asyncH((req, res) => {
   const f = svcInv.requestFeedback(req.body?.tenant_id, { service: req.body?.service, title: req.body?.title }, req.operator.email);
