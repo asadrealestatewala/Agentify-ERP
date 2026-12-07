@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BackLink, Card, ConfirmDialog, Empty, Field, KV, Loading, Modal, PageHead, Stat, StatusBadge, Tabs, Toggle } from '../components/ui.jsx';
 import CustomerPicker from '../components/CustomerPicker.jsx';
 import { useDraftReopen, useFormDraft } from '../components/Drafts.jsx';
@@ -301,7 +301,8 @@ export function RentLease() {
   const toast = useToast();
   const nav = useNavigate();
   const { data, loading, reload } = useFetch(`/api/rentals/leases/${id}`, undefined, [id]);
-  const [tab, setTab] = useState('charges');
+  const [sp] = useSearchParams();
+  const [tab, setTab] = useState(() => (['agreement', 'documents', 'ledger', 'payments', 'followups'].includes(sp.get('tab')) ? sp.get('tab') : 'charges'));
   const [modal, setModal] = useState(null);
   const [sel, setSel] = useState([]);
   if (loading && !data) return <Loading />;

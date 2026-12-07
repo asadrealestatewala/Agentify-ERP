@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Card, CurrencyInput, Empty, Field, Loading, Modal } from './ui.jsx';
 import Icon from './Icon.jsx';
 import { api, download } from '../api.js';
@@ -170,6 +170,9 @@ export default function AgreementPanel({ kind, recordId, docCategory, assurances
   const fileRef = useRef(null);
   const [uploadFor, setUploadFor] = useState(null);
   const [existing, setExisting] = useState(false);
+  const ready = !!data;
+  // opened from the Agreements page (…#agreement): bring the card into view once it has loaded
+  useEffect(() => { if (ready && window.location.hash === '#agreement') document.getElementById('agreement')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [ready]);
   if (loading && !data) return <Loading />;
   if (!data) return null;
   const { rows, draft, urdu, can_edit: canEdit } = data;

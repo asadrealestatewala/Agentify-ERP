@@ -16,7 +16,7 @@ import { api, fileUrl } from '../api.js';
 import { useAuth, useFetch, useMeta, useToast } from '../context.jsx';
 import MenuCustomiser from './MenuCustomiser.jsx';
 import '../menu.css';
-import { applyMenu } from '../menuLayout.js';
+import { applyMenu, menuPages } from '../menuLayout.js';
 import { effectiveMenu } from '../../../shared/menuPrefs.js';
 import { useBrand } from '../brand.js';
 import { BillingBanner, VerifyBanner } from '../pages/Billing.jsx';
@@ -59,14 +59,14 @@ const NAV = [
     ['All Projects', '/projects'], ['Development Projects', '/projects/development'], ['Construction Projects', '/projects/construction'], ['Project Units', '/projects/units'], ['Development Updates', '/projects/updates'], ['Project Financials', '/projects/financials', 'accounting'], ['Plot Map', '/projects/map'] ] },
   { label: 'Customers', icon: 'badge', module: 'customers', children: [
     ['All Customers', '/customers'], ['Active Customers', '/customers/active'], ['Buyers', '/customers/buyers'], ['Installment Customers', '/customers/installment'],
-    ['Sales & Bookings', '/sales', 'sales'], ['Token & Bayana', '/sales/deals', 'sales'], ['Allotment Letters', '/sales/allotment-letters', 'sales'], ['Construction Contracts', '/sales/construction', 'sales'], ['Customer Portal', '/customers/portal', 'customers:edit'], ['Portal Promotions', '/customers/promos', 'customers:edit'], ['Support Center', '/customers/support'], ['Launch Notices', '/customers/notices', 'customers:edit'] ] },
+    ['Sales & Bookings', '/sales', 'sales'], ['Token & Bayana', '/sales/deals', 'sales'], ['Agreements', '/agreements', 'sales'], ['Allotment Letters', '/sales/allotment-letters', 'sales'], ['Construction Contracts', '/sales/construction', 'sales'], ['Customer Portal', '/customers/portal', 'customers:edit'], ['Portal Promotions', '/customers/promos', 'customers:edit'], ['Support Center', '/customers/support'], ['Launch Notices', '/customers/notices', 'customers:edit'] ] },
   { label: 'Accounting', icon: 'wallet', module: 'accounting', children: [
     ['Dashboard', '/accounting'], ['Chart of Accounts', '/accounting/coa'], ['Receipt Vouchers', '/receipts', 'payments'], ['Expense Vouchers', '/expenses'], ['Recurring Bills', '/accounting/bills'], ['Asset Library', '/assets'],
     ['Income Statement', '/accounting/income-statement'], ['Balance Sheet', '/accounting/balance-sheet'], ['Account Statement', '/accounting/statement'], ['Cash / Till', '/accounting/treasury'], ['Bank Accounts', '/accounting/banks'], ['Journal / Transactions', '/accounting/journals'] ] },
   { label: 'Payments', icon: 'card', module: 'payments', children: [
     ['Customer Payment Reports', '/payments/claims'], ['Installments', '/payments/installments'], ['Advance Payments', '/payments/advance'], ['Balloon Payments', '/payments/balloon'], ['Receivables', '/payments/receivables'], ['Payment History', '/payments/history'] ] },
   { label: 'Rentals', icon: 'home', module: 'payments', product: 'real_estate', children: [
-    ['Rent Overview', '/rentals'], ['Rent Register', '/rentals/register'], ['Leases & Tenants', '/rentals/leases'], ['Owners', '/rentals/owners'], ['Rent Payments', '/rentals/payments'], ['Rent Settings', '/rentals/settings'] ] },
+    ['Rent Overview', '/rentals'], ['Rent Register', '/rentals/register'], ['Leases & Tenants', '/rentals/leases'], ['Agreements', '/agreements'], ['Owners', '/rentals/owners'], ['Rent Payments', '/rentals/payments'], ['Rent Settings', '/rentals/settings'] ] },
   { label: 'Developers', icon: 'building', module: 'developers', children: [['Developers', '/developers']] },
   { label: 'Vendors', icon: 'truck', module: 'vendors', children: [
     ['Vendors', '/vendors'], ['Tenders & Bids', '/vendors/tenders'], ['Vendor Ledger', '/vendors/ledger'], ['Purchases', '/vendors/purchases'], ['Credit Book', '/vendors/credit-book'] ] },
@@ -159,6 +159,78 @@ export function useNavGroups(ok) {
   return groups;
 }
 
+/** Extra words people type for a page (so "rent agreement", "bayana" or "salary slip" still find it). */
+const PAGE_WORDS = {
+  '/agreements': 'agreement contract tenancy rent agreement agreement to sell iqrar nama e-stamp stamp paper deed',
+  '/sales/deals': 'token bayana earnest advance middleman deal', '/receipts': 'payment received receipt voucher collect money in',
+  '/expenses': 'expense spend bill paid money out', '/rentals/leases': 'tenant lease renter rent', '/rentals/payments': 'rent received collect rent',
+  '/accounting/journals': 'journal entry jv transactions', '/hrm/salary': 'salary payroll payslip pay staff', '/settings/users': 'login staff user add user',
+  '/settings/roles': 'permissions access rights role', '/leads': 'lead enquiry inquiry prospect', '/contacts': 'contact client person phone',
+  '/properties': 'listing inventory plot house flat shop', '/properties/new': 'new property add listing', '/sales': 'booking sale sold',
+  '/payments/installments': 'installment kist plan', '/support': 'help support ticket complaint', '/settings/billing': 'plan billing subscription invoice upgrade',
+};
+
+/** "Find a page" box at the top of the sidebar: type part of a menu name, pick it with Enter or a click. Searches hidden pages too. */
+function MenuSearch({ groups, collapsed, onExpand, onGo }) {
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState(0);
+  const inputRef = useRef(null);
+  const go = useNavigate();
+  const R = getRegion();
+  const pages = useMemo(() => {
+    const seen = new Set();
+    return menuPages(groups).filter((p) => (seen.has(p.key) ? false : seen.add(p.key))).map((p) => {
+      const label = R.localize(p.label);
+      const group = p.group === p.label ? '' : R.localize(p.group);
+      return { ...p, label, groupLabel: group, hay: `${label} ${group} ${p.label} ${PAGE_WORDS[p.key] || ''}`.toLowerCase() };
+    });
+  }, [groups]); // eslint-disable-line react-hooks/exhaustive-deps
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = words.length ? pages.filter((p) => words.every((w) => p.hay.includes(w)))
+    .sort((a, b) => (b.label.toLowerCase().startsWith(words[0]) ? 1 : 0) - (a.label.toLowerCase().startsWith(words[0]) ? 1 : 0)).slice(0, 12) : [];
+  useEffect(() => { setSel(0); }, [q]);
+  // "/" anywhere (outside a text box) jumps to the menu search
+  useEffect(() => {
+    const k = (e) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target;
+      if (t.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault(); onExpand(); setTimeout(() => inputRef.current?.focus(), 30);
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onExpand]);
+  const open = (p) => { if (!p) return; go(p.key); setQ(''); inputRef.current?.blur(); onGo?.(); };
+  if (collapsed) {
+    return <button type="button" className="nav-item menu-search-btn" onClick={() => { onExpand(); setTimeout(() => inputRef.current?.focus(), 60); }} title="Find a page (/)" aria-label="Find a page"><Icon name="search" /></button>;
+  }
+  return (
+    <div className="menu-search" data-tour="menu-search">
+      <div className="menu-search-box">
+        <Icon name="search" size={14} />
+        <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a page…" aria-label="Find a page in the menu" role="combobox" aria-expanded={hits.length > 0} aria-controls="menu-search-list"
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(hits.length - 1, s + 1)); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
+            else if (e.key === 'Enter') { e.preventDefault(); open(hits[sel]); }
+            else if (e.key === 'Escape') { setQ(''); e.currentTarget.blur(); }
+          }} />
+        {q ? <button type="button" className="menu-search-x" onClick={() => { setQ(''); inputRef.current?.focus(); }} aria-label="Clear search"><Icon name="x" size={12} /></button> : <span className="kbd menu-search-kbd" aria-hidden="true">/</span>}
+      </div>
+      {words.length > 0 && (
+        <div className="menu-search-list" id="menu-search-list" role="listbox" aria-label="Matching pages">
+          {!hits.length && <div className="menu-search-none">No page called “{q}”. Try Ctrl K to search records too.</div>}
+          {hits.map((p, i) => (
+            <button type="button" role="option" aria-selected={i === sel} key={p.key} className={`nav-item menu-search-hit ${i === sel ? 'sel' : ''}`} onMouseEnter={() => setSel(i)} onClick={() => open(p)}>
+              <Icon name={p.icon} size={15} /><span className="nav-label">{p.label}{p.groupLabel && <small>{p.groupLabel}</small>}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Sidebar({ collapsed, setCollapsed, mobileOpen, closeMobile }) {
   const { user, logout, saveMenu } = useAuth();
   const toast = useToast();
@@ -170,6 +242,7 @@ function Sidebar({ collapsed, setCollapsed, mobileOpen, closeMobile }) {
   const { meta } = useMeta();
   const allowedGroups = useNavGroups(ok);
   const menu = effectiveMenu(user.menu?.mine, user.menu?.role);
+  const expand = useMemo(() => () => setCollapsed(false), [setCollapsed]);
   const { groups, pinned } = applyMenu(allowedGroups, menu);
   useEffect(() => {
     const g = NAV.find((n) => n.children?.some((c) => loc.pathname === c[1] || loc.pathname.startsWith(c[1] + '/')));
@@ -190,6 +263,7 @@ function Sidebar({ collapsed, setCollapsed, mobileOpen, closeMobile }) {
             <div className="brand-name">{brand.name}<small>ERP</small></div></>}
       </div>
       <button className="collapse-btn" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}><Icon name={collapsed ? 'chevR' : 'chevL'} size={12} stroke={3} /></button>
+      <MenuSearch groups={allowedGroups} collapsed={collapsed} onExpand={expand} onGo={closeMobile} />
       <nav className="nav" aria-label="Main" data-tour="nav">
         {pinned.length > 0 && (
           <div className="nav-pinned" aria-label="Pinned pages">

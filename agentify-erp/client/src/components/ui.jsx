@@ -87,39 +87,73 @@ export const DemoChip = ({ show }) => (show ? <span className="demo-chip" title=
  * `draft` (from useFormDraft in Drafts.jsx) makes the pop-up keep what was typed: a Minimize button, and closing it
  * with X, Esc, Back or a click outside keeps the details in Drafts instead of dropping them.
  */
-const DraftMin = ({ draft, close }) => (draft?.on && draft.dirty
-  ? <button type="button" className="icon-btn" onClick={close} aria-label="Minimize and keep as draft" title="Minimize (kept in Drafts)"><Icon name="minus" /></button> : null);
+/*
+ * Minimize (v1.182): every pop-up and side panel has a Minimize button. A minimized window stays open (nothing typed is lost)
+ * and waits as a chip in the bar at the bottom of the screen while the page behind it is used; a click on the chip brings it back.
+ * Forms with drafts (journal, receipt, sale, lead, …) keep the old behaviour: minimizing saves them to Drafts so they survive
+ * moving to another page as well. Other windows live on their page: leaving the page closes them (the bar says so).
+ */
+const openWindows = new Map(); // key -> { key, title, restore, close }
+const emitWindows = () => window.dispatchEvent(new Event('erp:windows'));
+export const minimizedWindows = () => [...openWindows.values()];
 
-export function Modal({ title, children, footer, onClose, size = '', closeOnOverlay = false, draft }) {
-  const close = draft?.on ? draft.close(onClose) : onClose;
-  useBackClose(close);
+function useMinimize(title, close, draft, noMinimize) {
+  const [min, setMin] = useState(false);
+  const key = useRef(`w${Math.random().toString(36).slice(2)}`).current;
+  const live = useRef({});
+  live.current = { title, close };
+  // declared first so it runs before the cleanup below removes the entry.
+  // the page under a minimized window was left: the window goes with it, so say so in the bottom bar
+  useEffect(() => () => { if (openWindows.has(key)) window.dispatchEvent(new CustomEvent('erp:window-lost', { detail: { title: live.current.title } })); }, [key]);
   useEffect(() => {
-    const h = (e) => e.key === 'Escape' && close?.();
+    if (!min) return undefined;
+    openWindows.set(key, { key, get title() { return live.current.title; }, restore: () => setMin(false), close: () => { openWindows.delete(key); emitWindows(); setMin(false); live.current.close?.(); } });
+    emitWindows();
+    return () => { openWindows.delete(key); emitWindows(); };
+  }, [min, key]);
+  const draftMin = draft?.on && draft.dirty;
+  const button = noMinimize ? null : (
+    <button type="button" className="icon-btn" onClick={draftMin ? close : () => setMin(true)}
+      aria-label={draftMin ? 'Minimize and keep as draft' : 'Minimize'} title={draftMin ? 'Minimize (kept in Drafts)' : 'Minimize (find it in the bar at the bottom)'}><Icon name="minus" /></button>
+  );
+  return { min, restore: () => setMin(false), button };
+}
+
+export function Modal({ title, children, footer, onClose, size = '', closeOnOverlay = false, draft, noMinimize }) {
+  const close = draft?.on ? draft.close(onClose) : onClose;
+  const m = useMinimize(typeof title === 'string' ? title : 'Window', close, draft, noMinimize);
+  const minRef = useRef(m); minRef.current = m;
+  // Back on a minimized window brings it back instead of throwing it away
+  useBackClose(() => (minRef.current.min ? minRef.current.restore() : close?.()));
+  useEffect(() => {
+    const h = (e) => e.key === 'Escape' && !minRef.current.min && close?.();
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [close]);
   // rendered at the top of <body> so it always covers the whole window (sidebar and top bar included)
   return createPortal(
-    <div className="overlay" onMouseDown={(e) => closeOnOverlay && e.target === e.currentTarget && close?.()}>
+    <div className="overlay" hidden={m.min} style={m.min ? { display: 'none' } : undefined} onMouseDown={(e) => closeOnOverlay && e.target === e.currentTarget && close?.()}>
       <div className={`modal ${size}`} role="dialog" aria-modal="true" aria-label={title} {...draft?.bind}>
-        <div className="modal-h"><h3>{title}</h3><div className="modal-h-actions"><DraftMin draft={draft} close={close} /><button className="icon-btn" onClick={close} aria-label="Close"><Icon name="x" /></button></div></div>
+        <div className="modal-h"><h3>{title}</h3><div className="modal-h-actions">{m.button}<button className="icon-btn" onClick={close} aria-label="Close"><Icon name="x" /></button></div></div>
         <div className="modal-b">{draft?.ui}{children}</div>
         {footer && <div className="modal-f">{footer}</div>}
       </div>
     </div>, document.body);
 }
-export function Drawer({ title, children, footer, onClose, size = '', draft }) {
+export function Drawer({ title, children, footer, onClose, size = '', draft, noMinimize }) {
   const close = draft?.on ? draft.close(onClose) : onClose;
-  useBackClose(close);
+  const m = useMinimize(typeof title === 'string' ? title : 'Panel', close, draft, noMinimize);
+  const minRef = useRef(m); minRef.current = m;
+  useBackClose(() => (minRef.current.min ? minRef.current.restore() : close?.()));
   useEffect(() => {
-    const h = (e) => e.key === 'Escape' && close?.();
+    const h = (e) => e.key === 'Escape' && !minRef.current.min && close?.();
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [close]);
   return createPortal(
-    <div className="overlay drawer-overlay" onMouseDown={(e) => e.target === e.currentTarget && close?.()}>
+    <div className="overlay drawer-overlay" hidden={m.min} style={m.min ? { display: 'none' } : undefined} onMouseDown={(e) => e.target === e.currentTarget && close?.()}>
       <aside className={`drawer ${size}`} role="dialog" aria-modal="true" aria-label={title} {...draft?.bind}>
-        <div className="modal-h"><h3>{title}</h3><div className="modal-h-actions"><DraftMin draft={draft} close={close} /><button className="icon-btn" onClick={close} aria-label="Close"><Icon name="x" /></button></div></div>
+        <div className="modal-h"><h3>{title}</h3><div className="modal-h-actions">{m.button}<button className="icon-btn" onClick={close} aria-label="Close"><Icon name="x" /></button></div></div>
         <div className="modal-b" style={{ flex: 1 }}>{draft?.ui}{children}</div>
         {footer && <div className="modal-f">{footer}</div>}
       </aside>
@@ -131,7 +165,7 @@ export function ConfirmDialog({ title = 'Are you sure?', message, confirmLabel =
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   return (
-    <Modal title={title} size="sm" onClose={onCancel}
+    <Modal title={title} size="sm" onClose={onCancel} noMinimize
       footer={<><button className="btn" onClick={onCancel}>Cancel</button>
         <button className={`btn ${danger ? 'danger' : 'primary'}`} disabled={busy || (reason && !text.trim())} onClick={async () => { setBusy(true); try { await onConfirm(text); } finally { setBusy(false); } }}>{confirmLabel}</button></>}>
       <div className="stack"><div>{message}</div>

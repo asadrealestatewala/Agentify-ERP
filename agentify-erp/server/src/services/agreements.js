@@ -206,6 +206,43 @@ export function listAgreements(kind, recordId) {
   return all(`${SELECT} WHERE a.kind=? AND a.${col}=? ORDER BY a.id DESC`, kind, recordId).map(view);
 }
 
+/**
+ * Every agreement this person may see, for the Agreements page in the menu (v1.182): rent ones need Rentals (payments) view,
+ * sale ones need Sales view and, for own-scope staff, a deal that is theirs. Newest first, up to 500.
+ */
+export function listAllAgreements(req, { hasPerm, assertDealAccess, kind, status, q } = {}) {
+  const kinds = AGREEMENT_KINDS.filter((k) => (k === 'rent' ? hasPerm(req.user, 'payments', 'view') : hasPerm(req.user, 'sales', 'view'))).filter((k) => !kind || k === kind);
+  if (!kinds.length) return { rows: [], kinds: [] };
+  const where = [`a.kind IN (${kinds.map(() => '?').join(',')})`], args = [...kinds];
+  if (['draft', 'signed', 'cancelled'].includes(status)) { where.push('a.status=?'); args.push(status); }
+  const rows = all(`SELECT a.id, a.agreement_no, a.kind, a.lease_id, a.deal_id, a.status, a.agreement_date, a.estamp_no, a.estamp_valid_until, a.data, a.created_at,
+      l.lease_no, l.unit, l.unit_details, lp.title property_title_l, lc.full_name tenant_name, lo.full_name owner_name,
+      d.deal_no, d.contact_id deal_contact_id, d.agent_id deal_agent_id, dp.title property_title_d, dc.full_name buyer_name, ds.full_name seller_name
+    FROM agreements a
+    LEFT JOIN leases l ON l.id=a.lease_id LEFT JOIN properties lp ON lp.id=l.property_id LEFT JOIN contacts lc ON lc.id=l.contact_id LEFT JOIN contacts lo ON lo.id=l.owner_contact_id
+    LEFT JOIN deals d ON d.id=a.deal_id LEFT JOIN properties dp ON dp.id=d.property_id LEFT JOIN contacts dc ON dc.id=d.contact_id LEFT JOIN contacts ds ON ds.id=d.seller_contact_id
+    WHERE ${where.join(' AND ')} ORDER BY a.id DESC LIMIT 500`, ...args);
+  const needle = String(q || '').trim().toLowerCase();
+  const out = [];
+  for (const r of rows) {
+    if (r.kind === 'sale' && req.user.own_scope) {
+      try { assertDealAccess(req, { contact_id: r.deal_contact_id, agent_id: r.deal_agent_id }); } catch { continue; }
+    }
+    const data = jparse(r.data, {});
+    const rent = r.kind === 'rent';
+    const row = {
+      id: r.id, agreement_no: r.agreement_no, kind: r.kind, status: r.status, agreement_date: r.agreement_date, estamp_no: r.estamp_no,
+      estamp_days: r.status === 'draft' && r.estamp_valid_until ? daysUntil(r.estamp_valid_until) : null, external: !!data.external,
+      record_id: rent ? r.lease_id : r.deal_id, record_no: rent ? r.lease_no : r.deal_no,
+      property: rent ? leaseTitle({ property_title: r.property_title_l, unit: r.unit, unit_details: r.unit_details, lease_no: r.lease_no }) : r.property_title_d || '',
+      first_party: rent ? r.owner_name || '' : r.seller_name || '', second_party: rent ? r.tenant_name || '' : r.buyer_name || '',
+    };
+    if (needle && ![row.agreement_no, row.record_no, row.property, row.first_party, row.second_party, row.estamp_no].some((v) => String(v || '').toLowerCase().includes(needle))) continue;
+    out.push(row);
+  }
+  return { rows: out, kinds };
+}
+
 function assertRecord(kind, recordId) {
   if (kind === 'rent') { loadLease(recordId); return; }
   const d = get('SELECT status FROM deals WHERE id=?', recordId);

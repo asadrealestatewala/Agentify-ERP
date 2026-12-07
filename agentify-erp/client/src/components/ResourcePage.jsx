@@ -7,6 +7,7 @@ import { api } from '../api.js';
 import { useAuth, useLookups, useMeta, useToast, useUndoDelete } from '../context.jsx';
 import EmployeePicker from './EmployeePicker.jsx';
 import { checkField } from '../validate.js';
+import { useDraftReopen, useFormDraft } from './Drafts.jsx';
 
 /** Renders one form control from a field spec. */
 export function FieldInput({ f, value, onChange, form }) {
@@ -30,8 +31,10 @@ export function FieldInput({ f, value, onChange, form }) {
 }
 
 /** Standard create/edit modal driven by field specs. */
-export function FormModal({ title, fields, initial = {}, onSave, onClose, size = 'lg', submitLabel = 'Save', extra }) {
+export function FormModal({ title, fields, initial = {}, onSave, onClose, size = 'lg', submitLabel = 'Save', extra, draftId }) {
   const [form, setForm] = useState(initial);
+  // `draftId` (new records only): what was typed is kept in Drafts when the window is minimized or closed, and survives leaving the page
+  const draft = useFormDraft({ id: draftId, label: title, value: form, apply: setForm, popup: true, enabled: !!draftId });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -44,11 +47,11 @@ export function FormModal({ title, fields, initial = {}, onSave, onClose, size =
       if (bad) return setErr(`${f.label}: ${bad}`);
     }
     setBusy(true); setErr('');
-    try { await onSave(form); } catch (er) { setErr(er.message); } finally { setBusy(false); }
+    try { await onSave(form); draft.clear(); } catch (er) { setErr(er.message); } finally { setBusy(false); }
   };
   return (
-    <Modal title={title} size={size} onClose={onClose}
-      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy} onClick={submit}>{busy ? 'Saving…' : submitLabel}</button></>}>
+    <Modal title={title} size={size} onClose={onClose} draft={draft}
+      footer={<><button className="btn" onClick={() => draft.cancel(onClose)}>Cancel</button><button className="btn primary" disabled={busy} onClick={submit}>{busy ? 'Saving…' : submitLabel}</button></>}>
       <form onSubmit={submit} className="stack">
         {err && <div className="alert err">{err}</div>}
         <div className="form-grid">
@@ -80,6 +83,8 @@ export default function ResourcePage({
   const { hidden, remove } = useUndoDelete(`res:${endpoint}`, () => reloadMeta());
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const draftId = `res:${endpoint}:new`;
+  useDraftReopen(draftId, () => setEditing({ ...defaults }));
 
   const save = async (form) => {
     const body = transformSave ? transformSave(form) : form;
@@ -118,7 +123,7 @@ export default function ResourcePage({
       {typeof banner === 'function' ? banner(t) : banner}
       {t.error && <div className="alert err" style={{ marginBottom: 10 }}>{t.error}</div>}
       {body}
-      {editing && <FormModal title={editing.id ? `Edit ${noun}` : createLabel || `Add ${noun}`} fields={fields} initial={editing} onSave={save} onClose={() => setEditing(null)} />}
+      {editing && <FormModal title={editing.id ? `Edit ${noun}` : createLabel || `Add ${noun}`} fields={fields} initial={editing} onSave={save} onClose={() => setEditing(null)} draftId={editing.id ? undefined : draftId} />}
       {deleting && <ConfirmDialog danger title={`Delete ${noun}`} message="This action cannot be undone." confirmLabel="Delete" onCancel={() => setDeleting(null)}
         onConfirm={async () => { const row = deleting; setDeleting(null); remove(row.id, `${noun[0].toUpperCase() + noun.slice(1)} deleted`, () => api.del(`${endpoint}/${row.id}`)); }} />}
     </div>
