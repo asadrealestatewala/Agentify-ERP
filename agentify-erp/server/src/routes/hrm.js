@@ -10,6 +10,7 @@ import { postJournal, assertTreasury, assertFunds } from '../services/accounting
 import { payCommission } from '../services/commissions.js';
 import { assertSeatAvailable } from '../services/plans.js';
 import { attendanceSummary, createLeave, decideLeave, leaveBalances, commissionDue, ATTENDANCE_STATUS } from '../services/hr.js';
+import { attendanceDeduction, attendanceRules, deleteShift, judgeDay, listShifts, officeHours, saveAttendanceRules, saveOfficeHours, saveShift, scheduleFor, setEmployeeSchedule } from '../services/workSchedule.js';
 
 const r = Router();
 r.use(requireStaff);
@@ -128,7 +129,7 @@ r.get('/employees/:id(\\d+)/profile', can('hrm', 'view'), asyncH((req, res) => {
     payroll: all('SELECT * FROM payroll WHERE employee_id=? ORDER BY period DESC LIMIT 24', e.id),
     leaves: all('SELECT * FROM leaves WHERE employee_id=? ORDER BY from_date DESC LIMIT 24', e.id),
     attendance: all('SELECT * FROM attendance WHERE employee_id=? ORDER BY date DESC LIMIT 31', e.id), balances: leaveBalances(e.id),
-    attendance_summary: attendanceSummary(e.id), assets: all('SELECT * FROM assets WHERE employee_id=? ORDER BY assigned_date DESC', e.id) });
+    attendance_summary: attendanceSummary(e.id), schedule: scheduleFor(e), assets: all('SELECT * FROM assets WHERE employee_id=? ORDER BY assigned_date DESC', e.id) });
 }));
 
 // ---------------- Payroll
@@ -145,19 +146,23 @@ r.get('/payroll', can('hrm', 'view'), asyncH((req, res) => {
 r.post('/payroll/generate', can('hrm', 'create'), asyncH((req, res) => {
   const period = req.body.period;
   if (!/^\d{4}-\d{2}$/.test(period || '')) throw bad('Period must be YYYY-MM');
-  let created = 0;
+  let created = 0, deducted = 0;
+  const rules = attendanceRules();
   tx(() => {
     for (const e of all("SELECT * FROM employees WHERE status='active'")) {
       if (get('SELECT 1 FROM payroll WHERE employee_id=? AND period=?', e.id, period)) continue;
-      const p = { basic: e.salary, allowances: 0, bonus: e.bonus || 0, commission: e.user_id ? commissionDue(e.user_id) : 0, deductions: 0, advances: 0, loans: 0 };
+      const ded = rules.deduct_absent || rules.lates_per_day ? attendanceDeduction(e.salary, attendanceSummary(e.id, period), rules) : { amount: 0, note: null };
+      const p = { basic: e.salary, allowances: 0, bonus: e.bonus || 0, commission: e.user_id ? commissionDue(e.user_id) : 0, deductions: ded.amount, advances: 0, loans: 0 };
       p.net = net(p);
-      run(`INSERT INTO payroll(employee_id,period,basic,allowances,bonus,commission,deductions,advances,loans,net,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
-        e.id, period, p.basic, p.allowances, p.bonus, p.commission, p.deductions, p.advances, p.loans, p.net, 'draft', now());
+      if (p.net < 0) { p.deductions = Math.max(0, p.deductions + p.net); p.net = net(p); }
+      run(`INSERT INTO payroll(employee_id,period,basic,allowances,bonus,commission,deductions,advances,loans,net,status,notes,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        e.id, period, p.basic, p.allowances, p.bonus, p.commission, p.deductions, p.advances, p.loans, p.net, 'draft', ded.note, now());
+      if (ded.amount) deducted++;
       created++;
     }
   });
-  audit(req, 'Generated payroll', 'payroll', null, `${period}: ${created} records`);
-  res.json({ created });
+  audit(req, 'Generated payroll', 'payroll', null, `${period}: ${created} records${deducted ? `, ${deducted} with attendance deductions` : ''}`);
+  res.json({ created, deducted });
 }));
 r.put('/payroll/:id(\\d+)', can('hrm', 'edit'), asyncH((req, res) => {
   const p = get('SELECT * FROM payroll WHERE id=?', req.params.id);
@@ -225,24 +230,29 @@ r.get('/attendance', can('hrm', 'view'), asyncH((req, res) => {
       req.query.employee_id, req.query.from || addDays(date, -31), req.query.to || date));
   }
   const holiday = get('SELECT * FROM holidays WHERE date=?', date);
-  const rows = all(`SELECT e.id employee_id, e.name employee_name, e.emp_code, e.department, a.id, a.check_in, a.check_out, a.late_minutes, a.early_minutes, COALESCE(a.status,'absent') status
-    FROM employees e LEFT JOIN attendance a ON a.employee_id=e.id AND a.date=? WHERE e.status='active' ORDER BY e.name`, date);
+  const office = officeHours();
+  const rows = all(`SELECT e.id employee_id, e.name employee_name, e.emp_code, e.department, e.shift_id, e.custom_hours, a.id, a.check_in, a.check_out, a.late_minutes, a.early_minutes,
+    a.worked_minutes, a.overtime_minutes, COALESCE(a.status,'absent') status
+    FROM employees e LEFT JOIN attendance a ON a.employee_id=e.id AND a.date=? WHERE e.status='active' ORDER BY e.name`, date).map(({ shift_id, custom_hours, ...r }) => {
+    const sc = scheduleFor({ shift_id, custom_hours }, office);
+    return { ...r, start: sc.start, end: sc.end, schedule: sc.name, hours: `${sc.start}–${sc.end}`, off_day: !sc.working_days.includes(new Date(`${date}T00:00:00Z`).getUTCDay()) };
+  });
   res.json({ date, holiday, rows });
 }));
-function parseTime(t) { if (!t) return null; const m = /^(\d{1,2}):(\d{2})/.exec(t); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
 function markAttendance({ employee_id, date = today(), check_in, check_out, status }) {
-  if (!get('SELECT 1 FROM employees WHERE id=?', employee_id)) throw bad('Employee not found');
+  const emp = get('SELECT id, shift_id, custom_hours FROM employees WHERE id=?', employee_id);
+  if (!emp) throw bad('Employee not found');
   if (status && !ATTENDANCE_STATUS.includes(status)) throw bad(`Status must be one of ${ATTENDANCE_STATUS.join(', ')}`);
   if (date > today()) throw bad('You can only record attendance for today or earlier');
-  const start = parseTime(getSetting('work_start', '09:00')), end = parseTime(getSetting('work_end', '18:00'));
-  const ci = parseTime(check_in), co = parseTime(check_out);
-  const late = ci != null ? Math.max(0, ci - start) : 0, early = co != null ? Math.max(0, end - co) : 0;
-  if (ci != null && co != null && co < ci) throw bad('Check-out cannot be before check-in');
-  const st = status || (ci != null ? (late > 0 ? 'late' : 'present') : 'absent');
-  run(`INSERT INTO attendance(employee_id,date,check_in,check_out,late_minutes,early_minutes,status) VALUES(?,?,?,?,?,?,?)
-    ON CONFLICT(employee_id,date) DO UPDATE SET check_in=excluded.check_in, check_out=excluded.check_out, late_minutes=excluded.late_minutes, early_minutes=excluded.early_minutes, status=excluded.status`,
-  employee_id, date, check_in || null, check_out || null, late, early, st);
-  return { late, early, status: st };
+  // judged against the employee's own hours (their own, their shift, or office hours); the hours are kept on the record
+  const sc = scheduleFor(emp);
+  const j = judgeDay(sc, date, check_in, check_out);
+  const st = status || j.status || 'absent';
+  run(`INSERT INTO attendance(employee_id,date,check_in,check_out,late_minutes,early_minutes,status,worked_minutes,overtime_minutes,schedule) VALUES(?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(employee_id,date) DO UPDATE SET check_in=excluded.check_in, check_out=excluded.check_out, late_minutes=excluded.late_minutes, early_minutes=excluded.early_minutes, status=excluded.status,
+      worked_minutes=excluded.worked_minutes, overtime_minutes=excluded.overtime_minutes, schedule=excluded.schedule`,
+  employee_id, date, check_in || null, check_out || null, j.late, j.early, st, j.worked, j.overtime, `${sc.name} ${sc.start}–${sc.end}`);
+  return { late: j.late, early: j.early, worked: j.worked, overtime: j.overtime, off_day: j.off_day, status: st };
 }
 r.post('/attendance', can('hrm', 'create'), asyncH((req, res) => {
   const out = markAttendance(req.body);
@@ -255,8 +265,11 @@ r.post('/attendance/bulk', can('hrm', 'create'), asyncH((req, res) => {
   let n = 0;
   tx(() => {
     if (req.body.all_present) {
-      for (const e of all("SELECT id FROM employees WHERE status='active' AND id NOT IN (SELECT employee_id FROM attendance WHERE date=?)", date)) {
-        markAttendance({ employee_id: e.id, date, check_in: getSetting('work_start', '09:00'), check_out: getSetting('work_end', '18:00'), status: 'present' }); n++;
+      const office = officeHours(), wd = new Date(`${date}T00:00:00Z`).getUTCDay();
+      for (const e of all("SELECT id, shift_id, custom_hours FROM employees WHERE status='active' AND id NOT IN (SELECT employee_id FROM attendance WHERE date=?)", date)) {
+        const sc = scheduleFor(e, office);
+        if (!sc.working_days.includes(wd)) continue; // their weekly off day: nothing to mark
+        markAttendance({ employee_id: e.id, date, check_in: sc.start, check_out: sc.end, status: 'present' }); n++;
       }
     }
     for (const en of req.body.entries || []) { markAttendance({ date, ...en }); n++; }
@@ -269,12 +282,54 @@ r.get('/attendance/report', can('hrm', 'view'), asyncH((req, res) => {
   const rows = all("SELECT id,name,emp_code,department FROM employees WHERE status='active' ORDER BY name").map((e) => {
     const s = attendanceSummary(e.id, month);
     return { id: e.id, name: e.name, emp_code: e.emp_code, department: e.department, working_days: s.working_days, present: s.present, late: s.late, half_day: s.half_day, absent: s.absent,
-      on_leave: s.leave, unmarked: s.unmarked, late_minutes: s.late_minutes, early_minutes: 0, percentage: s.percentage };
+      on_leave: s.leave, unmarked: s.unmarked, late_minutes: s.late_minutes, early_minutes: s.early_minutes, overtime_minutes: s.overtime_minutes, hours: s.schedule.label, percentage: s.percentage };
   });
-  if (req.query.format) return sendTable(res, req.query.format, `attendance-${month}`, [['name', 'Employee'], ['emp_code', 'ID'], ['working_days', 'Working days'], ['present', 'Present'], ['late', 'Late'], ['half_day', 'Half days'], ['absent', 'Absent'], ['on_leave', 'On leave'], ['unmarked', 'Not marked'], ['percentage', 'Attendance %']].map(([key, label]) => ({ key, label })), rows, { title: `Attendance — ${month}` });
+  if (req.query.format) return sendTable(res, req.query.format, `attendance-${month}`, [['name', 'Employee'], ['emp_code', 'ID'], ['working_days', 'Working days'], ['present', 'Present'], ['late', 'Late'], ['half_day', 'Half days'], ['absent', 'Absent'], ['on_leave', 'On leave'], ['unmarked', 'Not marked'], ['late_minutes', 'Late minutes'], ['early_minutes', 'Early leave minutes'], ['overtime_minutes', 'Overtime minutes'], ['hours', 'Working hours'], ['percentage', 'Attendance %']].map(([key, label]) => ({ key, label })), rows, { title: `Attendance — ${month}` });
   res.json(rows);
 }));
 r.get('/attendance/summary/:id(\\d+)', can('hrm', 'view'), asyncH((req, res) => res.json(attendanceSummary(Number(req.params.id), req.query.month))));
+
+// ---------------- Office hours, shifts and each employee's hours
+r.get('/schedules', can('hrm', 'view'), asyncH((_req, res) => {
+  const office = officeHours();
+  const employees = all("SELECT id, name, emp_code, department, designation, shift_id, custom_hours FROM employees WHERE status<>'terminated' ORDER BY name")
+    .map(({ custom_hours, ...e }) => { const sc = scheduleFor({ ...e, custom_hours }, office); return { ...e, schedule: sc, custom: custom_hours ? sc : null }; });
+  res.json({ office, rules: attendanceRules(), shifts: listShifts(), employees });
+}));
+r.put('/schedules/office', can('hrm', 'approve'), asyncH((req, res) => {
+  const h = saveOfficeHours(req.body);
+  audit(req, 'Office hours updated', 'settings', null, `${h.start}-${h.end} days ${h.working_days.join(',')} grace ${h.grace_minutes}m`);
+  res.json(h);
+}));
+r.put('/schedules/rules', can('hrm', 'approve'), asyncH((req, res) => {
+  const out = saveAttendanceRules(req.body);
+  audit(req, 'Attendance payroll rules updated', 'settings', null, `absent ${out.deduct_absent ? 'deducted' : 'not deducted'}, ${out.lates_per_day || 'no'} lates per day, basis ${out.day_basis}`);
+  res.json(out);
+}));
+r.post('/schedules/shifts', can('hrm', 'approve'), asyncH((req, res) => {
+  const id = saveShift(null, req.body);
+  audit(req, 'Shift created', 'shift', id, req.body.name);
+  res.status(201).json({ id });
+}));
+r.put('/schedules/shifts/:id(\\d+)', can('hrm', 'approve'), asyncH((req, res) => {
+  saveShift(Number(req.params.id), req.body);
+  audit(req, 'Shift updated', 'shift', req.params.id, req.body.name);
+  res.json({ ok: true });
+}));
+r.delete('/schedules/shifts/:id(\\d+)', can('hrm', 'approve'), asyncH((req, res) => {
+  const s = deleteShift(Number(req.params.id));
+  audit(req, 'Shift deleted', 'shift', s.id, s.name);
+  res.json({ ok: true });
+}));
+/** Put one or more employees on office hours, a shift, or their own hours. */
+r.put('/schedules/employees', can('hrm', 'edit'), asyncH((req, res) => {
+  const ids = [].concat(req.body.employee_ids ?? req.body.employee_id ?? []).map(Number).filter(Boolean);
+  if (!ids.length) throw bad('Choose at least one employee');
+  let last = null;
+  tx(() => { for (const id of ids) last = setEmployeeSchedule(id, req.body); });
+  audit(req, 'Working hours changed', 'employee', ids.length === 1 ? ids[0] : null, `${ids.length} employee(s) → ${last.label}`);
+  res.json({ updated: ids.length, schedule: last });
+}));
 
 // ---------------- Leave
 r.get('/leaves', can('hrm', 'view'), asyncH((req, res) => {

@@ -121,7 +121,7 @@ export function MyAttendance() {
   const pctTone = data?.percentage == null ? '' : data.percentage >= 90 ? 'green' : data.percentage >= 75 ? 'amber' : 'red';
   return (
     <div>
-      <PageHead title="My attendance" sub="Marked by HR each working day. Sundays and holidays are not counted."><input type="month" className="input" style={{ width: 160 }} value={month} max={todayPK().slice(0, 7)} onChange={(e) => setMonth(e.target.value || todayPK().slice(0, 7))} /></PageHead>
+      <PageHead title="My attendance" sub={data?.schedule ? `Marked by HR each working day. Your hours: ${data.schedule.label}. Weekly off days and holidays are not counted.` : 'Marked by HR each working day. Weekly off days and holidays are not counted.'}><input type="month" className="input" style={{ width: 160 }} value={month} max={todayPK().slice(0, 7)} onChange={(e) => setMonth(e.target.value || todayPK().slice(0, 7))} /></PageHead>
       {error ? <NoEmployee error={error} /> : !data ? <Loading /> : (
         <div className="stack">
           <Card>

@@ -26,8 +26,8 @@ export function AttendanceBoard() {
     setBusy(String(r.employee_id));
     try {
       const body = { employee_id: r.employee_id, date: day, status };
-      if (status === 'present') { body.check_in = r.check_in || '09:00'; body.check_out = r.check_out || ''; }
-      if (status === 'late') { body.check_in = r.check_in && r.check_in > '09:00' ? r.check_in : '09:30'; }
+      if (status === 'present') { body.check_in = r.check_in || r.start; body.check_out = r.check_out || ''; }
+      if (status === 'late') { body.check_in = r.check_in && r.check_in > r.start ? r.check_in : undefined; }
       await api.post('/api/hrm/attendance', body); refresh();
     } catch (e) { toast(e.message, 'err'); } finally { setBusy(''); }
   };
@@ -52,12 +52,13 @@ export function AttendanceBoard() {
   const rows = data?.rows || [];
   const marked = rows.filter((r) => r.id).length;
   const count = (s) => rows.filter((r) => r.id && r.status === s).length;
-  const isSunday = new Date(`${day}T00:00:00Z`).getUTCDay() === 0;
+  const allOff = rows.length > 0 && rows.every((r) => r.off_day);
   const dl = (format) => download('/api/hrm/attendance/report', { month: day.slice(0, 7), format }, `attendance-${day.slice(0, 7)}.${format}`).catch((e) => toast(e.message, 'err'));
   return (
     <div>
-      <PageHead title="Attendance" sub={data?.holiday ? `Holiday: ${data.holiday.name}` : isSunday ? 'Weekly off' : 'Mark each employee’s attendance for the day — employees see their own percentage'}>
+      <PageHead title="Attendance" sub={data?.holiday ? `Holiday: ${data.holiday.name}` : allOff ? 'Weekly off for everyone' : 'Mark each employee’s attendance for the day — employees see their own percentage'}>
         <input type="date" className="input" style={{ width: 160 }} value={day} max={todayPK()} onChange={(e) => setDay(e.target.value || todayPK())} />
+        {can('hrm', 'view') && <Link className="btn" to="/hrm/shifts"><Icon name="clock" size={14} />Office hours & shifts</Link>}
         {canMark && <button className="btn primary" onClick={allPresent}><Icon name="check" size={14} />Mark everyone present</button>}
       </PageHead>
       <div className="grid g4" style={{ marginBottom: 14 }}>
@@ -66,9 +67,9 @@ export function AttendanceBoard() {
       </div>
       <Card flush>
         {!data ? <Loading /> : (
-          <div className="table-wrap"><table className="t"><thead><tr><th>Employee</th><th>Department</th><th>Mark attendance</th><th>Clock in</th><th>Clock out</th><th /></tr></thead>
+          <div className="table-wrap"><table className="t"><thead><tr><th>Employee</th><th>Department / hours</th><th>Mark attendance</th><th>Clock in</th><th>Clock out</th><th /></tr></thead>
             <tbody>{rows.map((r) => (
-              <tr key={r.employee_id}><td><Link to={`/hrm/employees/${r.employee_id}`} className="cell-main">{r.employee_name}</Link><div className="cell-sub">{r.emp_code}</div></td><td>{r.department}</td>
+              <tr key={r.employee_id}><td><Link to={`/hrm/employees/${r.employee_id}`} className="cell-main">{r.employee_name}</Link><div className="cell-sub">{r.emp_code}</div></td><td>{r.department}<div className="cell-sub" title={r.schedule}>{r.off_day ? `Weekly off (${r.schedule})` : `${r.schedule} ${r.hours}`}</div></td>
                 <td>{canMark ? <div className="seg-btns" role="group" aria-label={`Attendance for ${r.employee_name}`}>{STATUSES.map(([k, s, l]) => <button key={k} title={l} disabled={busy === String(r.employee_id)} className={r.id && r.status === k ? `on ${k}` : ''} onClick={() => mark(r, k)}>{s}</button>)}</div> : <StatusBadge status={r.id ? r.status : 'unmarked'} />}
                   {!r.id && <span className="muted" style={{ marginLeft: 8, fontSize: 12 }}>not marked</span>}</td>
                 <td style={{ minWidth: 150 }}>{canMark ? (
@@ -80,16 +81,16 @@ export function AttendanceBoard() {
                   <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
                     <input key={`o${r.employee_id}${r.check_out}`} type="time" className="input" style={{ height: 30, width: 104 }} aria-label={`Clock out for ${r.employee_name}`} defaultValue={r.check_out || ''} disabled={busy === String(r.employee_id)} onBlur={(e) => e.target.value !== (r.check_out || '') && saveTimes(r, { check_out: e.target.value }, e.target)} />
                     <button className="btn sm" title="Clock out now" disabled={busy === String(r.employee_id)} onClick={() => saveTimes(r, { check_out: nowPK() })}>Now</button>
-                  </div>) : (r.check_out || '—')}</td>
-                <td className="right">{canMark && <button className="btn sm ghost" onClick={() => setTime({ employee_id: r.employee_id, name: r.employee_name, date: day, check_in: r.check_in || '09:00', check_out: r.check_out || '', status: r.id ? r.status : '' })}>Times</button>}</td></tr>))}</tbody></table></div>
+                  </div>) : (r.check_out || '—')}{r.early_minutes ? <div className="cell-sub">left {r.early_minutes} min early</div> : null}{r.overtime_minutes ? <div className="cell-sub">{r.overtime_minutes} min overtime</div> : null}</td>
+                <td className="right">{canMark && <button className="btn sm ghost" onClick={() => setTime({ employee_id: r.employee_id, name: r.employee_name, date: day, check_in: r.check_in || r.start, check_out: r.check_out || '', status: r.id ? r.status : '' })}>Times</button>}</td></tr>))}</tbody></table></div>
         )}
       </Card>
       <div style={{ height: 14 }} />
       <Card title={`Monthly attendance — ${day.slice(0, 7)}`} actions={<><button className="btn sm" onClick={() => dl('xlsx')}>Excel</button><button className="btn sm" onClick={() => dl('pdf')}>PDF</button></>} flush>
         {!report.data ? <Loading /> : (
-          <div className="table-wrap"><table className="t"><thead><tr><th>Employee</th><th className="num">Working days</th><th className="num">Present</th><th className="num">Late</th><th className="num">Half</th><th className="num">Absent</th><th className="num">Leave</th><th className="num">Not marked</th><th style={{ minWidth: 150 }}>Attendance</th></tr></thead>
+          <div className="table-wrap"><table className="t"><thead><tr><th>Employee</th><th className="num">Working days</th><th className="num">Present</th><th className="num">Late</th><th className="num">Half</th><th className="num">Absent</th><th className="num">Leave</th><th className="num">Not marked</th><th className="num">Overtime</th><th style={{ minWidth: 150 }}>Attendance</th></tr></thead>
             <tbody>{report.data.map((r) => (
-              <tr key={r.id}><td><Link to={`/hrm/employees/${r.id}`}>{r.name}</Link></td><td className="num">{r.working_days}</td><td className="num">{r.present}</td><td className="num">{r.late}</td><td className="num">{r.half_day}</td><td className="num">{r.absent}</td><td className="num">{r.on_leave}</td><td className="num">{r.unmarked || '—'}</td>
+              <tr key={r.id}><td><Link to={`/hrm/employees/${r.id}`}>{r.name}</Link></td><td className="num">{r.working_days}</td><td className="num">{r.present}</td><td className="num">{r.late}</td><td className="num">{r.half_day}</td><td className="num">{r.absent}</td><td className="num">{r.on_leave}</td><td className="num">{r.unmarked || '—'}</td><td className="num">{r.overtime_minutes ? `${Math.floor(r.overtime_minutes / 60)}h ${r.overtime_minutes % 60}m` : '—'}</td>
                 <td>{r.percentage == null ? '—' : <div className="row" style={{ gap: 8 }}><div className="cnt-bar grow"><i style={{ width: `${r.percentage}%`, background: r.percentage >= 90 ? '#16a34a' : r.percentage >= 75 ? '#d97706' : '#dc2626' }} /></div><b style={{ width: 38, textAlign: 'right' }}>{r.percentage}%</b></div>}</td></tr>))}</tbody></table></div>
         )}
       </Card>

@@ -72,7 +72,7 @@ const NAV = [
     ['Vendors', '/vendors'], ['Tenders & Bids', '/vendors/tenders'], ['Vendor Ledger', '/vendors/ledger'], ['Purchases', '/vendors/purchases'], ['Credit Book', '/vendors/credit-book'] ] },
   { label: 'HRM', icon: 'briefcase', module: 'hrm', children: [
     ['Employees', '/hrm/employees'], ['Employee Documents', '/hrm/documents'], ['Salary', '/hrm/salary'], ['Bonuses', '/hrm/bonuses'], ['Attendance', '/hrm/attendance'],
-    ['Leave', '/hrm/leave'], ['Onboarding', '/hrm/onboarding'], ['Assets Library', '/assets'], ['Recruitment', '/hrm/recruitment'], ['HR Reports', '/hrm/reports'] ] },
+    ['Office Hours & Shifts', '/hrm/shifts'], ['Leave', '/hrm/leave'], ['Onboarding', '/hrm/onboarding'], ['Assets Library', '/assets'], ['Recruitment', '/hrm/recruitment'], ['HR Reports', '/hrm/reports'] ] },
   { label: 'Website', icon: 'globe', module: 'website', children: [
     ['Website Editor', '/website'], ['SEO Manager', '/website/seo', 'seo'], ['Website Assistant', '/website/assistant', 'website'], ['Add Property', '/properties/new', 'properties:create'], ['Featured Properties', '/properties/featured'] ] },
   { label: 'Reports', icon: 'chart', module: 'reports', children: [
@@ -164,7 +164,7 @@ const PAGE_WORDS = {
   '/agreements': 'agreement contract tenancy rent agreement agreement to sell iqrar nama e-stamp stamp paper deed',
   '/sales/deals': 'token bayana earnest advance middleman deal', '/receipts': 'payment received receipt voucher collect money in',
   '/expenses': 'expense spend bill paid money out', '/rentals/leases': 'tenant lease renter rent', '/rentals/payments': 'rent received collect rent',
-  '/accounting/journals': 'journal entry jv transactions', '/hrm/salary': 'salary payroll payslip pay staff', '/settings/users': 'login staff user add user',
+  '/accounting/journals': 'journal entry jv transactions', '/hrm/salary': 'salary payroll payslip pay staff', '/hrm/shifts': 'office hours timing timings shift shifts duty roster working hours late grace weekly off', '/settings/users': 'login staff user add user',
   '/settings/roles': 'permissions access rights role', '/leads': 'lead enquiry inquiry prospect', '/contacts': 'contact client person phone',
   '/properties': 'listing inventory plot house flat shop', '/properties/new': 'new property add listing', '/sales': 'booking sale sold',
   '/payments/installments': 'installment kist plan', '/support': 'help support ticket complaint', '/settings/billing': 'plan billing subscription invoice upgrade',

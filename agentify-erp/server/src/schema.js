@@ -197,6 +197,10 @@ CREATE TABLE IF NOT EXISTS leaves(
   id INTEGER PRIMARY KEY, employee_id INTEGER NOT NULL REFERENCES employees(id), type TEXT NOT NULL,
   from_date TEXT NOT NULL, to_date TEXT NOT NULL, days INTEGER NOT NULL, reason TEXT, status TEXT NOT NULL DEFAULT 'pending',
   approved_by INTEGER, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS work_shifts(
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, start_time TEXT NOT NULL, end_time TEXT NOT NULL, break_start TEXT, break_end TEXT,
+  grace_minutes INTEGER NOT NULL DEFAULT 0, early_grace_minutes INTEGER NOT NULL DEFAULT 0, half_day_late INTEGER NOT NULL DEFAULT 0,
+  working_days TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS holidays(id INTEGER PRIMARY KEY, date TEXT UNIQUE NOT NULL, name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS recruitment(
   id INTEGER PRIMARY KEY, position TEXT NOT NULL, candidate TEXT NOT NULL, phone TEXT, email TEXT,

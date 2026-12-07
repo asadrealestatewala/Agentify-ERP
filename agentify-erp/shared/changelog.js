@@ -6,6 +6,15 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.183', date: '2026-12-07', title: 'Office hours, shifts and working hours for each employee',
+    items: [
+      { text: 'Set your office hours in one place: working days, start and end time, break, how many minutes late still count as on time, early leave grace, and after how late a day counts as a half day.', where: 'HRM > Office Hours & Shifts > Office hours', guide: 'office-hours' },
+      { text: 'Add shifts such as Morning, Evening or Night (night shifts that end the next morning work too), and give any employee a shift or their own personal hours. Select several people to change them together, or change one person from their profile.', where: 'HRM > Office Hours & Shifts > Shifts and Employee hours', guide: 'office-hours' },
+      { text: 'Attendance now judges late, early leave, half day and overtime against each person’s own hours, shows their hours next to their name, and Mark everyone present skips people on their weekly off day. Leave and the attendance percentage count each person’s own working days.', where: 'HRM > Attendance', guide: 'office-hours' },
+      { text: 'Optional payroll rules: deduct absent days and every few late arrivals (for example 3 lates = 1 day) at the day rate. Generate payroll adds the deduction to each draft payslip with a note. Off until you switch it on.', where: 'HRM > Office Hours & Shifts > Late & absent rules', guide: 'office-hours' },
+    ],
+  },
+  {
     version: 'v1.182', date: '2026-12-07', title: 'Agreements in the menu, find any page by typing, and minimize any window',
     items: [
       { text: 'Agreements now has its own page in the menu. It lists every tenancy agreement and agreement to sell with the property, both parties, date and status (draft, signed, cancelled, e-stamp lapsing). Search by number, name, property or e-stamp, filter by type and status, and open one to print or upload the signed copy.', where: 'Customers > Agreements, or Rentals > Agreements', guide: 'agreements' },
