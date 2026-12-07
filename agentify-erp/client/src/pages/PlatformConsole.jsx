@@ -632,6 +632,7 @@ function ConsoleRoutes() {
         <Route path="security/logins" element={<Allowed perm="audit.view"><LoginsPage /></Allowed>} />
         <Route path="support-knowledge" element={<Allowed perm="system.view"><SupportKnowledge /></Allowed>} />
         <Route path="support" element={<Allowed perm="support.manage"><SupportDesk /></Allowed>} />
+        <Route path="support/sessions" element={<Allowed perm="bookings.view"><BookingsPage /></Allowed>} />
         <Route path="training-videos" element={<Allowed perm="system.view"><TrainingVideosPage /></Allowed>} />
         <Route path="mobile-app" element={<Allowed perm="system.view"><MobileAppPage /></Allowed>} />
         <Route path="maintenance" element={<Allowed perm="system.view"><MaintenancePage /></Allowed>} />

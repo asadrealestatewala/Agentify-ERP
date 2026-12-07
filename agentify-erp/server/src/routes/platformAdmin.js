@@ -15,7 +15,7 @@ import { analyticsReport } from '../services/analytics.js';
 import { resolveRange, utcStart, addDays, buckets, keyExpr } from '../services/platformMetrics.js';
 import { COOKIE, login, loginMfa, changePassword, requireOperator, onPlatformHost, twofaStatus, twofaSetup, twofaEnable, twofaDisable,
   loginMeta, completeFirstChange, recoverWithCode, endSession, listSessions, revokeSession, revokeAllFor, loginHistory, mfaRequired } from '../services/platformAuth.js';
-import { ROLES, PERMISSIONS, TOP_ROLES, permsOf, can, need, auditContext, onDenied } from '../services/platformAccess.js';
+import { ROLES, PERMISSIONS, TOP_ROLES, permsOf, can, need, needAny, seesMoney, auditContext, onDenied } from '../services/platformAccess.js';
 import { getSwitches, setSwitches, listRules as listEmailRules, addRule as addEmailRule, removeRule as removeEmailRule, checkEmail } from '../services/disposableEmail.js';
 import { getMaintenance, setMaintenance, recentErrors } from '../services/maintenance.js';
 import { getAppConfig, saveAppConfig } from '../services/appConfig.js';
@@ -610,13 +610,13 @@ r.put('/retention', requireOperator, need('system.manage'), asyncH((req, res) =>
   audit(req.operator.email, 'retention-policy', { retention_days: days });
   res.json({ retention_days: days });
 }));
-r.post('/workspaces/:id/delete-data', requireOperator, need('workspaces.suspend'), limiter, asyncH((req, res) => {
+r.post('/workspaces/:id/delete-data', requireOperator, need('workspaces.delete'), limiter, asyncH((req, res) => {
   if (!TOP_ROLES.includes(req.operator.role) && req.operator.via !== 'token') throw new HttpError(403, 'Only a Platform Owner or Super Admin can delete workspace data');
   const out = deleteWorkspaceData(req.params.id, req.body || {}, req.operator.email);
   audit(req.operator.email, 'workspace-data-deleted', { slug: out.slug, reason: req.body?.reason, owner_request: !!req.body?.owner_request, archive: out.archive });
   res.json(out);
 }));
-r.post('/workspaces/delete-data-bulk', requireOperator, need('workspaces.suspend'), limiter, asyncH((req, res) => {
+r.post('/workspaces/delete-data-bulk', requireOperator, need('workspaces.delete'), limiter, asyncH((req, res) => {
   if (!TOP_ROLES.includes(req.operator.role) && req.operator.via !== 'token') throw new HttpError(403, 'Only a Platform Owner or Super Admin can delete workspace data');
   if (req.body?.confirm !== 'DELETE') throw new HttpError(400, 'Type DELETE to confirm');
   if (String(req.body?.reason || '').trim().length < 5) throw new HttpError(400, 'A reason is required');
@@ -624,7 +624,7 @@ r.post('/workspaces/delete-data-bulk', requireOperator, need('workspaces.suspend
   audit(req.operator.email, 'workspace-data-deleted-bulk', { deleted: out.deleted, failed: out.failed.length, reason: req.body?.reason, owner_request: !!req.body?.owner_request });
   res.json(out);
 }));
-r.post('/workspaces/remove-records', requireOperator, need('workspaces.suspend'), limiter, asyncH((req, res) => {
+r.post('/workspaces/remove-records', requireOperator, need('workspaces.delete'), limiter, asyncH((req, res) => {
   if (!TOP_ROLES.includes(req.operator.role) && req.operator.via !== 'token') throw new HttpError(403, 'Only a Platform Owner or Super Admin can remove workspace records');
   if (req.body?.confirm !== 'REMOVE') throw new HttpError(400, 'Type REMOVE to confirm');
   if (String(req.body?.reason || '').trim().length < 5) throw new HttpError(400, 'A reason is required');
@@ -643,6 +643,12 @@ r.get('/transactions', requireOperator, need('billing.view'), (req, res) => res.
 r.get('/setup', requireOperator, need('system.view'), (req, res) => res.json(setupChecklist(req.operator)));
 
 // ---- Dashboard, health, notifications, search
+/** Payment alerts ("Payment to confirm: <amount>") only for roles that see billing. */
+const visibleAlerts = (req, list) => {
+  if (seesMoney(req.operator)) return list;
+  const items = list.items.filter((n) => n.kind !== 'approval' && !String(n.link || '').startsWith('/platform/payments'));
+  return { ...list, items, unread: items.filter((n) => !n.read && !n.resolved).length };
+};
 r.get('/dashboard', requireOperator, need('dashboard.view'), asyncH((req, res) => {
   const out = dashboard(req.query, req);
   // roles without financial reporting see counts and activity, never money
@@ -685,7 +691,7 @@ r.get('/home', requireOperator, need('dashboard.view'), asyncH((req, res) => {
     out.modules.billing = { pending: p?.n ?? 0 };
   }
   try { generateNotifications(req); } catch { /* alerts are best effort here */ }
-  const alerts = listNotifications(req.operator.id).items.filter((n) => !n.resolved);
+  const alerts = visibleAlerts(req, listNotifications(req.operator.id)).items.filter((n) => !n.resolved);
   out.kpis.attention = { value: alerts.filter((n) => n.severity !== 'info').length, link: '/platform/notifications' };
   out.attention = alerts.slice(0, 6).map((n) => ({ id: n.id, severity: n.severity, title: n.title, body: n.body, link: n.link }));
   if (can(req.operator, 'support.manage')) {
@@ -708,9 +714,9 @@ r.get('/home', requireOperator, need('dashboard.view'), asyncH((req, res) => {
   out.activity = can(req.operator, 'audit.view') ? db.prepare('SELECT id, admin, action, created_at FROM platform_audit ORDER BY id DESC LIMIT 8').all() : null;
   res.json(out);
 }));
-r.get('/notifications', requireOperator, need('dashboard.view'), asyncH((req, res) => { generateNotifications(req); res.json(listNotifications(req.operator.id, { all: req.query.all === '1' })); }));
+r.get('/notifications', requireOperator, need('dashboard.view'), asyncH((req, res) => { generateNotifications(req); res.json(visibleAlerts(req, listNotifications(req.operator.id, { all: req.query.all === '1' }))); }));
 r.post('/notifications/read', requireOperator, need('dashboard.view'), asyncH((req, res) => res.json({ marked: markRead(req.operator.id, req.body?.ids) })));
-r.get('/search', requireOperator, need('dashboard.view'), (req, res) => res.json(search(req.query.q)));
+r.get('/search', requireOperator, need('dashboard.view'), (req, res) => res.json(search(req.query.q).filter((x) => seesMoney(req.operator) || !['Invoice', 'Payment'].includes(x.type))));
 
 // ---- Audit log search (append-only; this API can only read it)
 r.get('/audit/search', requireOperator, need('audit.view'), (req, res) => {
@@ -1004,10 +1010,10 @@ r.post('/service-billing/invoices/:id(\\d+)/void', requireOperator, need('billin
 }));
 r.get('/service-billing/invoices/:id(\\d+)/pdf', requireOperator, need('billing.view'), asyncH(async (req, res) => { const i = svcInv.getInvoice(req.params.id); return sendInvoicePdf(res, i, svcInv.invoicePdf(i)); }));
 // ---- self-service bookings (training, demos, support sessions): the approval queue, the team calendar and the booking settings
-r.get('/bookings', requireOperator, need('billing.view'), (_req, res) => res.json(svcBook.consoleOverview()));
-r.get('/bookings/slots', requireOperator, need('billing.view'), (req, res) => res.json(svcBook.freeSlots(req.query.kind, { from: req.query.from, days: req.query.days })));
+r.get('/bookings', requireOperator, needAny('billing.view', 'bookings.view'), (req, res) => res.json(seesMoney(req.operator) ? svcBook.consoleOverview() : svcBook.withoutMoney(svcBook.consoleOverview())));
+r.get('/bookings/slots', requireOperator, needAny('billing.view', 'bookings.view'), (req, res) => res.json(svcBook.freeSlots(req.query.kind, { from: req.query.from, days: req.query.days })));
 r.get('/bookings/:id(\\d+)/proof', requireOperator, need('billing.view'), (req, res, next) => svcBook.proofFile(res, req.params.id, null).catch(next));
-r.get('/bookings/:id(\\d+)/ics', requireOperator, need('billing.view'), (req, res) => svcBook.sendIcs(res, svcBook.getBooking(req.params.id), { team: true }));
+r.get('/bookings/:id(\\d+)/ics', requireOperator, needAny('billing.view', 'bookings.view'), (req, res) => svcBook.sendIcs(res, svcBook.getBooking(req.params.id), { team: true }));
 r.post('/bookings/:id(\\d+)/approve', requireOperator, need('billing.manage'), asyncH(async (req, res) => {
   const b = await svcBook.approve(req.params.id, req.body || {}, req.operator.email);
   audit(req.operator.email, 'booking-approved', { tenant: b.tenant_id, id: b.id, invoice: b.invoice?.number, email: b.sent?.email?.ok, whatsapp: b.sent?.whatsapp?.ok }); res.json(b);
@@ -1017,7 +1023,7 @@ r.post('/bookings/:id(\\d+)/reject', requireOperator, need('billing.manage'), as
   audit(req.operator.email, 'booking-proof-rejected', { tenant: b.tenant_id, id: b.id, reason: b.decision_note }); res.json(b);
 }));
 r.post('/bookings/:id(\\d+)/cancel', requireOperator, need('billing.manage'), asyncH((req, res) => { const b = svcBook.cancelByTeam(req.params.id, req.body?.reason, req.operator.email); audit(req.operator.email, 'booking-cancelled', { tenant: b.tenant_id, id: b.id, reason: b.decision_note }); res.json(b); }));
-r.post('/bookings/:id(\\d+)/done', requireOperator, need('billing.manage'), asyncH((req, res) => { const b = svcBook.markDone(req.params.id, req.operator.email); audit(req.operator.email, 'booking-done', { tenant: b.tenant_id, id: b.id }); res.json(b); }));
+r.post('/bookings/:id(\\d+)/done', requireOperator, needAny('billing.manage', 'bookings.deliver'), asyncH((req, res) => { const b = svcBook.markDone(req.params.id, req.operator.email); audit(req.operator.email, 'booking-done', { tenant: b.tenant_id, id: b.id }); res.json(seesMoney(req.operator) ? b : svcBook.bookingWithoutMoney(b)); }));
 r.post('/bookings/:id(\\d+)/resend', requireOperator, need('billing.manage'), asyncH(async (req, res) => {
   const b = svcBook.getBooking(req.params.id);
   if (b.status !== 'confirmed') throw bad('Only a confirmed booking can be sent again');

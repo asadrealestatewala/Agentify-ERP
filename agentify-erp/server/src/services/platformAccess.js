@@ -13,6 +13,7 @@ export const PERMISSIONS = {
   'workspaces.edit': 'Edit workspace profile, owner, notes and limits',
   'trials.manage': 'Extend, shorten, end or revoke free trials and activate workspaces by hand',
   'workspaces.suspend': 'Suspend, cancel or reactivate workspaces',
+  'workspaces.delete': 'Permanently delete a cancelled workspace\'s data and remove its leftover record (Platform Owner and Super Admin only)',
   'workspaces.support': 'Help workspace users sign in (reset links, 2FA, confirmations)',
   'workspaces.export': 'Export workspace and transaction lists',
   'billing.view': 'See payments, invoices, plans and subscription history',
@@ -30,7 +31,11 @@ export const PERMISSIONS = {
   'library.manage': 'Add, edit and retire items in the shared template library and see which workspaces replaced them',
   'support.manage': 'Answer support tickets from workspaces and set the support targets',
   'mailbox.manage': 'Read, send and delete company e-mail (Mailbox) and see the sent log',
+  'bookings.view': 'See booked training, demo and support sessions on the calendar (amounts only with billing access)',
+  'bookings.deliver': 'Mark booked sessions as done after they are delivered',
 };
+/** Money: payments, invoices, revenue, costs and payment settings. Roles without these never see amounts anywhere in the console. */
+export const FINANCE_PERMS = ['finance.view', 'billing.view', 'billing.manage', 'billing.configure'];
 const ALL = Object.keys(PERMISSIONS);
 const VIEW = ['dashboard.view', 'finance.view', 'workspaces.view', 'billing.view', 'system.view', 'regions.support'];
 /**
@@ -40,7 +45,7 @@ const VIEW = ['dashboard.view', 'finance.view', 'workspaces.view', 'billing.view
 export const ROLES = {
   platform_owner: { label: 'Platform Owner', perms: ALL },
   super_admin: { label: 'Super Admin', perms: ALL },
-  platform_admin: { label: 'Platform Administrator', perms: ALL.filter((p) => p !== 'admins.manage' && p !== 'mailbox.manage') },
+  platform_admin: { label: 'Platform Administrator', perms: ALL.filter((p) => p !== 'admins.manage' && p !== 'mailbox.manage' && p !== 'workspaces.delete') },
   billing_manager: { label: 'Billing Manager', perms: [...VIEW, 'billing.manage', 'trials.manage', 'workspaces.export'] },
   finance_admin: { label: 'Finance Administrator', perms: [...VIEW, 'billing.manage', 'billing.configure', 'trials.manage', 'workspaces.export'] },
   support_manager: { label: 'Support Manager', perms: ['dashboard.view', 'workspaces.view', 'billing.view', 'system.view', 'workspaces.create', 'workspaces.edit', 'trials.manage', 'workspaces.support', 'support.manage'] },
@@ -50,11 +55,21 @@ export const ROLES = {
   analytics_viewer: { label: 'Analytics Viewer', perms: ['dashboard.view', 'finance.view', 'analytics.view'] },
   social_media_manager: { label: 'Social Media Manager', perms: ['content.calendar'] },
   read_only: { label: 'Read-Only Analyst', perms: VIEW },
+  /**
+   * Runs the console day to day without money and without the irreversible step: every workspace, onboarding, new workspaces
+   * (also after one was closed), suspend/cancel/reactivate, support desk, content, setup and system. It cannot see finances
+   * (FINANCE_PERMS), read the company mailbox (billing mail arrives there), manage console users (that would let it raise its
+   * own role) or delete workspace data (only Platform Owner / Super Admin, checked on the delete routes).
+   */
+  onboarding_support_manager: { label: 'Onboarding & Support Manager', perms: ALL.filter((p) => !FINANCE_PERMS.includes(p) && !['admins.manage', 'mailbox.manage', 'workspaces.delete'].includes(p)) },
 };
+// (billing roles reach the full bookings page through billing.view / billing.manage; the routes accept either permission)
 /** Roles that hold every permission; at least one active account with one of them must always remain. */
 export const TOP_ROLES = ['platform_owner', 'super_admin'];
 export const permsOf = (role) => ROLES[role]?.perms || [];
 export const can = (operator, perm) => operator?.via === 'token' || permsOf(operator?.role).includes(perm);
+/** May this console user see money (amounts, prices, invoices, payments)? */
+export const seesMoney = (operator) => can(operator, 'billing.view');
 export const isOwner = (operator) => operator?.via === 'token' || operator?.role === 'platform_owner';
 /** Who may grant or remove the Platform Owner role: an owner, or (on installs that have no owner yet, e.g. upgraded ones) a Super Admin. */
 let ownerCount = () => 1;
@@ -85,6 +100,11 @@ export const need = (perm) => (req, _res, next) => {
   if (perm === 'self' || can(op, perm)) return next();
   denied(op, perm, req);
   next(new HttpError(403, 'Your role does not allow this', { code: 'forbidden', permission: perm }));
+};
+/** Route guard: any one of `perms` is enough. */
+export const needAny = (...perms) => (req, res, next) => {
+  const hit = perms.find((p) => can(req.operator, p));
+  return need(hit || perms[0])(req, res, next);
 };
 let deniedHook = () => {};
 export const onDenied = (fn) => { deniedHook = fn; };

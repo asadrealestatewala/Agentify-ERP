@@ -452,6 +452,18 @@ export function consoleOverview({ nowMs = Date.now() } = {}) {
   return { currency: CURRENCY, bookings: [...rows, ...past], queue: rows.filter((b) => b.status === 'review').length, settings: settings(), kinds: KINDS, topics: TOPICS, statuses: STATUS, methods: inv.PAY_METHODS, workspaces,
     whatsapp_ready: !!(platformSetting('botlinkd_appkey') && platformSetting('botlinkd_authkey') && settings().whatsapp_template) };
 }
+/**
+ * The same page for console users without billing access (Onboarding & Support Manager): who, what, when and where stay, so
+ * they can plan and deliver sessions; prices, invoice totals, payment proof and the price settings are taken out.
+ */
+export function withoutMoney(o) {
+  const strip = ({ price, currency, invoice, proof_name, proof_reference, proof_method, proof_at, has_proof, ...b }) => b;
+  const { online_price, cities, ...settings } = o.settings || {};
+  return { ...o, money_hidden: true, currency: null, methods: [], bookings: (o.bookings || []).map(strip), settings: { ...settings, cities: Object.fromEntries(Object.keys(cities || {}).map((c) => [c, null])) },
+    workspaces: (o.workspaces || []).map(({ free_onsite_used_at, free_onsite_note, pro, free_left, ...w }) => w) };
+}
+export const bookingWithoutMoney = (b) => withoutMoney({ bookings: [b] }).bookings[0];
+
 /** Console: set a workspace's city for onsite prices, and whether its complimentary visit was used. */
 export function setWorkspace(tenantId, body) {
   const t = getTenant(Number(tenantId));
