@@ -163,6 +163,7 @@ const Sequences = lazy(() => import('./pages/Sequences.jsx'));
 const WhatsApp = lazy(() => import('./pages/WhatsApp.jsx'));
 const EmailInbox = lazy(() => import('./pages/EmailInbox.jsx'));
 const Support = lazy(() => import('./pages/Support.jsx'));
+const BookTraining = lazy(() => import('./pages/BookTraining.jsx'));
 const WhatsAppSettings = lazy(() => import('./pages/WhatsAppSettings.jsx'));
 const Conversion = lazy(() => import('./pages/Conversion.jsx'));
 const LeadScoring = lazy(() => import('./pages/LeadScoring.jsx'));
@@ -341,6 +342,7 @@ export default function App() {
         <Route path="email/templates" element={G('crm', <EmailTemplates />)} />
         <Route path="email/reports" element={G('crm', <EmailReports />)} />
         <Route path="support" element={<Suspense fallback={<Loading />}><Support /></Suspense>} />
+        <Route path="book-training" element={<Suspense fallback={<Loading />}><BookTraining /></Suspense>} />
         <Route path="settings/lead-routing" element={G('crm', <LeadRouting />)} />
         <Route path="sequences" element={G('crm', <Sequences />)} />
         <Route path="leads/conversion" element={G('crm', <Conversion />)} />

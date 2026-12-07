@@ -29,6 +29,7 @@ export const SCREEN_NOTES = {
   '/agents': 'Your sales agents with their performance and targets.',
   '/commissions': 'Commission earned by agents on sales, and what has been paid.',
   '/dialer': 'Call leads from the browser or phone with call notes and recording where enabled.',
+  '/book-training': 'Book an online session or an onsite visit at your office (priced for your own city) with the Agentify team for training, a demo, setup help or an issue. Pick a free time, pay the invoice within 24 hours, upload the payment screenshot and transaction ID; you get a confirmation by email and WhatsApp once it is checked. Pro plans get the first onsite visit free.',
   '/support': 'Ask the Agentify support team a question or report a problem, in English or your own language, and follow the replies.',
   '/whatsapp': 'Chat with contacts on WhatsApp from inside the CRM.',
   '/inbox': 'Email conversations with contacts sent from your company domain; read customer replies (campaign replies too) and answer them, with signature, saved replies and send later.',

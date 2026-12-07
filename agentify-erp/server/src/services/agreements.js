@@ -207,7 +207,7 @@ export function listAgreements(kind, recordId) {
 }
 
 /**
- * Every agreement this person may see, for the Agreements page in the menu (v1.181): rent ones need Rentals (payments) view,
+ * Every agreement this person may see, for the Agreements page in the menu (v1.182): rent ones need Rentals (payments) view,
  * sale ones need Sales view and, for own-scope staff, a deal that is theirs. Newest first, up to 500.
  */
 export function listAllAgreements(req, { hasPerm, assertDealAccess, kind, status, q } = {}) {

@@ -6,11 +6,22 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
-    version: 'v1.181', date: '2026-12-07', title: 'Agreements in the menu, find any page by typing, and minimize any window',
+    version: 'v1.182', date: '2026-12-07', title: 'Agreements in the menu, find any page by typing, and minimize any window',
     items: [
       { text: 'Agreements now has its own page in the menu. It lists every tenancy agreement and agreement to sell with the property, both parties, date and status (draft, signed, cancelled, e-stamp lapsing). Search by number, name, property or e-stamp, filter by type and status, and open one to print or upload the signed copy.', where: 'Customers > Agreements, or Rentals > Agreements', guide: 'agreements' },
       { text: 'Find a page: type part of a menu name in the search box at the top of the menu (or press /) and press Enter. It also finds pages you hid from your menu and common words such as "bayana", "salary" or "rent agreement".', where: 'Top of the menu', guide: 'menu-search' },
       { text: 'Every pop-up window and side panel now has a Minimize button next to the X. The window waits in the bar at the bottom of the screen, with what you typed, while you use the page behind it; press its name to bring it back. Add forms on lists such as vendors, holidays or categories are now also kept in Drafts.', where: 'Any window > Minimize', guide: 'form-drafts' },
+    ],
+  },
+  {
+    version: 'v1.181', date: '2026-12-07', title: 'Book training, a demo or support with the Agentify team, and pay online',
+    items: [
+      { text: 'Book an online session or an onsite visit at your office for training, a demo, setup help or an issue. Only free times are shown, so a booking never clashes with another one. Onsite visits are priced for your own city.', where: 'Menu > Book training', guide: 'book-training' },
+      { text: 'Booking makes the invoice at once and holds the time for 24 hours. Pay it, then upload the screenshot and the transaction ID on the booking. Once the team has checked the payment you get a confirmation by email and WhatsApp, with the meeting link for online sessions, and the invoice shows Paid. Add it to your calendar with one tap (Google Calendar, Outlook or Apple). Reminders follow a day and an hour before.', where: 'Menu > Book training > Your bookings', guide: 'book-training' },
+      { text: 'Pro plans get their first onsite visit free. A confirmed booking can be moved once, free, up to a day before it starts.', where: 'Menu > Book training', guide: 'book-training' },
+      { text: 'Ask can book it for you too: say "book an online training" and pick a free time on the card.', where: 'Ask > Book training', guide: 'book-training' },
+      { text: 'Bookings: check each payment screenshot next to its slot and approve (invoice marked Paid, booking confirmed, email and WhatsApp to the client, or a ready WhatsApp message when no template is set) or send it back for new proof. Upcoming and past sessions, Done (asks the client for feedback), resend, cancel. Settings: online price, onsite price per city, working days and hours, travel time, notice, hold time, closed dates, meeting link, team email, WhatsApp template, and per workspace the city and whether the free onsite visit was used (One World is recorded as used).', where: 'Console > Billing > Bookings', audience: 'platform' },
+      { text: 'Bookings calendar: a week view of every booking in the team time zone, with travel time for onsite visits, closed days and colours for confirmed, to approve and waiting for payment. Click a booking to check or open it; add any booking to your own calendar.', where: 'Console > Billing > Bookings > Calendar', audience: 'platform' },
     ],
   },
   {

@@ -172,11 +172,12 @@ const invOut = (i) => {
 };
 export function getInvoice(id) { const i = pdb().prepare('SELECT * FROM service_invoices WHERE id=?').get(Number(id)); if (!i) throw notFound('Invoice not found'); return invOut(i); }
 
-export function issueInvoice(body, actor) {
+export function issueInvoice(body, actor, { nested = false } = {}) {
   const d = draft(body);
   if (pdb().prepare('SELECT 1 FROM service_invoices WHERE number=?').get(d.number)) throw bad(`Invoice number ${d.number} is already used. Leave it empty for the next free number.`);
   const db = pdb();
-  db.exec('BEGIN');
+  // `nested`: the caller (a booking) already holds a transaction and commits or rolls back both together
+  if (!nested) db.exec('BEGIN');
   try {
     const id = Number(db.prepare(`INSERT INTO service_invoices(tenant_id,number,issue_date,due_date,currency,status,billed_name,billed_attn,billed_email,subscription,lines,notes,subtotal,total,paid_at,paid_method,paid_reference,created_by)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(d.tenant.id, d.number, d.issue_date, d.due_date, d.currency, d.status, d.billed_name, d.billed_attn, d.billed_email,
@@ -186,13 +187,13 @@ export function issueInvoice(body, actor) {
     const typed = d.lines.slice(d.charges.length);
     for (const l of typed) db.prepare('INSERT INTO service_charges(tenant_id,invoice_id,service,title,details,qty,unit_price,amount,free,currency,service_date,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
       .run(d.tenant.id, id, l.service, l.title, l.details || null, l.qty, l.unit_price, l.amount, l.free ? 1 : 0, d.currency, l.service_date || d.issue_date, actor || null);
-    db.exec('COMMIT');
+    if (!nested) db.exec('COMMIT');
     if (body?.ask_feedback) {
       const seen = new Set();
       for (const l of d.lines) if (FEEDBACK_SERVICES.includes(l.service) && !seen.has(l.service)) { seen.add(l.service); requestFeedback(d.tenant.id, { service: l.service, title: l.title, invoice_id: id }, actor); }
     }
     return getInvoice(id);
-  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  } catch (e) { if (!nested) db.exec('ROLLBACK'); throw e; }
 }
 /** Preview PDF of an invoice that is not saved yet. */
 export function previewPdf(body) {

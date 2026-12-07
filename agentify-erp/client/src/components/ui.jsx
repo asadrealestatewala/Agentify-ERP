@@ -88,7 +88,7 @@ export const DemoChip = ({ show }) => (show ? <span className="demo-chip" title=
  * with X, Esc, Back or a click outside keeps the details in Drafts instead of dropping them.
  */
 /*
- * Minimize (v1.181): every pop-up and side panel has a Minimize button. A minimized window stays open (nothing typed is lost)
+ * Minimize (v1.182): every pop-up and side panel has a Minimize button. A minimized window stays open (nothing typed is lost)
  * and waits as a chip in the bar at the bottom of the screen while the page behind it is used; a click on the chip brings it back.
  * Forms with drafts (journal, receipt, sale, lead, …) keep the old behaviour: minimizing saves them to Drafts so they survive
  * moving to another page as well. Other windows live on their page: leaving the page closes them (the bar says so).

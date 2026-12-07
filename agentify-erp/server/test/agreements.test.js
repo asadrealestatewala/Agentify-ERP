@@ -136,7 +136,7 @@ test('agreement to sell from a deal: deadline, penalties, assurances checklist, 
   assert.equal(c.default_by, 'seller'); assert.equal(c.deadline.seller_penalty_left, 1_000_000);
 });
 
-test('Agreements page lists every agreement the person may see, with search and filters (v1.181)', async () => {
+test('Agreements page lists every agreement the person may see, with search and filters (v1.182)', async () => {
   const w = await workspace('agreeall');
   const owner = ok(await w.post('/api/contacts', { full_name: 'List Owner', phone: '03001239001' }), 201);
   const l = ok(await w.post('/api/rentals/leases', { renter_name: 'List Tenant', renter_phone: '03001239002', unit: 'Flat 7', rent: 50000, start_date: '2026-11-01', collect_for: 'owner', owner_contact_id: owner.id }), 201);

@@ -266,6 +266,32 @@ export const GUIDES = {
     ],
     internal: ['POST /api/site-admin/ai-edit (services/siteAiEdit.js): Claude via services/anthropicGateway.js (platform key anthropic_api_key, models claude-sonnet-5-5 edit / claude-opus-5-5 redesign), gated by aiGate (feature website_ai), ledger provider anthropic. Output is cleaned: known blocks only, internal links, own-library pictures (asset:ID, gen:key), facts must appear in the owner message or site, contrast check on primary/dark. Pictures: POST /api/site-admin/ai-edit/picture (Gemini, feature creative_post, 3 credits, free backup via FreeLLMAPI). Favicon: config brand.favicon, applied in client/src/site/siteCore.jsx useTitle.'],
   },
+  'book-training': {
+    title: 'Book training, a demo or support with the Agentify team, and pay for it', since: 'v1.181', module: 'Help & Support',
+    who: 'Workspace owners and admins (people who can change settings); everyone else can see the bookings',
+    keywords: ['book training', 'training session', 'book a demo', 'demo', 'onsite visit', 'visit our office', 'online training', 'trainer', 'support session', 'setup help', 'payment proof', 'screenshot', 'transaction id', 'booking', 'reschedule', 'free visit', 'complimentary visit'],
+    steps: [
+      'Open Menu > Book training (or ask Ask to "book a training").',
+      'Choose Online session or Onsite visit. The onsite price is for your own city; if your city is not known yet, choose it once and it is kept.',
+      'Choose what it is for, enter a mobile number for WhatsApp and an email, then pick one of the free times.',
+      'Press Book and get the invoice. The time is held for 24 hours and the invoice appears under Plan & billing > Invoices from Agentify.',
+      'Pay to the bank account shown on the booking (bank transfer or Raast), then on the booking choose how you paid, enter the transaction ID, attach the screenshot and press Send payment proof.',
+      'When the team has checked it, the invoice shows Paid and you get the confirmation by email and WhatsApp, with the meeting link for an online session. Press Add to calendar or Google Calendar on the booking to put it in your own calendar.',
+    ],
+    limits: [
+      'Without proof within 24 hours the time is released and the invoice is cancelled.',
+      'Onsite visits need two days notice and are offered in the cities listed on the page.',
+      'A confirmed booking can be moved once, free, up to a day before it starts; after that, or to cancel a paid booking, raise a ticket in Help & Support.',
+      'Pro plans (Agency Pro and above) get the first onsite visit free; it still needs the team to confirm the time.',
+      'Booking online is for workspaces billed in Pakistani rupees.',
+    ],
+    faq: [
+      { q: 'Why can I not pick the time I want?', a: 'Only times nobody else has booked or held are shown. Onsite visits also keep travel time free before and after. Try another day or Later dates.' },
+      { q: 'My payment was sent back.', a: 'The note on the booking says why. Upload a clear screenshot with the transaction ID again; the time is kept for a few more hours.' },
+      { q: 'The onsite price is for the wrong city.', a: 'Raise a ticket in Help & Support and the team will correct your city.' },
+    ],
+    internal: ['Console > Billing > Bookings (billing.view to see, billing.manage to approve/send back/cancel/done, billing.configure for settings). services/serviceBookings.js; table service_bookings in platform.db; invoices via services/serviceInvoices.js (one priced line, covers as bullets). Settings key service_booking_settings: prices (online + per city), days/hours, travel, notice, hold 24 h, send-back hold 12 h, capacity, closed dates, meeting link, team email, Botlinkd WhatsApp template (5 values: name, workspace, service, date and time, status) using the platform Botlinkd keys; without a template the console opens a wa.me message. City: tenants.service_city, else read from the business address, else picked once by the client. Free onsite: Gold partner tier and up, paying, tenants.free_onsite_used_at (One World seeded as used). Console Calendar tab = week grid (team tz, travel shaded); .ics per booking at /api/billing/bookings/:id/ics and console /bookings/:id/ics; Google Calendar link in confirmation email. Timer every 5 min: lapses holds, reminders 24 h and 1 h, marks sessions done a day after and asks for feedback.'],
+  },
   'agentify-invoices': {
     title: 'Invoices from Agentify for services, and sending feedback on training', since: 'v1.180', module: 'Settings',
     who: 'Workspace owners and admins who can open Plan & billing',
@@ -318,7 +344,7 @@ export const GUIDES = {
     internal: ['Tables recurring_bills + recurring_bill_dues (server/src/billSchema.js), service services/recurringBills.js (occurrences, runBillTick in the 30-minute tenant-jobs tick, payDue via createVoucher/submit/approve/payVoucher). Routes /api/accounting/bills*. Notifications type bill/overdue with dedupe bill-<dueId>-soon|today|late-<week>. Due rows are only created from max(start_date, created_at date) up to today+remind_days. Salaries kind: period = previous or same month; auto-done when every payroll row for that period is paid.'],
   },
   'menu-search': {
-    title: 'Find a page in the menu by typing its name', since: 'v1.181', module: 'Dashboard',
+    title: 'Find a page in the menu by typing its name', since: 'v1.182', module: 'Dashboard',
     who: 'Everyone',
     keywords: ['find page', 'search menu', 'menu search', 'find tab', 'search tab', 'where is', 'cannot find', 'navigation', 'go to page', 'shortcut', 'slash'],
     steps: [

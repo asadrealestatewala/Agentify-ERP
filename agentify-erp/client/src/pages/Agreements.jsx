@@ -6,7 +6,7 @@ import { useAuth, useFetch } from '../context.jsx';
 import { date } from '../format.js';
 
 /*
- * Agreements (v1.181): one page in the menu that lists every tenancy agreement and agreement to sell this person may see.
+ * Agreements (v1.182): one page in the menu that lists every tenancy agreement and agreement to sell this person may see.
  * Agreements are still prepared from the lease (Agreement tab) or the Token & Bayana deal; this page finds them and starts new ones.
  * Server: GET /api/agreements/all (services/agreements.js listAllAgreements).
  */

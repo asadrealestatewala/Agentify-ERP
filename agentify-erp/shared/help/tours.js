@@ -42,6 +42,16 @@ export const TOURS = {
       { target: 'take-tour', title: 'See this again', text: 'Press this button to replay the tour for the page you are on.' },
     ],
   },
+  booking: {
+    title: 'Book training tour', guide: 'book-training', version: 1, autostart: true, path: '/book-training',
+    steps: [
+      { target: 'booking-services', title: 'Online or at your office', text: 'Choose an online session or an onsite visit. The onsite price is for your own city.' },
+      { target: 'booking-slots', title: 'Only free times', text: 'Pick a day and a time. Times already booked by others are not shown, so there is never a clash.' },
+      { target: 'booking-book', title: 'Book and get the invoice', text: 'The time is held for 24 hours and the invoice is made at once.' },
+      { target: 'booking-list', title: 'Pay and upload the screenshot', text: 'On the booking, enter the transaction ID and attach the screenshot. You are confirmed by email and WhatsApp once it is checked.' },
+      { target: 'take-tour', title: 'See this again', text: 'Press this button to replay the tour for the page you are on.' },
+    ],
+  },
   support: {
     title: 'Help & Support tour', guide: 'support-desk', version: 1, autostart: true, path: '/support',
     steps: [

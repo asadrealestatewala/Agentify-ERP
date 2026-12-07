@@ -47,6 +47,7 @@ const NAV = [
   { label: 'Creative Studio', icon: 'star', to: '/creative', module: 'content', creative: true },
   { label: 'Training videos', icon: 'video', to: '/training', always: true },
   { label: 'Help & Support', icon: 'help', to: '/support', always: true },
+  { label: 'Book training', icon: 'calendar', to: '/book-training', always: true },
   { label: 'Mortgage', icon: 'card', to: '/mortgage', module: 'crm', flag: 'mortgage' },
   { label: 'Documents', icon: 'file', to: '/documents', module: 'crm', flag: 'templates' },
   { label: 'Construction', icon: 'hardhat', module: 'construction', product: 'construction', children: [
