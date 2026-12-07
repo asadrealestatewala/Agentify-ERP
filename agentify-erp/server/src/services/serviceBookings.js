@@ -422,7 +422,8 @@ const tenantView = (b) => {
     when: whenText(Date.parse(b.starts_at), b.timezone), price: b.price, currency: b.currency, complimentary: !!b.complimentary, status: b.status, status_label: STATUS[b.status],
     hold_until: b.hold_until, proof_name: b.proof_name, proof_reference: b.proof_reference, decision_note: b.decision_note, meeting_link: b.status === 'confirmed' ? b.meeting_link : null,
     trainer: b.trainer, can_move: b.status === 'confirmed' ? b.reschedules < 1 : ['held', 'review'].includes(b.status), notes: b.notes,
-    invoice: i ? { id: i.id, number: i.number, status: i.status, total: i.total } : null, created_at: b.created_at };
+    invoice: i ? { id: i.id, number: i.number, status: i.status, total: i.total } : null, created_at: b.created_at,
+    google_calendar: b.status === 'confirmed' ? googleCalendarLink(b) : null };
 };
 export function tenantBookings(tenantId) {
   return pdb().prepare('SELECT * FROM service_bookings WHERE tenant_id=? ORDER BY CASE WHEN status IN (\'held\',\'review\',\'confirmed\') THEN 0 ELSE 1 END, starts_at DESC LIMIT 100').all(tenantId).map(tenantView);
@@ -432,7 +433,10 @@ const consoleView = (b, names = null) => {
   const t = names ? names.get(b.tenant_id) : getTenant(b.tenant_id);
   return { ...tenantView(b), tenant_id: b.tenant_id, workspace: t?.name || `#${b.tenant_id}`, slug: t?.slug || '', plan: t?.plan || '', contact_name: b.contact_name, contact_email: b.contact_email, contact_phone: b.contact_phone,
     proof_method: b.proof_method, proof_at: b.proof_at, has_proof: !!b.proof_file, decided_by: b.decided_by, decided_at: b.decided_at, reschedules: b.reschedules, meeting_link: b.meeting_link,
-    notified: jparse(b.notified, null), whatsapp_link: waLink(b) };
+    notified: jparse(b.notified, null), whatsapp_link: waLink(b),
+    // wall-clock times in the team's time zone, for the console week calendar
+    wall_start: msToWall(Date.parse(b.starts_at), b.timezone).slice(0, 16), wall_end: msToWall(Date.parse(b.ends_at), b.timezone).slice(0, 16),
+    wall_block_start: msToWall(Date.parse(b.block_start), b.timezone).slice(0, 16), wall_block_end: msToWall(Date.parse(b.block_end), b.timezone).slice(0, 16) };
 };
 /** Console page: bookings to approve, the upcoming calendar, settings and the workspaces' cities. */
 export function consoleOverview({ nowMs = Date.now() } = {}) {
@@ -456,6 +460,35 @@ export function setWorkspace(tenantId, body) {
   }
   return getTenant(t.id);
 }
+
+// ---------------------------------------------------------------- calendar files and links
+const icsStamp = (iso) => String(iso).replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const icsText = (v) => String(v ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+const eventTitle = (b) => `Agentify ${KINDS[b.kind].toLowerCase()}: ${TOPICS[b.topic] || b.topic}`;
+const eventDetails = (b) => [b.kind === 'online' && b.meeting_link ? `Join: ${b.meeting_link}` : null, b.trainer ? `Trainer: ${b.trainer}` : null, b.notes ? `Notes: ${b.notes}` : null, 'Booked with Agentify ERP (Book training).'].filter(Boolean).join('\n');
+const eventPlace = (b) => (b.kind === 'online' ? b.meeting_link || 'Online' : `Your office${b.city ? `, ${b.city}` : ''}`);
+/** An .ics file for one booking (opens in Google Calendar, Outlook, Apple Calendar). `team` adds the workspace name for the team's own calendar. */
+export function icsFor(b, { team = false } = {}) {
+  const t = team ? getTenant(b.tenant_id) : null;
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Agentify ERP//Bookings//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    `UID:booking-${b.id}@agentifyerp.co`, `DTSTAMP:${icsStamp(new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'))}`, `DTSTART:${icsStamp(b.starts_at)}`, `DTEND:${icsStamp(b.ends_at)}`,
+    `SUMMARY:${icsText(team ? `${t?.name || ''}: ${KINDS[b.kind]}${b.city ? ` (${b.city})` : ''}` : eventTitle(b))}`, `DESCRIPTION:${icsText(team ? `${eventDetails(b)}\nContact: ${b.contact_name || ''} +${b.contact_phone || ''} ${b.contact_email || ''}` : eventDetails(b))}`,
+    `LOCATION:${icsText(eventPlace(b))}`, `STATUS:${b.status === 'cancelled' ? 'CANCELLED' : 'CONFIRMED'}`, `SEQUENCE:${b.reschedules || 0}`,
+    'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(eventTitle(b))}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
+  return `${lines.join('\r\n')}\r\n`;
+}
+/** "Add to Google Calendar" link for a confirmed booking. */
+export function googleCalendarLink(b) {
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: eventTitle(b), dates: `${icsStamp(b.starts_at)}/${icsStamp(b.ends_at)}`, details: eventDetails(b), location: eventPlace(b) });
+  return `https://calendar.google.com/calendar/render?${q.toString()}`;
+}
+export function sendIcs(res, b, opts) {
+  res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="agentify-booking-${b.id}.ics"`);
+  res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'private, no-store');
+  res.send(icsFor(b, opts));
+}
+export const ownBookingRow = (tenantId, id) => ownBooking(tenantId, id);
 
 // ---------------------------------------------------------------- messages
 const fmtMoney = (n, c) => `${c} ${Number(n || 0).toLocaleString('en-US')}`;
@@ -497,6 +530,7 @@ async function sendEmail(b, what) {
     `Service: ${KINDS[b.kind]}${b.city ? `, ${b.city}` : ''} (${TOPICS[b.topic] || b.topic})`,
     `When: ${when} (${b.timezone})`,
     ...(i ? [`Invoice: ${i.number}, ${b.complimentary ? 'complimentary' : fmtMoney(i.total, i.currency)}, ${i.status === 'paid' ? 'paid' : i.status}`] : []),
+    ...(['confirmed', 'moved'].includes(what) ? [`Add it to your calendar: ${googleCalendarLink(b)} (or download the calendar file from your booking)`] : []),
   ];
   const url = t ? `${workspaceUrl(t)}/book-training` : null;
   const mail = layout({ heading: subjects[what] || 'Your booking', lines, button: url ? { label: 'Open your booking', url } : undefined, brand: 'platform' });

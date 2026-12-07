@@ -1007,6 +1007,7 @@ r.get('/service-billing/invoices/:id(\\d+)/pdf', requireOperator, need('billing.
 r.get('/bookings', requireOperator, need('billing.view'), (_req, res) => res.json(svcBook.consoleOverview()));
 r.get('/bookings/slots', requireOperator, need('billing.view'), (req, res) => res.json(svcBook.freeSlots(req.query.kind, { from: req.query.from, days: req.query.days })));
 r.get('/bookings/:id(\\d+)/proof', requireOperator, need('billing.view'), (req, res, next) => svcBook.proofFile(res, req.params.id, null).catch(next));
+r.get('/bookings/:id(\\d+)/ics', requireOperator, need('billing.view'), (req, res) => svcBook.sendIcs(res, svcBook.getBooking(req.params.id), { team: true }));
 r.post('/bookings/:id(\\d+)/approve', requireOperator, need('billing.manage'), asyncH(async (req, res) => {
   const b = await svcBook.approve(req.params.id, req.body || {}, req.operator.email);
   audit(req.operator.email, 'booking-approved', { tenant: b.tenant_id, id: b.id, invoice: b.invoice?.number, email: b.sent?.email?.ok, whatsapp: b.sent?.whatsapp?.ok }); res.json(b);

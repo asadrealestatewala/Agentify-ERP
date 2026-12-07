@@ -168,6 +168,7 @@ r.post('/bookings/:id(\\d+)/proof', can('settings', 'edit'), (req, res, next) =>
   res.json(b);
 }));
 r.get('/bookings/:id(\\d+)/proof', can('settings', 'view'), (req, res, next) => bookings.proofFile(res, req.params.id, req.tenant.id).catch(next));
+r.get('/bookings/:id(\\d+)/ics', can('settings', 'view'), (req, res) => { const b = bookings.ownBookingRow(req.tenant.id, req.params.id); if (b.status !== 'confirmed') throw bad('The booking is not confirmed yet'); bookings.sendIcs(res, b); });
 r.post('/bookings/:id(\\d+)/cancel', can('settings', 'edit'), asyncH((req, res) => { const b = bookings.cancelByClient(req.tenant, req.user, req.params.id); audit(req, 'Cancelled a booking with Agentify', 'billing', b.id, b.when); res.json(b); }));
 r.post('/bookings/:id(\\d+)/move', can('settings', 'edit'), asyncH((req, res) => { const b = bookings.reschedule(req.tenant, req.user, req.params.id, req.body?.starts_at); audit(req, 'Moved a booking with Agentify', 'billing', b.id, b.when); res.json(b); }));
 

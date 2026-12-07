@@ -107,6 +107,14 @@ test('book a free slot, invoice made at once, proof, send back, approve', async 
   assert.equal(paid.paid_method, 'Raast'); assert.equal(paid.paid_reference, 'TX99887766');
   o = (await a.get('/api/billing/bookings')).data;
   assert.equal(o.bookings[0].meeting_link, 'https://meet.google.com/abc-defg-hij');
+  // calendar: an .ics file and a Google Calendar link for the client, and one for the team's calendar
+  assert.match(o.bookings[0].google_calendar, /^https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE/);
+  const ics = await a.get(`/api/billing/bookings/${bk.data.id}/ics`);
+  assert.equal(ics.status, 200); assert.match(String(ics.data), /BEGIN:VCALENDAR[\s\S]*DTSTART:\d{8}T\d{6}Z[\s\S]*meet\.google\.com/);
+  assert.equal((await b.get(`/api/billing/bookings/${bk.data.id}/ics`)).status, 404);
+  const teamIcs = await C('GET', `/bookings/${bk.data.id}/ics`);
+  assert.equal(teamIcs.status, 200); assert.match(String(teamIcs.data), /SUMMARY:alpha Realty/);
+  assert.ok((await C('GET', '/bookings')).data.bookings.find((x) => x.id === bk.data.id).wall_start.match(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/));
   // the same transaction ID cannot pay for a second booking
   const s2 = firstSlot((await b.get('/api/billing/bookings/slots?kind=online&days=7')).data, 5);
   const bk2 = await b.post('/api/billing/bookings', { kind: 'online', starts_at: s2.start, phone: '03001112222' });

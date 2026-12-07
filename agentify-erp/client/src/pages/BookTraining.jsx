@@ -136,7 +136,8 @@ function Bookings({ o, canEdit, reload }) {
             {b.status === 'held' && b.decision_note && <div className="alert warn" style={{ margin: '8px 0 0' }}>We could not confirm the payment: {b.decision_note}. Please send it again.</div>}
             {b.status === 'held' && canEdit && <ProofForm b={b} o={o} onDone={reload} />}
             {b.status === 'review' && <div className="muted" style={{ marginTop: 6 }}>{b.complimentary ? 'Our team is confirming the time.' : `Payment proof sent (${b.proof_reference}). Our team is checking it.`}</div>}
-            {b.status === 'confirmed' && <div style={{ marginTop: 6 }}>Confirmed.{b.trainer ? ` Trainer: ${b.trainer}.` : ''} {b.meeting_link && <a href={b.meeting_link} target="_blank" rel="noreferrer">Join the meeting</a>}</div>}
+            {b.status === 'confirmed' && <div className="row wrap" style={{ marginTop: 6, gap: 6 }}><span>Confirmed.{b.trainer ? ` Trainer: ${b.trainer}.` : ''}</span>{b.meeting_link && <a className="btn sm primary" href={b.meeting_link} target="_blank" rel="noreferrer">Join the meeting</a>}
+              <a className="btn sm" href={`/api/billing/bookings/${b.id}/ics`}>Add to calendar</a>{b.google_calendar && <a className="btn sm" href={b.google_calendar} target="_blank" rel="noreferrer">Google Calendar</a>}</div>}
             {canEdit && ['held', 'review', 'confirmed'].includes(b.status) && <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
               {b.can_move && <button className="btn sm" onClick={() => setMove(b)}>Move</button>}
               {(b.status === 'held' || (b.status === 'review' && b.complimentary)) && <button className="btn sm" onClick={() => cancel(b)}>Cancel booking</button>}
