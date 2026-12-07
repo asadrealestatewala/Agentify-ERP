@@ -343,6 +343,33 @@ export const GUIDES = {
     ],
     internal: ['Tables recurring_bills + recurring_bill_dues (server/src/billSchema.js), service services/recurringBills.js (occurrences, runBillTick in the 30-minute tenant-jobs tick, payDue via createVoucher/submit/approve/payVoucher). Routes /api/accounting/bills*. Notifications type bill/overdue with dedupe bill-<dueId>-soon|today|late-<week>. Due rows are only created from max(start_date, created_at date) up to today+remind_days. Salaries kind: period = previous or same month; auto-done when every payroll row for that period is paid.'],
   },
+  'office-hours': {
+    title: 'Office hours, shifts and each employee’s working hours', since: 'v1.183', module: 'HRM',
+    who: 'HR, owners and admins who mark attendance and run payroll; every employee sees their own hours in My attendance',
+    keywords: ['office hours', 'office timing', 'timings', 'working hours', 'operational time', 'operating hours', 'shift', 'shifts', 'duty roster', 'roster', 'night shift', 'break', 'lunch break', 'grace', 'late', 'late coming', 'half day', 'leaving early', 'overtime', 'weekly off', 'weekend', 'off day', 'deduction', 'late deduction', 'absent deduction', 'employee hours', 'own hours', 'timing change'],
+    steps: [
+      'Open HRM > Office Hours & Shifts. On the Office hours tab tick the working days, set the start and end time, the break, how many minutes late still count as on time (grace), the early leave grace and, if you use it, after how many minutes late a day counts as a half day. Press Save office hours.',
+      'For teams that work other times, open the Shifts tab and press Add shift: give it a name such as Morning, Evening or Night, its days and hours. A night shift simply ends before it starts, for example 22:00 to 06:00.',
+      'Open the Employee hours tab. Press Change next to a person, or tick several people and press Set hours for selected, then choose Office hours, a shift, or Own hours for someone with personal timings.',
+      'You can also change one person’s hours from their profile: HRM > Employees > open the employee > Working hours > Change.',
+      'Mark attendance as usual in HRM > Attendance. Late, early leave, half day and overtime are worked out from each person’s own hours, and Mark everyone present uses each person’s start and end time and skips their weekly off day.',
+      'Days off taken and the attendance percentage count only each person’s own working days, without holidays.',
+      'To deduct salary for absence or late coming, open the Late & absent rules tab: tick Deduct absent days, set how many late arrivals make one day (for example 3) and the day rate. Generate payroll in HRM > Salary adds the deduction to each draft payslip with a note.',
+    ],
+    limits: [
+      'Changing office hours, shifts or an employee’s hours needs the right to approve in HRM; giving people hours needs the right to edit in HRM.',
+      'New hours apply from the next attendance you mark. Days already marked keep the hours they were judged against.',
+      'Payroll deductions are off until you switch them on, apply only when you generate payroll, and never count days that were not marked. Draft payslips can still be edited.',
+      'Overtime is shown in minutes on Attendance; it is not paid automatically. Add it to the payslip as an allowance if you pay it.',
+      'A shift that employees are on cannot be deleted; move them first or switch the shift off.',
+    ],
+    faq: [
+      { q: 'One employee works from 11 in the morning to 8 at night. How do I set that?', a: 'Open Employee hours, press Change next to them, choose Own hours and set 11:00 to 20:00 with their working days.' },
+      { q: 'Why is someone shown late at 9:10 when we start at 9?', a: 'The grace is 0. Set Late after (grace) to 15 on the Office hours tab or on their shift, then mark the day again.' },
+      { q: 'Friday is our half working day.', a: 'Make a shift for the short day and put people on it, or keep office hours and use the early leave grace. Hours are the same for every working day of one schedule.' },
+    ],
+    internal: ['Service server/src/services/workSchedule.js (officeHours in settings work_start/work_end/work_weekend_days + work_break_start/work_break_end/work_grace_minutes/work_early_grace_minutes/work_half_day_late; table work_shifts; employees.shift_id / employees.custom_hours JSON; scheduleFor, judgeDay, attendanceDeduction). attendance gets worked_minutes, overtime_minutes, schedule (label it was judged against). Payroll rules: settings payroll_deduct_absent, payroll_lates_per_day, payroll_day_basis (working|30). Routes /api/hrm/schedules*. The onboarding Working calendar edits the same weekend/start/end keys. Test server/test/work-schedules.test.js.'],
+  },
   'menu-search': {
     title: 'Find a page in the menu by typing its name', since: 'v1.182', module: 'Dashboard',
     who: 'Everyone',

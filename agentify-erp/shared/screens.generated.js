@@ -110,6 +110,7 @@ export const SCREENS = [
   { "section": "HRM", "label": "Salary", "path": "/hrm/salary" }, 
   { "section": "HRM", "label": "Bonuses", "path": "/hrm/bonuses" }, 
   { "section": "HRM", "label": "Attendance", "path": "/hrm/attendance" }, 
+  { "section": "HRM", "label": "Office Hours & Shifts", "path": "/hrm/shifts" }, 
   { "section": "HRM", "label": "Leave", "path": "/hrm/leave" }, 
   { "section": "HRM", "label": "Onboarding", "path": "/hrm/onboarding" }, 
   { "section": "HRM", "label": "Assets Library", "path": "/assets" }, 

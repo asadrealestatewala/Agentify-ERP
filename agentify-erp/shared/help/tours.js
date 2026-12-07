@@ -18,6 +18,14 @@ export const TOURS = {
       { target: 'take-tour', title: 'See this again any time', text: 'Press this button whenever you want the tour again.' },
     ],
   },
+  shifts: {
+    title: 'Office hours & shifts tour', guide: 'office-hours', version: 1, autostart: true, path: '/hrm/shifts',
+    steps: [
+      { target: 'schedule-tabs', title: 'Hours in four tabs', text: 'Office hours for everyone, Shifts for teams that work other times, Employee hours to give anyone a shift or their own hours, and the Late & absent rules payroll uses.' },
+      { target: 'office-hours-form', title: 'Set the office hours', text: 'Tick the working days, set the start, end and break, and how many minutes late still count as on time.' },
+      { target: 'take-tour', title: 'See this again', text: 'Press this button to replay the tour for the page you are on.' },
+    ],
+  },
   bills: {
     title: 'Recurring bills tour', guide: 'recurring-bills', version: 1, autostart: true, path: '/accounting/bills',
     steps: [

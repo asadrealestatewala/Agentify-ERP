@@ -246,7 +246,7 @@ function WorkCalendar() {
   const edit = can('hrm', 'approve');
   return (
     <div className="stack" style={{ maxWidth: 560 }}>
-      <div className="muted">Onboarding due dates skip weekend days and the holidays listed under HR → Holidays. Reminders go out on working days once the working day has started. Timezone: <b>{data.timezone}</b> (set by the workspace).</div>
+      <div className="muted">Onboarding due dates skip weekend days and the holidays listed under HR → Holidays. Reminders go out on working days once the working day has started. Timezone: <b>{data.timezone}</b> (set by the workspace). Breaks, late rules, shifts and each employee’s own hours are under <Link to="/hrm/shifts">HR &gt; Office hours &amp; shifts</Link>.</div>
       <Field label="Weekend days" hint={data.source === 'region' ? 'Currently the region default. Saving makes it this workspace’s own setting.' : undefined}>
         <div className="row wrap" style={{ gap: 10 }}>{DAYS.map(([d, l]) => <Check key={d} checked={v.weekend.includes(d)} onChange={() => edit && toggle(d)}>{l}</Check>)}</div></Field>
       <div className="grid g2"><Field label="Working day starts"><input className="input" type="time" disabled={!edit} value={v.work_start} onChange={(e) => setF({ ...v, work_start: e.target.value })} /></Field>

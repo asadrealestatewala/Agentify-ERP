@@ -107,6 +107,7 @@ const MyLocation = lazy(() => import('./pages/FieldLocation.jsx').then((m) => ({
 const FieldCoverage = lazy(() => import('./pages/FieldLocation.jsx').then((m) => ({ default: m.FieldCoverage })));
 const InstallApp = lazy(() => import('./pages/InstallApp.jsx'));
 const TrainingLibrary = lazy(() => import('./pages/TrainingLibrary.jsx'));
+const WorkSchedules = lazy(() => import('./pages/WorkSchedules.jsx'));
 const AttendanceBoard = lazy(() => import('./pages/HrExtras.jsx').then((m) => ({ default: m.AttendanceBoard })));
 const Assets = lazy(() => import('./pages/HrExtras.jsx').then((m) => ({ default: m.Assets })));
 const LeaveBoard = lazy(() => import('./pages/HrExtras.jsx').then((m) => ({ default: m.LeaveBoard })));
@@ -421,6 +422,7 @@ export default function App() {
         <Route path="hrm/salary" element={G('hrm', <Salary />)} />
         <Route path="hrm/bonuses" element={G('hrm', <Salary bonuses />)} />
         <Route path="hrm/attendance" element={G('hrm', <AttendanceBoard />)} />
+        <Route path="hrm/shifts" element={G('hrm', <WorkSchedules />)} />
         <Route path="hrm/leave" element={<LeaveBoard />} />
         <Route path="hrm/assets" element={<LibraryGuard><Assets /></LibraryGuard>} />
         <Route path="assets" element={<LibraryGuard><Assets /></LibraryGuard>} />

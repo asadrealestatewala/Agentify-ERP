@@ -2,6 +2,7 @@ import { all, get, run, tx, getSetting } from '../db.js';
 import { hasPerm } from '../rbac.js';
 import { audit, notify, notifyPerm } from '../audit.js';
 import { addDays, bad, forbidden, jparse, now, today } from '../util.js';
+import { scheduleFor, workingDayChecker } from './workSchedule.js';
 
 export const EMPLOYMENT_TYPES = ['Intern', 'Employee', 'Part time', 'Full time', 'Probation', 'Permanent', 'Contract based'];
 export const ATTENDANCE_STATUS = ['present', 'late', 'half_day', 'absent', 'leave'];
@@ -33,7 +34,8 @@ export function employeeOf(user) {
 export const managerUserId = (employee) => (employee?.manager_id ? get('SELECT user_id FROM employees WHERE id=?', employee.manager_id)?.user_id ?? null : null);
 
 /**
- * Attendance for one month. Working days = every day except Sundays and holidays, up to today.
+ * Attendance for one month. Working days = the employee's own working days (office hours, their shift or own hours)
+ * minus holidays, up to today.
  * Percentage = days attended ÷ working days (approved leave days are excused, half days count 0.5).
  */
 export function attendanceSummary(employeeId, month = today().slice(0, 7)) {
@@ -41,15 +43,21 @@ export function attendanceSummary(employeeId, month = today().slice(0, 7)) {
   const start = `${month}-01`, t = today();
   const end = lastDay(month) < t ? lastDay(month) : t;
   const holidays = new Map(all('SELECT date,name FROM holidays WHERE substr(date,1,7)=?', month).map((h) => [h.date, h.name]));
+  const schedule = scheduleFor(employeeId);
+  const on = new Set(schedule.working_days);
+  let monthWorking = 0;
   const rec = new Map(all('SELECT * FROM attendance WHERE employee_id=? AND substr(date,1,7)=?', employeeId, month).map((a) => [a.date, a]));
   const days = [];
-  const s = { working_days: 0, present: 0, late: 0, half_day: 0, absent: 0, leave: 0, unmarked: 0, late_minutes: 0 };
+  const s = { working_days: 0, present: 0, late: 0, half_day: 0, absent: 0, leave: 0, unmarked: 0, late_minutes: 0, early_minutes: 0, overtime_minutes: 0 };
   for (let d = start; d <= lastDay(month); d = addDays(d, 1)) {
-    const a = rec.get(d), off = dow(d) === 0, hol = holidays.get(d);
+    const a = rec.get(d), off = !on.has(dow(d)), hol = holidays.get(d);
+    if (!off && !hol) monthWorking++;
     const future = d > t;
-    days.push({ date: d, status: a?.status || (off ? 'off' : hol ? 'holiday' : future ? 'upcoming' : 'unmarked'), check_in: a?.check_in || null, check_out: a?.check_out || null, late_minutes: a?.late_minutes || 0, holiday: hol || null });
+    days.push({ date: d, status: a?.status || (off ? 'off' : hol ? 'holiday' : future ? 'upcoming' : 'unmarked'), check_in: a?.check_in || null, check_out: a?.check_out || null, late_minutes: a?.late_minutes || 0, early_minutes: a?.early_minutes || 0, overtime_minutes: a?.overtime_minutes || 0, holiday: hol || null });
+    if (a && d <= end) s.overtime_minutes += a.overtime_minutes || 0; // time worked on an off day or holiday is all overtime
     if (d > end || off || hol) continue;
     s.working_days++;
+    if (a) s.early_minutes += a.early_minutes || 0;
     if (!a) s.unmarked++;
     else if (a.status === 'present') s.present++;
     else if (a.status === 'late') { s.present++; s.late++; s.late_minutes += a.late_minutes; }
@@ -59,14 +67,15 @@ export function attendanceSummary(employeeId, month = today().slice(0, 7)) {
   }
   const attended = s.present + s.half_day * 0.5;
   const base = s.working_days - s.leave;
-  return { month, ...s, attended, percentage: base > 0 ? Math.round((attended / base) * 100) : null, days };
+  return { month, ...s, attended, percentage: base > 0 ? Math.round((attended / base) * 100) : null, month_working_days: monthWorking,
+    schedule: { label: schedule.label, source: schedule.source, start: schedule.start, end: schedule.end, working_days: schedule.working_days }, days };
 }
 
-/** Working days between two dates, skipping Sundays and holidays. */
-export function leaveDays(from, to) {
-  const hol = new Set(all('SELECT date FROM holidays').map((h) => h.date));
+/** Working days between two dates for one employee, skipping their own off days and holidays. */
+export function leaveDays(from, to, employeeId) {
+  const isWorking = workingDayChecker(employeeId);
   let days = 0;
-  for (let d = from; d <= to; d = addDays(d, 1)) if (dow(d) !== 0 && !hol.has(d)) days++;
+  for (let d = from; d <= to; d = addDays(d, 1)) if (isWorking(d)) days++;
   return days;
 }
 
@@ -88,7 +97,7 @@ export function createLeave(employeeId, body, req) {
   const { type, from_date, to_date, reason } = body;
   if (!type || !from_date || !to_date) throw bad('Leave type and dates are required');
   if (to_date < from_date) throw bad('End date is before start date');
-  const days = leaveDays(from_date, to_date);
+  const days = leaveDays(from_date, to_date, employeeId);
   if (days === 0) throw bad('The selected range contains no working days');
   const bal = leaveBalances(employeeId).find((b) => b.type === type);
   if (bal && bal.quota && days > bal.balance - bal.pending) throw bad(`Insufficient ${type} leave balance (${Math.max(0, bal.balance - bal.pending)} day(s) available)`);
@@ -121,8 +130,9 @@ export function decideLeave(leave, action, note, req, { asEmployee = false } = {
   tx(() => {
     run('UPDATE leaves SET status=?, approved_by=?, decision_note=?, decided_at=? WHERE id=?', next[1], req.user.id, note || null, now(), leave.id);
     if (next[1] === 'approved') {
+      const isWorking = workingDayChecker(leave.employee_id);
       for (let d = leave.from_date; d <= leave.to_date; d = addDays(d, 1)) {
-        if (dow(d) !== 0) run("INSERT INTO attendance(employee_id,date,status) VALUES(?,?,'leave') ON CONFLICT(employee_id,date) DO UPDATE SET status='leave'", leave.employee_id, d);
+        if (isWorking(d)) run("INSERT INTO attendance(employee_id,date,status) VALUES(?,?,'leave') ON CONFLICT(employee_id,date) DO UPDATE SET status='leave'", leave.employee_id, d);
       }
     }
     if (next[1] === 'revoked') run("DELETE FROM attendance WHERE employee_id=? AND date>=? AND date<=? AND status='leave'", leave.employee_id, leave.from_date, leave.to_date);

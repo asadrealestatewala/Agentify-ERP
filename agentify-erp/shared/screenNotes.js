@@ -110,6 +110,7 @@ export const SCREEN_NOTES = {
   '/hrm/salary': 'Run payroll and see salaries paid.',
   '/hrm/bonuses': 'Record and pay bonuses.',
   '/hrm/attendance': 'Attendance of all employees, with late and absent marks.',
+  '/hrm/shifts': 'Office hours, shifts, each employee’s own working hours, and the late and absent rules payroll uses.',
   '/hrm/leave': 'Approve or decline leave requests.',
   '/hrm/onboarding': 'Joining checklists for new employees.',
   '/hrm/recruitment': 'Job openings and applicants.',

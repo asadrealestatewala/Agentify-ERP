@@ -8,6 +8,7 @@ import { DocumentsPanel } from '../components/Uploaders.jsx';
 import { Avatar, BackLink, Card, Empty, Field, KV, Loading, Modal, PageHead, Select, Stat, StatusBadge, Tabs } from '../components/ui.jsx';
 import { api, fileUrl } from '../api.js';
 import { EmpTypePill } from './MySpace.jsx';
+import { EmployeeHoursModal } from './WorkSchedules.jsx';
 import { useAuth, useFetch, useLookups, useToast } from '../context.jsx';
 import { date, money, todayPK, getRegion } from '../format.js';
 
@@ -43,6 +44,8 @@ export function EmployeeProfile() {
   const [editing, setEditing] = useState(false);
   const [terminating, setTerminating] = useState(false);
   const [reinstating, setReinstating] = useState(false);
+  const [hours, setHours] = useState(false);
+  const sched = useFetch(hours ? '/api/hrm/schedules' : null);
   const { users } = useLookups();
   const photoRef = useRef(null);
   if (error) return <div className="alert err">{error}</div>;
@@ -69,7 +72,7 @@ export function EmployeeProfile() {
         <div className="card-b">
           {tab === 'info' && <div className="row" style={{ gap: 16, alignItems: 'flex-start', marginBottom: 14 }}>{e.photo ? <img src={fileUrl(e.photo)} alt={e.name} style={{ width: 84, height: 84, borderRadius: '50%', objectFit: 'cover' }} /> : <Avatar name={e.name} />}<div><b style={{ fontSize: 16 }}>{e.name}</b><div className="muted">{e.designation} · {e.department}</div><div style={{ marginTop: 6 }}><EmpTypePill type={e.employment_type} /></div></div></div>}
           {tab === 'info' && <div className="grid g2"><KV items={[['Father’s name', e.father_name], [getRegion().idLabel, e.cnic], ['Date of birth', date(e.dob)], ['Gender', e.gender], ['Phone', e.phone], ['Email', e.email], ['Address', e.address], ['Emergency contact', e.emergency_contact], ['Login', e.login_email || <span className="muted">not linked</span>]]} />
-            <KV items={[['Department', e.department], ['Designation', e.designation], ['Recruitment date', date(e.hire_date)], ['Employment type', e.employment_type], ['Salary', money(e.salary)], ['Bonus', money(e.bonus)], ['Commission', e.commission_note], ['Branch', e.branch], ...(e.status === 'terminated' ? [['Terminated on', date(e.terminated_date)], ['Termination reason', e.termination_reason]] : [])]} /></div>}
+            <KV items={[['Department', e.department], ['Designation', e.designation], ['Recruitment date', date(e.hire_date)], ['Employment type', e.employment_type], ['Salary', money(e.salary)], ['Bonus', money(e.bonus)], ['Commission', e.commission_note], ['Branch', e.branch], ['Working hours', <span key="h" data-tour="employee-working-hours">{data.schedule?.label}{can('hrm', 'edit') && <button className="btn sm ghost" style={{ marginLeft: 6 }} onClick={() => setHours(true)}>Change</button>}</span>], ...(e.status === 'terminated' ? [['Terminated on', date(e.terminated_date)], ['Termination reason', e.termination_reason]] : [])]} /></div>}
           {tab === 'docs' && <DocumentsPanel entityType="employee" entityId={e.id} canEdit={can('hrm', 'edit')} categories={[getRegion().idLabel, 'Resume/CV', 'Educational', 'Experience Letter', 'Contract', 'Passport', 'Photo', 'Other']} />}
           {tab === 'pay' && (data.payroll.length ? <table className="t"><thead><tr><th>Period</th><th className="num">Basic</th><th className="num">Allowances</th><th className="num">Bonus</th><th className="num">Commission</th><th className="num">Deductions</th><th className="num">Net</th><th>Status</th></tr></thead><tbody>{data.payroll.map((p) => <tr key={p.id}><td>{p.period}</td><td className="num mono">{money(p.basic)}</td><td className="num mono">{money(p.allowances)}</td><td className="num mono">{money(p.bonus)}</td><td className="num mono">{money(p.commission)}</td><td className="num mono">{money(p.deductions + p.advances + p.loans)}</td><td className="num mono bold">{money(p.net)}</td><td><StatusBadge status={p.status} /></td></tr>)}</tbody></table> : <Empty>No payroll yet.</Empty>)}
           {tab === 'leave' && <div className="stack"><div className="grid g4">{data.balances.map((b) => <Stat key={b.type} label={`${b.type} leave`} value={b.quota ? `${b.balance} left` : `${b.used} used`} sub={b.quota ? `${b.used} of ${b.quota} used` : 'unlimited'} />)}</div>
@@ -85,6 +88,7 @@ export function EmployeeProfile() {
         extra={<div className="muted" style={{ marginBottom: 10 }}>{e.name} goes back to Active. The termination date and reason are cleared from the profile (the audit log keeps them). Payroll, attendance and leave history are unchanged.</div>}
         fields={e.user_id ? [{ name: 'restore_login', label: 'Switch their login back on', type: 'bool', full: true, hint: 'Uses one seat on your plan.' }] : []}
         onClose={() => setReinstating(false)} onSave={async (f) => { const out = await api.post(`/api/hrm/employees/${e.id}/reinstate`, { restore_login: !!f.restore_login }); setReinstating(false); reload(); toast(out.login_restored ? 'Employee reinstated and login switched back on' : 'Employee reinstated', 'ok'); }} />}
+      {hours && sched.data && <EmployeeHoursModal employees={[e]} current={data.schedule} shifts={sched.data.shifts} onClose={() => setHours(false)} onSaved={() => { setHours(false); reload(); }} />}
       {editing && <FormModal title="Edit employee" fields={empFields(emps.data?.rows || [], users)} initial={e} onClose={() => setEditing(false)} onSave={async (f) => { await api.put(`/api/hrm/employees/${e.id}`, f); setEditing(false); reload(); toast('Saved', 'ok'); }} />}
     </div>
   );
