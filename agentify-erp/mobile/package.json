@@ -2,7 +2,7 @@
   "name": "expert-erp-mobile",
   "version": "1.0.0",
   "private": true,
-  "description": "Android/iOS wrapper for the Expert Marketing & Developers ERP (Capacitor)",
+  "description": "Android/iOS wrapper for Agentify ERP (Capacitor)",
   "scripts": {
     "add:android": "npx cap add android",
     "add:ios": "npx cap add ios",
@@ -11,10 +11,10 @@
     "open:ios": "npx cap open ios"
   },
   "dependencies": {
-    "@capacitor/android": "^7.6.9",
-    "@capacitor/cli": "^7.6.9",
-    "@capacitor/core": "^7.6.9",
-    "@capacitor/ios": "^7.6.9",
-    "@capacitor/push-notifications": "^7.0.7"
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
+    "@capacitor/push-notifications": "^8.1.3"
   }
 }
