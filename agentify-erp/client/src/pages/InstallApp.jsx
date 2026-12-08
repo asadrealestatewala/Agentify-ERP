@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useFetch } from '../context.jsx';
 import { Card, PageHead } from '../components/ui.jsx';
 import { APK_URL } from '../installApp.js';
+import PlayBadge from '../components/PlayBadge.jsx';
 // Native store listings, once published, set at build time (only https links on play.google.com / apps.apple.com are shown).
 const STORE_LINKS = { android: import.meta.env.VITE_ANDROID_STORE_URL || '', ios: import.meta.env.VITE_IOS_STORE_URL || '' };
 
@@ -16,7 +17,9 @@ const inNativeApp = !!window.Capacitor?.isNativePlatform?.() || /; wv\)/.test(ua
 const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document);
 
 export default function InstallApp() {
-  const links = useFetch('/api/billing/status').data?.app; // Google Play link + direct file, only for paying workspaces
+  const status = useFetch('/api/billing/status').data;
+  const links = status?.app; // Google Play link + direct file, only for paying workspaces
+  const play = links?.android_store_url || status?.play_url || null; // the public Play listing, for everyone once it is live
   const [evt, setEvt] = useState(() => window.__erpInstallEvt || null);
   const [state, setState] = useState(() => (standalone() ? 'installed' : 'idle'));
   useEffect(() => {
@@ -41,11 +44,14 @@ export default function InstallApp() {
       <PageHead title="Install the app" sub="Use the ERP like an app on your phone or computer: its own icon, full screen, and reminders." />
       {!inNativeApp && <Card title="Android app">
         {links ? (<>
-          <p>Get the Agentify ERP Android app. {links.android_store_url ? 'Install it from Google Play, or use the direct file if your phone has no Google Play.' : 'Download the app file and open it to install. Android may ask you to allow installs from your browser once.'}</p>
-          <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
-            {links.android_store_url && <a className="btn primary" href={links.android_store_url} target="_blank" rel="noreferrer">Get it on Google Play</a>}
-            <a className={links.android_store_url ? 'btn' : 'btn primary'} href={links.apk_url || APK_URL}>Download for Android (direct file)</a>
+          <p>Get the Agentify ERP Android app. {play ? 'Install it from Google Play (automatic updates), or use the direct file if your phone has no Google Play. If you installed the direct file before, uninstall it first.' : 'Download the app file and open it to install. Android may ask you to allow installs from your browser once.'}</p>
+          <div className="row" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <PlayBadge href={play} height={44} />
+            <a className={play ? 'btn' : 'btn primary'} href={links.apk_url || APK_URL}>Download for Android (direct file)</a>
           </div>
+        </>) : play ? (<>
+          <p>Get the Agentify ERP Android app from Google Play and sign in with your usual email and password.</p>
+          <PlayBadge href={play} height={44} />
         </>) : <p className="muted" style={{ margin: 0 }}>The Android app is included with a paid subscription. You can already install the web app on this device below.</p>}
       </Card>}
       <Card title="On this device">

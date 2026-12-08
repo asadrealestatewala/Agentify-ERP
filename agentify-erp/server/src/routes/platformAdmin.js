@@ -2,12 +2,14 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { asyncH, bad, HttpError, notFound } from '../util.js';
-import { platformDb, BASE_DOMAIN, isMultiTenant, getTenant } from '../platform.js';
+import { platformDb, BASE_DOMAIN, isMultiTenant, getTenant, forEachTenant } from '../platform.js';
 import { listAddons, saveAddon, setTenantAddon, listCoupons, saveCoupon, recordRefund, quote } from '../services/commerce.js';
 import { runLifecycle } from '../services/lifecycle.js';
 import { finance } from '../services/finance.js';
 import { retentionDays, setRetentionDays, eligibleForDeletion, retentionState, deleteWorkspaceData, deleteWorkspacesBulk, removeWorkspaceRecordsBulk } from '../services/retention.js';
 import { listAnnouncements, saveAnnouncement, setAnnouncementStatus } from '../services/announcements.js';
+import { deliverAnnouncements } from '../services/announcementDelivery.js';
+import { playLaunchStatus, goLivePlayLaunch } from '../services/playLaunch.js';
 import { versionInfo } from '../services/version.js';
 import { registry as integrationRegistry, configure as configureIntegration, test as testIntegration, disconnect as disconnectIntegration } from '../services/integrations.js';
 import { marketingContent, saveMarketing, listLegal, legalDoc, saveLegal, publishLegal, listDemoRequests, updateDemoRequest } from '../services/marketing.js';
@@ -563,7 +565,16 @@ r.put('/announcements/:id', requireOperator, need('content.manage'), asyncH((req
 }));
 r.post('/announcements/:id/:action(publish|retire|draft)', requireOperator, need('content.manage'), asyncH((req, res) => {
   const out = setAnnouncementStatus(req.params.id, req.params.action);
+  // a "notify" announcement reaches the bell (and phones) right away instead of at the next background run
+  if (req.params.action === 'publish' && out.notify && out.state === 'live') setImmediate(() => { try { forEachTenant((t) => deliverAnnouncements(t)); } catch (e) { console.error('[announcements] deliver', e.message); } });
   audit(req.operator.email, `announcement-${req.params.action}`, { id: out.id, title: out.title, audience: out.audience, publish_at: out.publish_at });
+  res.json(out);
+}));
+// Google Play launch kit: blog article + workspace announcement + website Play link, all off until Go live.
+r.get('/play-launch', requireOperator, need('dashboard.view'), (_req, res) => res.json(playLaunchStatus()));
+r.post('/play-launch/go-live', requireOperator, need('content.manage'), asyncH((req, res) => {
+  const out = goLivePlayLaunch(req.operator.email);
+  audit(req.operator.email, 'play-launch-go-live', { announcement: out.announcement?.id, blog: out.blog?.id, delivered: out.delivered });
   res.json(out);
 }));
 r.get('/version', requireOperator, need('dashboard.view'), (_req, res) => res.json(versionInfo()));

@@ -481,3 +481,8 @@
   .glow .gx-tour .h-tour-tabs button{font-size:13.5px;min-height:40px;padding:8px 12px}
   .glow .gx-ticks.col{font-size:14.5px}
 }
+/* Google Play badge (components/PlayBadge.jsx): shown only once the Play link is set in the console */
+.play-badge{display:inline-block;line-height:0;border-radius:8px}.play-badge img{display:block;height:auto;max-width:100%}
+.play-badge:focus-visible{outline:2px solid #0e7c6b;outline-offset:3px}
+.gx-play{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}.gx-play p{margin:0}
+.gx-foot-play{display:inline-block;margin-top:8px}

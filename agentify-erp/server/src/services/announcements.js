@@ -15,8 +15,19 @@ CREATE INDEX IF NOT EXISTS idx_announcements ON announcements(status, publish_at
 CREATE TABLE IF NOT EXISTS announcement_reads(announcement_id INTEGER NOT NULL REFERENCES announcements(id) ON DELETE CASCADE, tenant_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
   seen_at TEXT NOT NULL DEFAULT (datetime('now')), read_at TEXT, PRIMARY KEY(announcement_id, tenant_id, user_id));
 `;
+// Later columns: popup (show once as a window, not only as a banner), notify (also put it in everyone's bell and push it to
+// phones once), a button (cta_label + cta_url), a picture (image_url) and seed_key (announcements prepared by the code, see playLaunch.js).
+const EXTRA_COLS = { popup: 'INTEGER NOT NULL DEFAULT 0', notify: 'INTEGER NOT NULL DEFAULT 0', cta_label: 'TEXT', cta_url: 'TEXT', image_url: 'TEXT', seed_key: 'TEXT' };
 let ready = false;
-const ensure = () => { if (!ready) { pdb().exec(ANNOUNCEMENT_SCHEMA); ready = true; } };
+const ensure = () => {
+  if (ready) return;
+  pdb().exec(ANNOUNCEMENT_SCHEMA);
+  const have = new Set(pdb().prepare('PRAGMA table_info(announcements)').all().map((c) => c.name));
+  for (const [c, t] of Object.entries(EXTRA_COLS)) if (!have.has(c)) pdb().exec(`ALTER TABLE announcements ADD COLUMN ${c} ${t}`);
+  pdb().exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_announcements_seed ON announcements(seed_key) WHERE seed_key IS NOT NULL');
+  ready = true;
+};
+export const resetAnnouncementsCache = () => { ready = false; };
 const KINDS = ['info', 'release', 'feature', 'maintenance', 'billing'];
 const nowIso = () => new Date().toISOString();
 const parse = (s) => { try { return JSON.parse(s || '{}'); } catch { return {}; } };
@@ -28,7 +39,15 @@ export function stateOf(a, at = nowIso()) {
   if (a.publish_at && a.publish_at > at) return 'scheduled';
   return 'live';
 }
-const view = (a) => ({ ...a, audience: parse(a.audience), show_on_website: !!a.show_on_website, state: stateOf(a) });
+const view = (a) => ({ ...a, audience: parse(a.audience), show_on_website: !!a.show_on_website, popup: !!a.popup, notify: !!a.notify, state: stateOf(a) });
+/** A button link: https anywhere, or a path inside the workspace (starting with one slash). */
+const cleanLink = (v) => {
+  const u = String(v || '').trim();
+  if (!u) return null;
+  if (/^\/(?!\/)[^\s]*$/.test(u) && u.length <= 300) return u;
+  try { const x = new URL(u); if (x.protocol === 'https:' && u.length <= 500) return u; } catch { /* invalid */ }
+  throw bad('The button link must start with https:// or be a page path such as /whats-new');
+};
 
 function cleanAudience(a = {}) {
   const list = (v, ok, label) => { if (v == null || (Array.isArray(v) && !v.length)) return []; if (!Array.isArray(v) || v.some((x) => !ok(x))) throw bad(`Unknown ${label}`); return [...new Set(v)]; };
@@ -66,7 +85,14 @@ export function saveAnnouncement(id, b, by) {
     retire_at: b.retire_at !== undefined ? isoOrNull(b.retire_at, 'End time') : cur?.retire_at ?? null,
     show_on_website: b.show_on_website !== undefined ? (b.show_on_website ? 1 : 0) : cur?.show_on_website ?? 0,
     version_tag: b.version_tag !== undefined ? (String(b.version_tag || '').trim().slice(0, 40) || null) : cur?.version_tag ?? null,
+    popup: b.popup !== undefined ? (b.popup ? 1 : 0) : cur?.popup ?? 0,
+    notify: b.notify !== undefined ? (b.notify ? 1 : 0) : cur?.notify ?? 0,
+    cta_label: b.cta_label !== undefined ? (String(b.cta_label || '').trim().slice(0, 40) || null) : cur?.cta_label ?? null,
+    cta_url: b.cta_url !== undefined ? cleanLink(b.cta_url) : cur?.cta_url ?? null,
+    image_url: b.image_url !== undefined ? cleanLink(b.image_url) : cur?.image_url ?? null,
   };
+  if (row.cta_label && !row.cta_url) throw bad('Add the link for the button, or clear the button text');
+  if (row.cta_url && !row.cta_label) row.cta_label = 'Open';
   if (row.publish_at && row.retire_at && row.retire_at <= row.publish_at) throw bad('The end time must be after the publish time');
   if (cur) pdb().prepare(`UPDATE announcements SET ${Object.keys(row).map((k) => `${k}=?`).join(',')}, updated_at=datetime('now') WHERE id=?`).run(...Object.values(row), cur.id);
   else id = Number(pdb().prepare(`INSERT INTO announcements(${Object.keys(row).join(',')},created_by) VALUES(${Object.keys(row).map(() => '?').join(',')},?)`).run(...Object.values(row), by).lastInsertRowid);
@@ -105,7 +131,8 @@ export function forUser(tenant, user) {
   const live = pdb().prepare("SELECT * FROM announcements WHERE status='published'").all().filter((a) => stateOf(a, at) === 'live' && matches(a, tenant, user.role_name || user.role));
   const ins = pdb().prepare('INSERT OR IGNORE INTO announcement_reads(announcement_id,tenant_id,user_id) VALUES(?,?,?)');
   const readQ = pdb().prepare('SELECT read_at FROM announcement_reads WHERE announcement_id=? AND tenant_id=? AND user_id=?');
-  return live.map((a) => { ins.run(a.id, tenant.id, user.id); return { id: a.id, title: a.title, body: a.body, kind: a.kind, version_tag: a.version_tag, published_at: a.publish_at || a.published_at, read: !!readQ.get(a.id, tenant.id, user.id)?.read_at }; })
+  return live.map((a) => { ins.run(a.id, tenant.id, user.id); return { id: a.id, title: a.title, body: a.body, kind: a.kind, version_tag: a.version_tag, published_at: a.publish_at || a.published_at,
+    popup: !!a.popup, cta_label: a.cta_label || null, cta_url: a.cta_url || null, image_url: a.image_url || null, read: !!readQ.get(a.id, tenant.id, user.id)?.read_at }; })
     .sort((x, y) => String(y.published_at).localeCompare(String(x.published_at)));
 }
 export function markRead(tenant, user, id) {
@@ -122,3 +149,13 @@ export function publicAnnouncements() {
     .filter((a) => stateOf({ ...a, status: 'published' }) === 'live').filter((a) => { const au = parse(a.audience); return !au.tenants?.length && !au.roles?.length; })
     .map(({ audience, ...a }) => a).sort((x, y) => String(y.publish_at).localeCompare(String(x.publish_at))).slice(0, 20);
 }
+
+/** Live announcements marked "notify" that target this workspace: [{ announcement, users }] for the bell + phone push. */
+export function notifyTargets(tenant, staff) {
+  ensure();
+  const at = nowIso();
+  return pdb().prepare("SELECT * FROM announcements WHERE status='published' AND notify=1").all().filter((a) => stateOf(a, at) === 'live')
+    .map((a) => ({ a, users: staff.filter((u) => matches(a, tenant, u.role_name)) })).filter((x) => x.users.length);
+}
+/** Text for the bell: the first line or two of the announcement. */
+export const bellText = (body) => { const s = String(body || '').replace(/\s+/g, ' ').trim(); return s.length > 160 ? `${s.slice(0, 157)}...` : s; };

@@ -671,3 +671,10 @@ html[dir="rtl"] .input-group .addon { border-radius: 0 var(--radius, 8px) var(--
 @media (max-width: 800px) { .drafts-bar { bottom: calc(66px + env(safe-area-inset-bottom)); } }
 @media (prefers-reduced-motion: reduce) { .drafts-bar { animation: none; } }
 @media print { .drafts-bar { display: none !important; } }
+
+/* platform announcement shown as a one-time pop-up (components/Announcements.jsx) */
+.ann-pop { display: grid; gap: 10px; }
+.ann-pop-img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); background: #0e7c6b; }
+.ann-pop-t { margin: 4px 0 0; font-size: 20px; line-height: 1.3; }
+.ann-pop-b { white-space: pre-wrap; color: var(--text-2, inherit); line-height: 1.55; }
+.play-badge{display:inline-block;line-height:0;border-radius:8px}.play-badge img{display:block;height:auto;max-width:100%}

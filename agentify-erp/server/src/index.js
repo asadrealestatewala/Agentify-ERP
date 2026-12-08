@@ -32,6 +32,8 @@ import { HttpError } from './util.js';
 import { runReminders } from './services/reminders.js';
 import { runBillTick } from './services/recurringBills.js';
 import { announceRelease, announcePlatformRelease } from './services/releaseNotice.js';
+import { deliverAnnouncements } from './services/announcementDelivery.js';
+import { seedPlayLaunch } from './services/playLaunch.js';
 import { runOnboardingReminders } from './services/onboarding.js';
 import onboardingRoutes from './routes/onboarding.js';
 import { runGoalReminders } from './services/goals.js';
@@ -341,7 +343,8 @@ console.log(`[boot] entry=${entryFile || '<none>'} argv1=${process.argv[1] || '<
 if (isMain) {
   const port = Number(process.env.PORT) || 4000;
   createApp().listen(port, () => console.log(`Expert ERP API listening on http://localhost:${port}`));
-  const tick = () => { try { forEachTenant(() => { runReminders(); runBillTick(); runOnboardingReminders(); runGoalReminders(); contentReminders(); purgeFieldLocations(); announceRelease(); }); markJob('tenant-jobs'); } catch (e) { markJob('tenant-jobs', e); } };
+  try { seedPlayLaunch(); } catch (e) { console.error('[play-launch] seed', e.message); }
+  const tick = () => { try { forEachTenant((t) => { runReminders(); runBillTick(); runOnboardingReminders(); runGoalReminders(); contentReminders(); purgeFieldLocations(); announceRelease(); try { deliverAnnouncements(t); } catch (e) { console.error('[announcements] deliver', e.message); } }); markJob('tenant-jobs'); } catch (e) { markJob('tenant-jobs', e); } };
   tick();
   scheduleBackups();
   setInterval(tick, 30 * 60 * 1000).unref(); // goal nudges are once-per-day via dedupe keys

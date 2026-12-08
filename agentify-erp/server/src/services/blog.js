@@ -150,6 +150,8 @@ const px = (raw, o) => `${raw}${raw.includes('?') ? '&' : '?'}auto=format&fit=cr
 export const imageOf = (p) => {
   const alt = `${p.keyword ? `${p.keyword[0].toUpperCase()}${p.keyword.slice(1)}: ` : ''}${p.title}`;
   const ph = p.photo || PHOTOS[p.slug];
+  // a picture shipped with the app (client/public/blog-img/<slug>.jpg|webp|-og.jpg), e.g. the launch article from playLaunch.js
+  if (ph?.local) return { webp: `/blog-img/${p.slug}.webp`, jpg: `/blog-img/${p.slug}.jpg`, og: `/blog-img/${p.slug}-og.jpg`, width: 1600, height: 900, alt };
   if (!ph && (p.agent || p.fresh)) return { webp: BLOG_INDEX_OG, jpg: BLOG_INDEX_OG, og: BLOG_INDEX_OG, width: 1200, height: 630, alt };
   if (!ph) return { webp: `/blog-img/${p.slug}.webp`, jpg: `/blog-img/${p.slug}.jpg`, og: `/blog-img/${p.slug}-og.jpg`, width: 1600, height: 900, alt };
   return {
