@@ -30,7 +30,7 @@ This folder wraps the hosted ERP in a native shell so you can publish to Google 
 
 `client/public/downloads/agentify-erp.apk` is a debug-signed build of this wrapper (app id `co.agentifyerp.app`, loads https://agentifyerp.co) and is served at `/downloads/agentify-erp.apk`; the landing page and the workspace "Download app" buttons link to it on Android.
 
-Rebuild after changing the wrapper (JDK 21 and the Android SDK, platform 35, must be installed):
+Rebuild after changing the wrapper (JDK 21 and the Android SDK, platform 36, must be installed):
 
 ```
 cd mobile && npm install && npx cap sync android
@@ -38,7 +38,7 @@ cd android && ./gradlew assembleDebug
 cp app/build/outputs/apk/debug/app-debug.apk ../../client/public/downloads/agentify-erp.apk
 ```
 
-For Google Play see **PLAY_STORE.md** (Capacitor 7 / API 35, signing with your own upload key, Data safety answers, policy risks). JDK 21 and Android SDK platform 35 are needed now. iOS needs a Mac with Xcode (`npm run add:ios`).
+For Google Play see **PLAY_STORE.md** (Capacitor 8 / API 36, signing with your own upload key via `release/sign-aab.bat`, Data safety answers, policy risks). JDK 21 and Android SDK platform 36 are needed now. iOS needs a Mac with Xcode (`npm run add:ios`).
 
 ## What updates by itself, and what needs a new app file
 
@@ -65,4 +65,4 @@ Add a method to the plugin only when the web layer truly needs something new fro
 - Google Play policy and review: what the app may do is decided by the store listing and declared permissions, not by the server.
 - iOS: needs a Mac, Xcode and an Apple developer account; Apple also forbids changing an app's purpose remotely and may reject a shell that only wraps a website. The same web and server side applies unchanged once an iOS shell exists.
 
-App build numbers: 1.1.0 = 2 (no plugin; sees only a notice), 1.2.0 = 3 (first with the plugin and the Back/status-bar fixes).
+App build numbers: 1.1.0 = 2 (no plugin; sees only a notice), 1.2.0 = 3 (first with the plugin and the Back/status-bar fixes), 1.3.0 = 4 (Capacitor 8, targets Android 16 / API 36; first Play Store build).
