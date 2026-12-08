@@ -362,7 +362,8 @@ r.get('/installments', can('payments', 'view'), asyncH((req, res) => {
   const sums = get(`SELECT COALESCE(SUM(i.amount-i.paid),0) balance ${base}`, ...baseParams).balance;
   // summary tiles: same search/project filters, but not the status chip, so the tiles stay put while you filter
   const sbase = `${from} WHERE ${where.join(' AND ')}`;
-  const wk = new Date(Date.now() + 7 * 86400000 + 5 * 3600000).toISOString().slice(0, 10);
+  // a week after the same 'today' the rest of this list uses (workspace date, frozen in snapshot tests)
+  const wk = new Date(Date.parse(`${t}T00:00:00Z`) + 7 * 86400000).toISOString().slice(0, 10);
   const stats = get(`SELECT
     COALESCE(SUM(CASE WHEN i.status<>'paid' AND i.due_date<? THEN 1 ELSE 0 END),0) overdue_count,
     COALESCE(SUM(CASE WHEN i.status<>'paid' AND i.due_date<? THEN i.amount-i.paid ELSE 0 END),0) overdue_amount,
