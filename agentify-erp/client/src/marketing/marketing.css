@@ -244,3 +244,8 @@ html[data-consent="open"] .lp .lsticky{display:none}
 .lp .lws-txt{flex:1;min-width:0;display:grid;gap:2px}.lp .lws-txt b{font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lp .lws-txt .lmini{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lp .lws-go{flex:none;color:var(--g2);font-size:18px}
 @media(prefers-reduced-motion:reduce){.lp .lws{transition:none}}
+/* Google Play badge (components/PlayBadge.jsx), shown once the Play link is set in the console */
+.play-badge{display:inline-block;line-height:0;border-radius:8px}.play-badge img{display:block;height:auto;max-width:100%}
+.play-badge:focus-visible{outline:2px solid #0e7c6b;outline-offset:3px}
+.lp .lplay{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;font-size:14px;font-weight:600;color:var(--ink)}
+.lp footer .lcols a.lfoot-play{display:inline-block;margin-top:8px;padding:0}

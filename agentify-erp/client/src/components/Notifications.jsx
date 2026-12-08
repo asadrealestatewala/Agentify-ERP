@@ -15,7 +15,7 @@ export const NOTE_META = {
   lead: ['users', 'blue', 'Leads'], followup: ['phone', 'orange', 'Leads'], goal: ['bolt', 'rose', 'Leads'],
   overdue: ['dollar', 'red', 'Money'], commission: ['wallet', 'green', 'Money'], payroll: ['wallet', 'teal', 'Money'], payment: ['receipt', 'green', 'Money'],
   task: ['check', 'violet', 'Tasks'], content: ['calendar', 'rose', 'Tasks'], asset: ['layers', 'slate', 'Tasks'],
-  leave: ['calendar', 'orange', 'People'], development: ['hardhat', 'blue', 'Updates'], system: ['shield', 'slate', 'Updates'],
+  leave: ['calendar', 'orange', 'People'], development: ['hardhat', 'blue', 'Updates'], system: ['shield', 'slate', 'Updates'], announcement: ['bell', 'teal', 'Updates'],
 };
 export const noteMeta = (t) => NOTE_META[t] || ['bell', 'teal', 'Updates'];
 export const FILTERS = ['All', 'Unread', 'Money', 'Sales', 'Leads', 'Tasks', 'People', 'Updates'];

@@ -13,6 +13,7 @@ import LogoMark from '../components/LogoMark.jsx';
 import { track, consent, setConsent, browserOptOut, configureGa4, attributionFields, onConsentChange } from './analytics.js';
 import { setRegion } from '../format.js';
 import { useInstallApp, APK_URL, setPlayUrl, inNativeApp } from '../installApp.js';
+import PlayBadge from '../components/PlayBadge.jsx';
 import { MortgageCalculator, PurchaseCostCalculator, UnitConverter } from '../site/RegionCalculators.jsx';
 import '../site/site.css';
 import '../pages/landing.css';
@@ -259,7 +260,7 @@ function Footer({ info, onCookies }) {
         {!!social.length && <p>{social.map(([k, v]) => <a key={k} href={v} target="_blank" rel="noreferrer noopener" style={{ marginRight: 12, textTransform: 'capitalize' }}>{k}</a>)}</p>}
       </div>
       <div><h4>Products</h4><Link to="/real-estate">Real Estate Brokerage</Link><Link to="/construction">Construction Management</Link><Link to="/pricing">Pricing</Link><Link to="/blog">Blog</Link></div>
-      <div><h4>Company</h4><Link to="/contact">Book a demo</Link><Link to="/signup">Start free trial</Link><Link to="/login">Sign in</Link><Link to="/download-app">Download the app</Link></div>
+      <div><h4>Company</h4><Link to="/contact">Book a demo</Link><Link to="/signup">Start free trial</Link><Link to="/login">Sign in</Link><Link to="/download-app">Download the app</Link><PlayBadge href={c.android_store_url} height={40} className="lfoot-play" onClick={() => track('cta_google_play', { where: 'footer' })} /></div>
       <div><h4>Country</h4><CountrySwitch /></div>
       <div><h4>Legal</h4>{info.content.legal.map((d) => <Link key={d.slug} to={`/legal/${d.slug}`}>{d.title}</Link>)}<Link to="/delete-account">Delete your account</Link><button className="llink" onClick={onCookies}>Cookie settings</button></div>
     </div><div style={{ width: '100%', marginTop: 18 }}>© {new Date().getFullYear()} {c.legal_name || c.brand}. Card orders are processed by our online reseller <a href="https://www.paddle.com" target="_blank" rel="noreferrer noopener">Paddle.com</a>, the Merchant of Record.</div></div></footer>
@@ -299,6 +300,7 @@ function Home({ info }) {
           <EmailStart trialDays={info.trial_days} where="hero" />
           <ul className="ltrust"><li>No card needed to start</li><li>Your data stays yours, read-only if you stop paying</li><li>Set up in minutes</li></ul>
           <Link className="llink2" to="/contact" onClick={() => track('cta_book_demo', { where: 'hero' })}>Prefer a walkthrough? Book a demo</Link>
+          {c.android_store_url && !inNativeApp() && <div className="lplay"><span>New: the Android app is on Google Play</span><PlayBadge href={c.android_store_url} height={44} onClick={() => track('cta_google_play', { where: 'hero' })} /></div>}
         </div>
         <HeroShowcase info={info} />
       </div></div>
@@ -752,7 +754,7 @@ function DownloadApp({ info }) {
     <section><div className="lwrap" style={{ maxWidth: 640, textAlign: 'center' }}>
       <div className="lsh"><h1 style={{ fontSize: 36 }}>Download our app</h1><p>Use {info.content.brand} on your phone: leads, follow-ups, property visits and your team in your pocket. Sign in with your workspace account.</p></div>
       <div style={{ display: 'grid', gap: 12, justifyItems: 'center' }}>
-        {play && <a className="lbtn p" href={play} target="_blank" rel="noreferrer">Get it on Google Play</a>}
+        {play && <PlayBadge href={play} height={56} onClick={() => track('cta_google_play', { where: 'download-page' })} />}
         <a className={play ? 'lbtn' : 'lbtn p'} href={APK_URL}>Download for Android (direct file)</a>
         {app.canPrompt && <button type="button" className="lbtn" onClick={app.install}>Install from this browser</button>}
         <p className="lmini">iPhone and iPad: open this site in Safari, tap Share, then Add to Home Screen. Android direct file: Android may ask you to allow installs from your browser once. Paying workspaces can also find the app inside the workspace under My Space.</p>

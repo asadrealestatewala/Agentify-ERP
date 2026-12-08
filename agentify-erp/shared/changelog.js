@@ -6,6 +6,13 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.185', date: '2026-12-08', title: 'Google Play launch kit, pop-up announcements and announcement notifications',
+    items: [
+      { text: 'Google Play launch kit, prepared and switched off: a launch blog article (held back from the daily drip), an announcement for every workspace and the Get it on Google Play badge for the website. Press Go live once Google has approved the app: the badge appears on the home page, footer, Download page and the workspace app page, the article is published and every workspace user gets the good news.', where: 'Console > Content > Announcements > Google Play launch', audience: 'platform' },
+      { text: 'Announcements can now open as a pop-up window once for each person (closing it counts as read), go to everyone\'s notification bell and phone once when they go live, and carry a button and a picture. Pressing the bell entry opens the announcement again.', where: 'Console > Content > Announcements > New or Edit', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.184', date: '2026-12-07', title: 'New console role: Onboarding & Support Manager',
     items: [
       { text: 'New console team role "Onboarding & Support Manager". It sees and manages every workspace (create new ones, also after a workspace was closed, edit profiles, owners and trials, suspend, cancel or reactivate, help users sign in), answers and resolves support tickets, and can use website, content, setup and system pages. It never sees money: billing, payments, invoices, revenue, cost & profit and AI costs are hidden, and amounts are removed from workspace details, search and alerts by the server. It cannot permanently delete a workspace: only the Platform Owner and Super Admin can.', where: 'Console > Team & security > Console users & roles', audience: 'platform' },

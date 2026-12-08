@@ -247,6 +247,34 @@ export function DemoRequestsPage() {
 }
 
 // ---------------------------------------------------------------- announcements
+/** Google Play launch kit: blog article + workspace pop-up/bell/push + website Play badge, prepared but off until Go live. */
+function PlayLaunchCard({ onChange }) {
+  const toast = useToast();
+  const can = useCan();
+  const [s, setS] = useState(null);
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => api.get(`${A}/play-launch`).then(setS).catch(() => setS(null)), []);
+  useEffect(() => { load(); }, [load]);
+  if (!s) return null;
+  const go = async () => {
+    setBusy(true);
+    try { const r = await api.post(`${A}/play-launch/go-live`); toast(`Launched: ${r.delivered} people notified`); setAsk(false); setS(r); onChange?.(); } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
+  };
+  const Row = ({ ok, label, detail }) => <li className="row" style={{ gap: 8, alignItems: 'baseline' }}><StatusBadge status={ok ? 'active' : 'pending'} label={ok ? 'live' : 'off'} /><span><b>{label}</b> <span className="muted">{detail}</span></span></li>;
+  return (
+    <FoldCard id="Content-Play launch" title="Google Play launch" summary={s.live ? 'Live' : 'Ready, switched off'}>
+      <p className="muted" style={{ marginTop: 0 }}>Everything for the Android app launch is prepared and stays off until you press Go live. Press it only after Google has approved the app and <a href={s.play_url} target="_blank" rel="noreferrer">its Play Store page</a> opens.</p>
+      <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: 6 }}>
+        <Row ok={s.website.live} label="Website" detail="Get it on Google Play badge on the home page, footer, Download page and the workspace app page" />
+        <Row ok={s.blog?.status === 'published'} label="Blog article" detail={<>{s.blog?.title} (draft in Marketing &gt; Blog agent; edit it there first if you like)</>} />
+        <Row ok={s.announcement?.state === 'live'} label="All workspaces" detail={<>pop-up once for each person, notification bell and phone push{s.announcement ? ` · seen ${s.announcement.seen} / read ${s.announcement.read_count}` : ''}</>} />
+      </ul>
+      {can('content.manage') && !s.live && <button className="btn primary" disabled={busy} onClick={() => setAsk(true)}>Go live</button>}
+      {ask && <ConfirmDialog title="Launch the Google Play app everywhere?" confirmLabel={busy ? 'Launching...' : 'Go live'} message="This adds the Google Play link to the website, publishes the blog article, and shows the announcement to every user in every workspace (pop-up, bell and phone push). Notifications cannot be taken back." onCancel={() => setAsk(false)} onConfirm={go} />}
+    </FoldCard>
+  );
+}
 const KINDS = [['info', 'Information'], ['release', 'Release notes'], ['feature', 'New feature'], ['maintenance', 'Maintenance'], ['billing', 'Billing']];
 const STATE_TONE = { draft: 'pending', scheduled: 'pending', live: 'active', retired: 'inactive' };
 const toLocalInput = (iso) => (iso ? new Date(new Date(iso).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
@@ -259,7 +287,7 @@ export function AnnouncementsPage() {
   const [ask, setAsk] = useState(null);
   useEffect(() => { api.get(`${A}/plans`).then((x) => setPlans(x.plans)).catch(() => {}); }, []);
   const save = async () => {
-    const body = { title: edit.title, body: edit.body, kind: edit.kind, version_tag: edit.version_tag, show_on_website: edit.show_on_website, publish_at: edit.publish_at ? new Date(edit.publish_at).toISOString() : null, retire_at: edit.retire_at ? new Date(edit.retire_at).toISOString() : null,
+    const body = { title: edit.title, body: edit.body, kind: edit.kind, version_tag: edit.version_tag, show_on_website: edit.show_on_website, popup: !!edit.popup, notify: !!edit.notify, cta_label: edit.cta_label || '', cta_url: edit.cta_url || '', image_url: edit.image_url || '', publish_at: edit.publish_at ? new Date(edit.publish_at).toISOString() : null, retire_at: edit.retire_at ? new Date(edit.retire_at).toISOString() : null,
       audience: { products: edit.products, plans: edit.plans, tenants: String(edit.tenants || '').split(',').map((x) => Number(x.trim())).filter(Boolean), roles: String(edit.roles || '').split(',').map((x) => x.trim()).filter(Boolean) } };
     try { if (edit.id) await api.put(`${A}/announcements/${edit.id}`, body); else await api.post(`${A}/announcements`, body); toast('Saved'); setEdit(null); load(); } catch (e) { toast(e.message, 'err'); }
   };
@@ -269,15 +297,16 @@ export function AnnouncementsPage() {
   return (
     <>
       <PageTitle title="Announcements & releases" sub="Notes shown inside workspaces (and optionally on the website). Publishing a note does not deploy software; the running version is shown below.">
-        {can('content.manage') && <button className="btn primary sm" onClick={() => setEdit({ title: '', body: '', kind: 'info', version_tag: '', show_on_website: false, publish_at: '', retire_at: '', products: [], plans: [], tenants: '', roles: '' })}>New announcement</button>}
+        {can('content.manage') && <button className="btn primary sm" onClick={() => setEdit({ title: '', body: '', kind: 'info', version_tag: '', show_on_website: false, popup: false, notify: false, cta_label: '', cta_url: '', image_url: '', publish_at: '', retire_at: '', products: [], plans: [], tenants: '', roles: '' })}>New announcement</button>}
       </PageTitle>
       <ErrorBox error={err} />
       {v && <FoldCard id="Content-Running version" title="Running version" summary="Which version is live" ><div className="pa-grid3" style={{ marginBottom: 0 }}>
         <div><div className="muted">Version</div><b>{v.version || 'unknown'}</b></div><div><div className="muted">Commit</div><b className="mono">{v.commit_short || 'unknown'}</b>{v.ref ? <span className="muted"> · {v.ref}</span> : ''}</div>
         <div><div className="muted">Deployed</div><b>{v.deployed_at ? when(v.deployed_at) : 'not recorded'}</b><div className="muted">Source: {v.source} · server started {when(v.server_started_at)}</div></div></div></FoldCard>}
+      <PlayLaunchCard onChange={load} />
       {!d ? (!err && <Loading />) : (
         <Card flush>{!d.items.length ? <Empty title="No announcements yet" /> : <div className="table-wrap"><table className="t"><thead><tr><th>Announcement</th><th>Audience</th><th>When</th><th>State</th><th>Seen / read</th><th /></tr></thead><tbody>
-          {d.items.map((a) => <tr key={a.id}><td><b>{a.title}</b>{a.version_tag && <span className="muted"> · v{a.version_tag}</span>}<div className="muted">{KINDS.find(([k]) => k === a.kind)?.[1]}{a.show_on_website ? ' · on website' : ''}</div></td>
+          {d.items.map((a) => <tr key={a.id}><td><b>{a.title}</b>{a.version_tag && <span className="muted"> · v{a.version_tag}</span>}<div className="muted">{KINDS.find(([k]) => k === a.kind)?.[1]}{a.popup ? ' · pop-up' : ''}{a.notify ? ' · bell + phone' : ''}{a.show_on_website ? ' · on website' : ''}</div></td>
             <td className="muted">{[a.audience.products?.length && a.audience.products.join(', '), a.audience.plans?.length && `plans: ${a.audience.plans.join(', ')}`, a.audience.tenants?.length && `${a.audience.tenants.length} workspace(s)`, a.audience.roles?.length && `roles: ${a.audience.roles.join(', ')}`].filter(Boolean).join(' · ') || 'Everyone'}</td>
             <td className="nowrap">{a.publish_at ? when(a.publish_at) : '—'}{a.retire_at && <div className="muted">until {when(a.retire_at)}</div>}</td>
             <td><StatusBadge status={STATE_TONE[a.state]} label={a.state} /></td><td>{a.seen} / {a.read_count}</td>
@@ -298,6 +327,13 @@ export function AnnouncementsPage() {
             <Field label="Publish at" hint="Empty = when you press Publish"><input type="datetime-local" className="input" value={edit.publish_at} onChange={(e) => setEdit({ ...edit, publish_at: e.target.value })} /></Field>
             <Field label="Hide after" hint="Optional"><input type="datetime-local" className="input" value={edit.retire_at} onChange={(e) => setEdit({ ...edit, retire_at: e.target.value })} /></Field>
           </div>
+          <div className="pa-grid3" style={{ marginBottom: 0 }}>
+            <Field label="Button text" hint="Optional, e.g. Get it on Google Play"><TextInput value={edit.cta_label || ''} onChange={(x) => setEdit({ ...edit, cta_label: x })} /></Field>
+            <Field label="Button link" hint="https://... or a page such as /whats-new"><TextInput value={edit.cta_url || ''} onChange={(x) => setEdit({ ...edit, cta_url: x })} /></Field>
+            <Field label="Picture" hint="Optional, https://... or /marketing/..."><TextInput value={edit.image_url || ''} onChange={(x) => setEdit({ ...edit, image_url: x })} /></Field>
+          </div>
+          <Toggle value={!!edit.popup} onChange={(x) => setEdit({ ...edit, popup: x })} label="Show as a pop-up window, once for each person (instead of a banner)" />
+          <Toggle value={!!edit.notify} onChange={(x) => setEdit({ ...edit, notify: x })} label="Also send it to everyone's notification bell and phone (once, when it goes live)" />
           <h4 style={{ margin: '8px 0' }}>Audience (nothing ticked = everyone)</h4>
           <Field label="Products"><div className="row" style={{ gap: 12 }}>{[['real_estate', 'Real estate'], ['construction', 'Construction']].map(([k, l]) => <label key={k} className="row" style={{ gap: 6 }}><input type="checkbox" checked={edit.products.includes(k)} onChange={() => toggle('products', k)} />{l}</label>)}</div></Field>
           <Field label="Plans"><div className="row wrap" style={{ gap: 12 }}><label className="row" style={{ gap: 6 }}><input type="checkbox" checked={edit.plans.includes('trial')} onChange={() => toggle('plans', 'trial')} />On trial</label>{plans.map((p) => <label key={p.id} className="row" style={{ gap: 6 }}><input type="checkbox" checked={edit.plans.includes(p.id)} onChange={() => toggle('plans', p.id)} />{p.name} <span className="muted mono">{p.id}</span></label>)}</div></Field>

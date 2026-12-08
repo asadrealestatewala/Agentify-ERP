@@ -16,6 +16,7 @@ import { sampleMoney } from './sample.js';
 import { TunnelCards, useTunnel } from './Tunnel.jsx';
 import { Beyond, CountryMenu, Partners, Reviews, Stories } from './Extra.jsx';
 import { CopyCtx, T } from './copy.jsx';
+import PlayBadge from '../../components/PlayBadge.jsx';
 import './previews.css';
 import './glow.css';
 
@@ -64,7 +65,7 @@ function Nav({ info, theme, toggleTheme }) {
   };
   const getApp = async () => { if (inst.canPrompt) { await inst.install(); return; } setOpen(false); document.getElementById('mobile')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth' }); };
   const installBtn = inst.installed ? null : inst.apk
-    ? <a className="gx-btn ghost sm" aria-label="Download app" title="Download app" href={inst.apk}><Ico n="download" size={16} /> <span className="gx-dl">Download app</span></a>
+    ? <a className="gx-btn ghost sm" aria-label="Download app" title="Download app" href={inst.play || inst.apk} {...(inst.play ? { target: '_blank', rel: 'noreferrer noopener' } : {})}><Ico n="download" size={16} /> <span className="gx-dl">Download app</span></a>
     : <button type="button" className="gx-btn ghost sm" aria-label="Download app" title="Download app" onClick={getApp}><Ico n="download" size={16} /> <span className="gx-dl">Download app</span></button>;
   return (
     <header className={`gx-nav ${scrolled ? 'scrolled' : ''}`}>
@@ -103,6 +104,7 @@ function Floaters() {
 }
 function Hero({ info, onFilm }) {
   const { country, countries, detected, manual, resetLocation } = useCountry();
+  const inst = useInstall();
   const nav = useNavigate();
   const loc = useLocation();
   const tun = useRef(null);
@@ -132,7 +134,9 @@ function Hero({ info, onFilm }) {
           {tunnel && <TunnelCards country={country} onPick={pick} />}
           {tunnel && <div className="gx-tun-scrim" aria-hidden="true" />}
           <div className="gx-wrap gx-hero-in">
-            <a className="gx-chip" href="#tour"><b className="gx-new">NEW</b> <T k="hero.chip" /> <Ico n="arrow" size={14} /></a>
+            {inst.play
+              ? <a className="gx-chip" href={inst.play} target="_blank" rel="noreferrer noopener" onClick={() => track('cta_google_play', { where: 'hero_chip' })}><b className="gx-new">NEW</b> Agentify ERP is now on Google Play <Ico n="arrow" size={14} /></a>
+              : <a className="gx-chip" href="#tour"><b className="gx-new">NEW</b> <T k="hero.chip" /> <Ico n="arrow" size={14} /></a>}
             <h1 id="gx-h1"><T k="hero.h1a" />{' '}<span className="gx-grad"><T k="hero.h1b" /></span></h1>
             {hook && hook !== global.hook && <p className="gx-hook" aria-live="polite">{hook}</p>}
             <p className="gx-sub"><T k="hero.sub" fallback={sub} /></p>
@@ -312,14 +316,15 @@ function Mobile() {
           <p className="gx-lead"><T k="mobile.lead" /></p>
           <ul className="gx-ticks col"><li>Installs on Android and iPhone from the browser</li><li>Bottom tabs for leads, tasks and alerts</li><li>Push reminders for your daily goals once installed</li></ul>
           <div className="gx-install">
+            {!inst.installed && inst.play && <div className="gx-play"><PlayBadge href={inst.play} height={56} onClick={() => track('cta_google_play', { where: 'mobile' })} /><p>Android: install from Google Play for automatic updates.</p></div>}
             {inst.installed ? <p>The app is installed on this device.</p> : inst.apk
-              ? <>{inst.play && <a className="gx-btn cream" href={inst.play} target="_blank" rel="noreferrer"><Ico n="download" size={17} /> Get it on Google Play</a>}<a className="gx-btn cream" href={inst.apk}><Ico n="download" size={17} /> Download the Android app</a><p>One tap downloads the app file. Open it to install; Android may ask you to allow installs from your browser once.</p></>
-              : <button type="button" className="gx-btn cream" onClick={onInstall}><Ico n="download" size={17} /> Download the app</button>}
+              ? <>{!inst.play && <><a className="gx-btn cream" href={inst.apk}><Ico n="download" size={17} /> Download the Android app</a><p>One tap downloads the app file. Open it to install; Android may ask you to allow installs from your browser once.</p></>}{inst.play && <a className="gx-linkbtn" href={inst.apk}>No Google Play on your phone? Download the app file</a>}</>
+              : <button type="button" className="gx-btn cream" onClick={onInstall}><Ico n="download" size={17} /> {inst.play ? 'Install from this browser' : 'Download the app'}</button>}
             {!inst.installed && !inst.apk && !inst.canPrompt && (inst.ios
               ? <p><b>On iPhone:</b> open this page in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>. Apple does not allow a one-click install.</p>
               : <p>Your browser has not offered the one-click install yet. In Chrome or Edge use the browser menu › <b>Install app</b>, or open your workspace and press <b>Download app</b> there.</p>)}
             {msg && <p role="status">{msg}</p>}
-            <small>{inst.play ? 'Also available on Google Play. The direct Android file is for phones without Google Play.' : 'The Android app file is signed for direct install. Versions on Google Play and the App Store are not published yet.'}</small>
+            <small>{inst.play ? 'Already installed the app file from our website? Uninstall it first, then install from Google Play. iPhone: add it to your home screen from Safari.' : 'The Android app file is signed for direct install. Versions on Google Play and the App Store are not published yet.'}</small>
           </div>
         </div>
       </div>
@@ -439,7 +444,7 @@ function Footer({ info }) {
         <div className="gx-foot-g">
           <div><p>{c.brand}: <T k="footer.tagline" /></p>{(c.contact_email || c.contact_phone || c.contact_phone_pk || c.address) && <p className="gx-fine">{[c.contact_email, ...phoneLinks(c).map((x) => <span key={x.href}>{x.label}: <a href={x.href}>{x.phone}</a></span>), c.address].filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x]))}</p>}{!!social.length && <p>{social.map(([k, v]) => <a key={k} href={v} target="_blank" rel="noreferrer noopener" className="gx-cap">{k}</a>)}</p>}</div>
           <div><h4>Product</h4><a href="#features">Features</a><a href="#tour">Live demo</a><a href="#pricing">Pricing</a><Link to="/real-estate">Real estate</Link><Link to="/construction">Construction</Link><Link to="/blog">Blog</Link></div>
-          <div><h4>Company</h4><Link to="/contact">Book a demo</Link><Link to="/signup">Start free</Link><Link to="/login">Sign in</Link>{!inst.installed && inst.apk && <a className="gx-linkbtn" href={inst.apk}>Download the app</a>}{!inst.installed && !inst.apk && <button type="button" className="gx-linkbtn" onClick={() => (inst.canPrompt ? inst.install() : document.getElementById('mobile')?.scrollIntoView({ behavior: 'smooth' }))}>Download the app</button>}</div>
+          <div><h4>Company</h4><Link to="/contact">Book a demo</Link><Link to="/signup">Start free</Link><Link to="/login">Sign in</Link>{inst.play && <PlayBadge href={inst.play} height={40} className="gx-foot-play" onClick={() => track('cta_google_play', { where: 'footer' })} />}{!inst.installed && inst.apk && <a className="gx-linkbtn" href={inst.apk}>Download the app</a>}{!inst.installed && !inst.apk && <button type="button" className="gx-linkbtn" onClick={() => (inst.canPrompt ? inst.install() : document.getElementById('mobile')?.scrollIntoView({ behavior: 'smooth' }))}>Download the app</button>}</div>
           <div><h4>Legal</h4>{(c.legal || []).map((d) => <Link key={d.slug} to={`/legal/${d.slug}`}>{d.title}</Link>)}<Link to="/delete-account">Delete your account</Link>
             <CountryMenu variant="foot" /></div>
         </div>
