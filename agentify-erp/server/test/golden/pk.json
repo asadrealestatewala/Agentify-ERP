@@ -11,8 +11,8 @@
  },
  "/api/installments?limit=200": {
   "status": 200,
-  "sha": "a90a67c6b7874977",
-  "bytes": 49420
+  "sha": "95f0005880d2a9e1",
+  "bytes": 49419
  },
  "/api/receivables": {
   "status": 200,
