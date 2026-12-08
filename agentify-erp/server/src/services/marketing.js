@@ -25,11 +25,11 @@ CREATE TABLE IF NOT EXISTS demo_requests(
 CREATE INDEX IF NOT EXISTS idx_demo_requests ON demo_requests(status, created_at);
 `;
 
+/** Who approved the standard legal text for publishing (shown to the console, not on the public page). */
+export const LEGAL_APPROVER = 'Hifi Marketing and Technologies Pvt Ltd (management)';
 const PLACEHOLDER_NOTE = 'Template: replace every [bracketed] item and have it reviewed by a qualified lawyer for your jurisdictions before publishing.';
 export const LEGAL_DEFAULTS = {
-  terms: { title: 'Terms of Service', body: `${PLACEHOLDER_NOTE}
-
-## 1. Who we are
+  terms: { title: 'Terms of Service', body: `## 1. Who we are
 Agentify ERP is provided by Hifi Marketing and Technologies Pvt Ltd (trading as Agentify ERP), a company registered with the SECP in Pakistan under registration number F305969, with its registered office at Office 01, Mezzanine Floor, Farooq Plaza, Main Ghous-e-Azam Road, Rawalpindi, Pakistan ("we", "us"). These terms apply to your use of the Agentify ERP website and software ("the Service").
 
 ## 2. Your account and workspace
@@ -64,9 +64,7 @@ The Service is provided "as is" without warranties to the extent the law allows.
 ## 9. Governing law
 These terms are governed by the laws of Pakistan. Contact: hello@agentifyerp.co, +92 316 8080801.
 ` },
-  privacy: { title: 'Privacy Policy', body: `${PLACEHOLDER_NOTE}
-
-## Who we are
+  privacy: { title: 'Privacy Policy', body: `## Who we are
 Agentify ERP ("we", "us") is provided by Hifi Marketing and Technologies Pvt Ltd (trading as Agentify ERP), a company registered with the SECP in Pakistan under registration number F305969, with its registered office at Office 01, Mezzanine Floor, Farooq Plaza, Main Ghous-e-Azam Road, Rawalpindi, Pakistan. This policy explains what personal data we handle in the website, the web app and the Android app, and the choices you have. Contact: hello@agentifyerp.co.
 
 ## Two roles
@@ -97,7 +95,7 @@ Data is encrypted in transit (HTTPS). Access is limited by role and logged. No s
 Workspace data is kept while the account exists and for 90 days after cancellation unless deleted sooner on request. Location readings are kept only for the retention period the company sets (default 30 days). Billing records are kept as long as the law requires.
 
 ## Your rights and deleting your data
-You can ask to access, export, correct or delete your data, and to object to or restrict some uses. Employees and other workspace users should first ask their company's administrator, who controls the workspace data. A workspace owner can request closure of the account and deletion of its data inside the app (Plan & Billing), and anyone can send a deletion request without signing in at /delete-account. We confirm the request with the account owner before deleting, and complete it within [number] days, except records we must keep by law.
+You can ask to access, export, correct or delete your data, and to object to or restrict some uses. Employees and other workspace users should first ask their company's administrator, who controls the workspace data. A workspace owner can request closure of the account and deletion of its data inside the app (Plan & Billing), and anyone can send a deletion request without signing in at /delete-account. We confirm the request with the account owner before deleting, and complete it within 30 days, except records we must keep by law.
 
 ## Children
 The Service is for businesses and is not directed at children under 16. We do not knowingly collect their data.
@@ -108,9 +106,7 @@ We will post changes here and, for material changes, tell account owners in adva
 ## Contact
 Hifi Marketing and Technologies Pvt Ltd, Office 01, Mezzanine Floor, Farooq Plaza, Main Ghous-e-Azam Road, Rawalpindi, Pakistan. Email: hello@agentifyerp.co. Phone: +92 316 8080801.
 ` },
-  refunds: { title: 'Cancellation & Refund Policy', body: `${PLACEHOLDER_NOTE}
-
-## Cancelling
+  refunds: { title: 'Cancellation & Refund Policy', body: `## Cancelling
 You can cancel at any time from Plan & Billing (card subscriptions) or by contacting us (bank and wallet payments). Access continues until the end of the period you paid for.
 
 ## After cancellation
@@ -122,9 +118,7 @@ If you are not satisfied, ask for a full refund within 14 days of your first pay
 ## Failed payments
 If a renewal payment fails you keep access for the grace period shown in Plan & Billing. After that the workspace becomes read-only until payment is made.
 ` },
-  subscription: { title: 'Subscription Terms', body: `${PLACEHOLDER_NOTE}
-
-## Plans and limits
+  subscription: { title: 'Subscription Terms', body: `## Plans and limits
 Each plan includes the users, projects, properties, storage and modules shown on the pricing page. Add-ons raise those limits. Limits are enforced by the Service.
 
 ## Billing periods and renewal
@@ -209,6 +203,13 @@ function ensure() {
   for (const [slug, d] of Object.entries(LEGAL_DEFAULTS)) pdb().prepare('INSERT OR IGNORE INTO legal_documents(slug,title,body,updated_by) VALUES(?,?,?,?)').run(slug, d.title, d.body, 'system');
   // an unedited, unpublished seeded privacy draft is replaced by the current template (edited or published ones are never touched)
   for (const [slug, d] of Object.entries(LEGAL_DEFAULTS)) pdb().prepare("UPDATE legal_documents SET body=? WHERE slug=? AND updated_by='system' AND status!='published' AND body!=?").run(d.body, slug, d.body);
+  // The company approved the standard text (Dec 2026): an untouched, never-published default goes live as version 1.
+  // A document someone edited in the console, or one that was ever published, is left for the console to publish.
+  for (const [slug, d] of Object.entries(LEGAL_DEFAULTS)) {
+    const row = pdb().prepare("SELECT * FROM legal_documents WHERE slug=? AND updated_by='system' AND status!='published' AND body=?").get(slug, d.body);
+    const everPublished = pdb().prepare('SELECT 1 FROM legal_document_versions WHERE slug=?').get(slug);
+    if (row && !everPublished) publishLegal(slug, { reviewed_by: LEGAL_APPROVER }, 'system', { skipEnsure: true });
+  }
   ready = true;
 }
 export const resetMarketingCache = () => { ready = false; };
@@ -332,8 +333,8 @@ export function saveLegal(slug, { title, body }, by) {
   return legalDoc(d.slug);
 }
 /** Publishing needs a named reviewer (the lawyer or person responsible), and refuses text that still has [placeholders]. */
-export function publishLegal(slug, { reviewed_by }, by) {
-  ensure();
+export function publishLegal(slug, { reviewed_by }, by, { skipEnsure = false } = {}) {
+  if (!skipEnsure) ensure();
   const d = pdb().prepare('SELECT * FROM legal_documents WHERE slug=?').get(String(slug));
   if (!d) throw new HttpError(404, 'Document not found');
   const reviewer = str(reviewed_by, 120, 'Reviewer');

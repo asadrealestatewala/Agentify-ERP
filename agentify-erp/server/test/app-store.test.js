@@ -60,7 +60,9 @@ test('privacy template covers the apps and points to the deletion page', async (
   const d = await call(P, 'GET', '/api/platform/legal/privacy');
   assert.equal(d.status, 200);
   for (const w of ['Location', 'microphone', '/delete-account', 'controller', 'processor']) assert.ok(d.data.body.includes(w), w);
-  assert.equal(d.data.status, 'draft', 'still a draft until a reviewer publishes it');
+  assert.equal(d.data.status, 'published', 'live for the Play listing');
+  assert.match(d.data.body, /within 30 days/);
+  assert.doesNotMatch(d.data.body, /\[[^\]]{2,80}\]|Template:/);
 });
 
 test('Google Play link must be a play.google.com address and is shown publicly', async () => {

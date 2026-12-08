@@ -39,7 +39,7 @@ test('marketing API: products, plans per family, honest defaults, main domain on
   assert.ok(m.data.plans.some((p) => p.product === 'construction') && m.data.plans.some((p) => p.product === 'real_estate'));
   assert.deepEqual(m.data.content.testimonials, [], 'no invented testimonials');
   assert.equal(m.data.trial_days, 7);
-  assert.ok(m.data.content.legal.every((d) => d.status === 'draft'));
+  assert.ok(m.data.content.legal.every((d) => d.status === 'published' && d.version === 1), 'the approved standard legal text is live');
   assert.equal((await call('acme.erp.test', 'GET', '/api/platform/marketing')).status, 404);
   // testimonials need a named person, company and permission
   assert.equal((await adm('PUT', '/marketing', { testimonials: [{ quote: 'Great', name: '', company: '' }] })).status, 400);
@@ -48,26 +48,29 @@ test('marketing API: products, plans per family, honest defaults, main domain on
   assert.equal((await call(P, 'GET', '/api/platform/marketing')).data.content.hero_title, 'Manage property and construction');
 });
 
-test('legal documents: drafts until a named reviewer publishes them; placeholders block publishing; versions kept', async () => {
+test('legal documents: standard text live as v1; edits are drafts until a named reviewer publishes; placeholders block publishing; versions kept', async () => {
   const d = await call(P, 'GET', '/api/platform/legal/terms');
-  assert.equal(d.data.status, 'draft'); assert.match(d.data.body, /\[bracketed\]/); assert.match(d.data.body, /Paddle\.com is the Merchant of Record/);
+  assert.equal(d.data.status, 'published'); assert.equal(d.data.version, 1);
+  assert.doesNotMatch(d.data.body, /\[[^\]]{2,80}\]|Template:/); assert.match(d.data.body, /Paddle\.com is the Merchant of Record/);
+  assert.equal((await adm('PUT', '/legal/terms', { body: '## Terms\nProvided by [company name].' })).status, 200);
   assert.equal((await adm('POST', '/legal/terms/publish', { reviewed_by: 'Counsel' })).status, 400, 'placeholders must be replaced first');
   const body = '## Terms\nThese are the reviewed terms of Agentify ERP Ltd.';
   assert.equal((await adm('PUT', '/legal/terms', { body })).status, 200);
+  assert.equal((await call(P, 'GET', '/api/platform/legal/terms')).data.version, 1, 'the public keeps seeing v1 while a draft is edited');
   assert.equal((await adm('POST', '/legal/terms/publish', {})).status, 400, 'a reviewer is required');
   const pub = await adm('POST', '/legal/terms/publish', { reviewed_by: 'Jane Counsel, Advocate' });
-  assert.equal(pub.status, 200); assert.equal(pub.data.version, 1);
+  assert.equal(pub.status, 200); assert.equal(pub.data.version, 2);
   assert.equal((await call(P, 'GET', '/api/platform/legal/terms')).data.status, 'published');
-  // editing again makes a draft, but the public keeps seeing version 1
+  // editing again makes a draft, but the public keeps seeing version 2
   await adm('PUT', '/legal/terms', { body: `${body}\nNew clause in progress.` });
   const live = (await call(P, 'GET', '/api/platform/legal/terms')).data;
-  assert.equal(live.version, 1); assert.ok(!live.body.includes('New clause'));
+  assert.equal(live.version, 2); assert.ok(!live.body.includes('New clause'));
   // signups record the accepted version
   assert.equal((await call(P, 'POST', '/api/platform/signup', { slug: 'noterms', company_name: 'X', admin_email: 'x@noterms.test', admin_password: 'Tenant@12345' })).status, 400, 'terms must be accepted');
   const s = await call(P, 'POST', '/api/platform/signup', { accept_terms: true, slug: 'acme', company_name: 'Acme Build', admin_name: 'Owner', admin_email: 'o@acme.test', admin_password: 'Tenant@12345', product: 'construction' });
   assert.equal(s.status, 201);
   const t = platformDb().prepare("SELECT terms_version, terms_accepted_at FROM tenants WHERE slug='acme'").get();
-  assert.equal(t.terms_version, 1); assert.ok(t.terms_accepted_at);
+  assert.equal(t.terms_version, 2); assert.ok(t.terms_accepted_at);
 });
 
 test('a new workspace gets a neutral website: nothing from the original company', async () => {
