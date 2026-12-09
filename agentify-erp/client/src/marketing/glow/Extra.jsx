@@ -22,7 +22,7 @@ export function Beyond() {
     <section className="gx-sec" id="erp" aria-labelledby="gx-erp-h">
       <span id="properties" className="h-anchor" aria-hidden="true" />
       <div className="gx-wrap">
-        <p className="gx-eyebrow gx-rv"><i>+</i> <T k="beyond.eyebrow" /></p>
+        <p className="gx-eyebrow gx-rv"><i>05</i> <T k="beyond.eyebrow" /></p>
         <h2 id="gx-erp-h" className="gx-h2 gx-rv"><T k="beyond.h2a" />{' '}<span className="gx-grad"><T k="beyond.h2b" /></span></h2>
         <p className="gx-lead gx-rv"><T k="beyond.lead" /></p>
         <ul className="gx-fgrid">{ERP.map(([n, t, d], k) => <li key={t} className="gx-card gx-rv" style={{ '--s': `${k * 50}ms` }} onPointerMove={spot}><span className="gx-tile"><Ico n={n} size={22} /></span><h3>{t}</h3><p>{d}</p></li>)}</ul>
@@ -219,7 +219,7 @@ export function Reviews({ list }) {
   const n = (list || []).length;
   const drift = n > 3;
   return (
-    <section className="gx-sec gx-reviews" id="reviews" aria-labelledby="gx-rv-h">
+    <section className={`gx-sec gx-reviews ${n ? '' : 'gx2-rev-empty'}`} id="reviews" aria-labelledby="gx-rv-h">
       <div className="gx-wrap">
         <p className="gx-eyebrow gx-rv"><i>★</i> <T k="reviews.eyebrow" /></p>
         <h2 id="gx-rv-h" className="gx-h2 gx-rv">{n ? <>What customers <span className="gx-grad">are saying</span></> : <>Using Agentify ERP? <span className="gx-grad">Tell us how it goes</span></>}</h2>

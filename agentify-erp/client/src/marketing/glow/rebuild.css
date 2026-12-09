@@ -1,0 +1,110 @@
+/* =====================================================================================================================
+   Landing rebuild (v1.186): a shorter page that shows the product above the fold. Same brand teal, fonts and cards as glow.css;
+   only layout changes live here. Hero is two columns on wide screens (words left, product right), a proof strip follows,
+   the scrolling word band and tunnel are gone, long grids are compact on phones and a slim start bar follows on phones.
+   ===================================================================================================================== */
+
+/* the brand's teal for the main button in the light theme (dark ink stays for the dark theme) */
+.glow[data-theme="light"] .gx-btn.cream{background:#0e7c6b;color:#fff;box-shadow:0 10px 30px rgba(14,124,107,.28)}
+.glow[data-theme="light"] .gx-btn.cream:hover{background:#0a5c50;box-shadow:0 14px 36px rgba(14,124,107,.36)}
+
+/* ---- hero */
+.glow .gx2-hero{text-align:left;padding:clamp(28px,4vw,64px) 0 clamp(36px,4vw,64px)}
+.glow .gx2-hero-g{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:clamp(28px,4vw,56px);align-items:center;max-width:1280px}
+.glow .gx2-copy .gx-chip{margin-bottom:20px}
+.glow .gx2-hero #gx-h1{font-size:clamp(34px,4.3vw,62px);line-height:1.04;max-width:12em;margin:0;text-wrap:balance}
+.glow .gx2-hero .gx-sub{margin:18px 0 26px;max-width:34em;font-size:clamp(16px,1.3vw,19px)}
+.glow .gx2-hero .gx-hook{margin:14px 0 0}
+.glow .gx2-hero .gx-cta{justify-content:flex-start}
+.glow .gx2-sub-cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin:18px 0 0}
+.glow .gx2-film{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--tx);text-decoration:none}
+.glow .gx2-play{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc)}
+.glow .gx2-hero .gx-ticks{justify-content:flex-start;margin-top:22px;gap:6px 18px;font-size:13.5px}
+.glow .gx2-hero .gx-loc{text-align:left;margin-left:0}
+.glow .gx2-stage{margin:0;max-width:none}
+.glow .gx2-stage .gx-laptop{transform:perspective(1600px) rotateY(calc(-6deg + var(--px) * -3deg)) rotateX(3deg);transform-origin:left center}
+.glow .gx2-stage .gx-hero-phone{right:-3%;bottom:-8%;width:clamp(120px,24%,190px)}
+.glow .gx2-stage .gx-pop.p1{left:-6%;top:6%}
+.glow .gx2-stage .gx-pop.p4{right:auto;left:8%;bottom:-6%}
+
+/* ---- proof strip */
+.glow .gx2-proof{padding:8px 0 8px}
+.glow .gx2-proof ul{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 auto}
+.glow .gx2-proof li{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--ln);border-radius:18px;background:var(--bg2)}
+.glow .gx2-proof li > span:last-child{display:grid;gap:2px;min-width:0}
+.glow .gx2-proof b{font:700 14.5px 'Inter',sans-serif;color:var(--tx)}
+.glow .gx2-proof small{font-size:12.5px;color:var(--mu);line-height:1.35}
+.glow .gx2-proof .gx-tile{flex:none}
+
+/* ---- who it is for: a still grid of chips (no marquee) */
+.glow .gx-seg{padding:clamp(40px,6vw,72px) 0}
+.glow .gx2-seg{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.glow .gx2-seg li{display:flex;align-items:center;gap:10px;padding:10px 16px 10px 10px;border:1px solid var(--ln);border-radius:16px;background:var(--bg2)}
+.glow .gx2-seg li > span:last-child{display:grid;gap:1px}
+.glow .gx2-seg b{font:700 14px 'Inter',sans-serif}.glow .gx2-seg small{font-size:12.5px;color:var(--mu)}
+.glow .gx2-seg .gx-tile{width:36px;height:36px;border-radius:11px}
+
+/* tighter vertical rhythm on all sections */
+.glow .gx-sec{padding:clamp(52px,7vw,96px) 0}
+
+/* ---- sticky start bar (phones only) */
+.glow .gx2-sticky{display:none}
+@media(max-width:760px){
+  .glow .gx2-sticky{display:flex;gap:8px;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:60;padding:8px;border:1px solid var(--ln);border-radius:999px;background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:var(--shadow-pop);transform:translateY(140%);transition:transform .25s ease}
+  .glow .gx2-sticky.on{transform:none}
+  .glow .gx2-sticky .gx-btn{flex:1;min-height:44px}
+}
+
+/* ---- tablets */
+@media(max-width:1024px){
+  .glow .gx2-hero-g{grid-template-columns:1fr;max-width:760px;text-align:center}
+  .glow .gx2-hero #gx-h1{margin:0 auto;max-width:13em}
+  .glow .gx2-hero .gx-sub{margin-left:auto;margin-right:auto}
+  .glow .gx2-hero .gx-cta,.glow .gx2-sub-cta,.glow .gx2-hero .gx-ticks{justify-content:center}
+  .glow .gx2-hero .gx-loc{text-align:center}
+  .glow .gx2-stage .gx-laptop{transform:none}
+  .glow .gx2-proof ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* ---- phones */
+@media(max-width:640px){
+  .glow .gx2-hero{padding-top:18px}
+  .glow .gx2-hero .gx-chip{font-size:12.5px;margin-bottom:16px}
+  .glow .gx2-hero #gx-h1{font-size:clamp(30px,8.6vw,38px)}
+  .glow .gx2-hero .gx-sub{margin:14px auto 20px}
+  .glow .gx2-hero .gx-cta{gap:10px}
+  .glow .gx2-hero .gx-cta .gx-btn{flex:1 1 100%;min-height:52px}
+  .glow .gx2-sub-cta{margin-top:14px}
+  .glow .gx2-hero .gx-ticks{display:none}
+  .glow .gx2-stage{margin-top:6px}
+  .glow .gx2-stage .gx-pop{display:none}
+  .glow .gx2-proof ul{grid-template-columns:1fr 1fr;gap:8px}
+  .glow .gx2-proof li{flex-direction:column;align-items:flex-start;gap:8px;padding:12px}
+  .glow .gx2-proof b{font-size:13.5px}.glow .gx2-proof small{font-size:12px}
+  .glow .gx2-seg{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;margin:0 -16px;padding:2px 16px;scroll-snap-type:x proximity;scrollbar-width:none}
+  .glow .gx2-seg li{flex:none;scroll-snap-align:start}
+  .glow .gx-sec{padding:44px 0}
+  /* features: compact rows instead of tall cards */
+  .glow .gx-fgrid{gap:8px}
+  .glow .gx-fgrid .gx-card{display:grid;grid-template-columns:40px 1fr;column-gap:12px;padding:14px;border-radius:18px}
+  .glow .gx-fgrid .gx-card .gx-tile{grid-row:span 2;width:40px;height:40px;margin:0}
+  .glow .gx-fgrid .gx-card h3{margin:0 0 2px;font-size:15.5px}
+  .glow .gx-fgrid .gx-card p{margin:0;font-size:13.5px}
+  /* how it works: 2 x 2 */
+  .glow .gx-steps{grid-template-columns:1fr 1fr !important;gap:18px 12px}
+  .glow .gx-steps p{font-size:13px}
+  /* pricing: swipe through the plans */
+  .glow .gx-plans{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin:0 -16px;padding:6px 16px 10px;scrollbar-width:none}
+  .glow .gx-plans::-webkit-scrollbar,.glow .gx2-seg::-webkit-scrollbar{display:none}
+  .glow .gx-plan{flex:0 0 84%;scroll-snap-align:center}
+  /* room for the sticky bar */
+  .glow .gx-foot{padding-bottom:90px}
+}
+@media(prefers-reduced-motion:reduce){.glow .gx2-sticky{transition:none}.glow .gx2-stage .gx-laptop{transform:none}}
+
+/* reviews without approved reviews yet: one quiet line, not a full section */
+.glow .gx2-rev-empty{padding:28px 0}
+.glow .gx2-rev-empty .gx-h2{font-size:clamp(22px,2.4vw,30px);margin-bottom:12px}
+.glow .gx2-rev-empty .gx-eyebrow{margin-bottom:8px}
+.glow .gx2-more{text-align:center;margin:18px 0 0}
+@media(min-width:1025px){.glow .gx2-hero #gx-h1{max-width:none;font-size:clamp(34px,3.9vw,58px)}}

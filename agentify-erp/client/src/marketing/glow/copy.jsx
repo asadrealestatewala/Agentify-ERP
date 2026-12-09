@@ -6,11 +6,12 @@ import { COPY_DEFAULTS } from '../../../../shared/landingCopy.js';
 
 export const CopyCtx = createContext({ copy: {}, cc: '', editor: null });
 
-export function T({ k, as: Tag = 'span', fallback = '' }) {
+export function T({ k, as: Tag = 'span', fallback = '', nb = false }) {
   const { copy, cc, editor } = useContext(CopyCtx);
   const saved = copy?.[`${k}@${cc}`] ?? copy?.[k];
   const val = saved ?? (COPY_DEFAULTS[k] || fallback);
-  if (!editor) return <>{val}</>;
+  // nb: keeps words like "follow-up" on one line (non-breaking hyphen) in big headlines
+  if (!editor) return <>{nb ? String(val).replace(/-/g, '\u2011') : val}</>;
   const commit = (el) => {
     const v = el.innerText.replace(/ /g, ' ').replace(/\s*\n+\s*/g, ' ').trim();
     if (v !== String(val)) editor.post({ t: 'copy', k, value: v, cc });

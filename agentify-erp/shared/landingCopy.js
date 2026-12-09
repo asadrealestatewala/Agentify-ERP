@@ -8,7 +8,7 @@ export const COPY = [
   ['Hero', 'hero.h1a', 'Headline, first part', 'Every real estate lead. Every follow-up.'],
   ['Hero', 'hero.h1b', 'Headline, highlighted part', 'One CRM.'],
   ['Hero', 'hero.sub', 'Sub-headline (overrides the market wording)', '', true],
-  ['Hero', 'hero.cta1', 'First button', 'Explore the CRM'],
+  ['Hero', 'hero.cta1', 'Second button (opens the live demo)', 'Try the live demo'],
   ['Hero', 'hero.tick1', 'Reassurance 1', 'No card needed to start'],
   ['Hero', 'hero.tick2', 'Reassurance 2', 'Phone, tablet and desktop'],
   ['Hero', 'hero.tick3', 'Reassurance 3', 'Your data stays yours: read-only, never deleted'],
@@ -52,11 +52,12 @@ export const COPY_KEY = /^[a-z0-9]+\.[a-z0-9]+(@[A-Z]{2})?$/;
 
 /** Sections of the landing page that can be switched off (the top bar, hero and footer always stay). */
 export const SECTIONS = [
-  ['partners', 'Partner logos'], ['segments', 'Who it is built for (scrolling cards)'], ['kinetic', 'Big scrolling words'], ['features', 'Features'],
+  ['partners', 'Partner logos'], ['segments', 'Who it is built for'], ['features', 'Features'],
   ['tour', 'Live product tour'], ['dashboard', 'Dashboard preview'], ['how', 'How it works'], ['beyond', 'The ERP behind it'], ['mobile', 'Mobile app'],
   ['stories', 'Customer stories'], ['reviews', 'Customer reviews'], ['pricing', 'Pricing'], ['faq', 'Questions'],
 ];
-export const SECTION_IDS = SECTIONS.map(([id]) => id);
+// 'kinetic' (the big scrolling words, removed in v1.186) stays a valid id so pages saved with it switched off still save
+export const SECTION_IDS = [...SECTIONS.map(([id]) => id), 'kinetic'];
 
 /** Check a saved copy map: known keys only, short text, no control characters. Returns the cleaned map; throws a readable Error. */
 export function cleanCopy(raw) {
