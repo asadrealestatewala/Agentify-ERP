@@ -9,6 +9,8 @@ const state = { evt: typeof window !== 'undefined' ? window.__erpInstallEvt || n
 /** The Android app file, built from /mobile (Capacitor) and served from the public site. */
 export const APK_URL = 'https://agentifyerp.co/downloads/agentify-erp.apk';
 export const inNativeApp = () => typeof window !== 'undefined' && (!!window.Capacitor?.isNativePlatform?.() || /; wv\)/.test(navigator.userAgent));
+/** The store app or an installed home-screen app (not a browser tab): sign-in shows the app's own full-screen look. */
+export const inAppShell = () => inNativeApp() || standalone() || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('source') === 'pwa');
 const isAndroid = () => typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
 // Google Play link, set by the public site from the console (empty until the store listing is live).
 export const setPlayUrl = (u) => { const v = typeof u === 'string' && /^https:\/\/play\.google\.com\//.test(u) ? u : ''; if (v !== state.play) { state.play = v; emit(); } };
