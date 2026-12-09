@@ -131,7 +131,7 @@ export function WebsitePage() {
   const set = (k) => (v) => setF({ ...f, [k]: v });
   const save = async () => {
     try {
-      await api.put(`${A}/marketing`, { brand: f.brand, hero_title: f.hero_title, hero_subtitle: f.hero_subtitle, announcement_bar: f.announcement_bar, legal_name: f.legal_name, contact_email: f.contact_email, android_store_url: f.android_store_url, contact_phone: f.contact_phone, contact_phone_pk: f.contact_phone_pk, address: f.address, social: f.social,
+      await api.put(`${A}/marketing`, { brand: f.brand, hero_title: f.hero_title, hero_subtitle: f.hero_subtitle, announcement_bar: f.announcement_bar, legal_name: f.legal_name, contact_email: f.contact_email, android_store_url: f.android_store_url === (d.content.android_store_url || '') ? undefined : f.android_store_url, contact_phone: f.contact_phone, contact_phone_pk: f.contact_phone_pk, address: f.address, social: f.social,
         real_estate: { title: f.re_title, subtitle: f.re_subtitle, features: textToPairs(f.re_features), use_cases: f.re_use.split('\n').filter((x) => x.trim()) },
         construction: { title: f.con_title, subtitle: f.con_subtitle, features: textToPairs(f.con_features), use_cases: f.con_use.split('\n').filter((x) => x.trim()) },
         faqs: textToPairs(f.faqs), testimonials: f.testimonials, partners: f.partners, seo: f.seo });

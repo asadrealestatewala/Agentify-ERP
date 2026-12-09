@@ -13,12 +13,12 @@ import Tour from './Tour.jsx';
 import { PhoneShot } from './RealShots.jsx';
 import { Ico, CountUp, DotField, reducedMotion, spot, useInstall, useReveal, useTheme } from './parts.jsx';
 import { sampleMoney } from './sample.js';
-import { TunnelCards, useTunnel } from './Tunnel.jsx';
 import { Beyond, CountryMenu, Partners, Reviews, Stories } from './Extra.jsx';
 import { CopyCtx, T } from './copy.jsx';
 import PlayBadge from '../../components/PlayBadge.jsx';
 import './previews.css';
 import './glow.css';
+import './rebuild.css';
 
 const NAV = [['#crm', 'CRM'], ['#pipeline', 'Pipeline'], ['#erp', 'Property management'], ['#mobile', 'Mobile app'], ['#pricing', 'Pricing'], ['#faq', 'FAQ']];
 const HOT = [['inbox', 'Lead inbox'], ['c360', 'Customer 360'], ['pipeline', 'Sales pipeline'], ['tasks', 'Follow-ups'], ['properties', 'Properties and interests'], ['mobile', 'Mobile CRM']];
@@ -105,10 +105,6 @@ function Floaters() {
 function Hero({ info, onFilm }) {
   const { country, countries, detected, manual, resetLocation } = useCountry();
   const inst = useInstall();
-  const nav = useNavigate();
-  const loc = useLocation();
-  const tun = useRef(null);
-  const tunnel = useTunnel(tun);
   const days = info.trial_days;
   // market wording from the country's copy map; a city is used only when it is on that country's list (no local office is implied)
   // wording of the market only when the visitor chose it or the server detected it; otherwise the neutral global wording
@@ -120,56 +116,84 @@ function Hero({ info, onFilm }) {
   const sub = (crm && crm.sub) || global.sub || 'Manage enquiries, client relationships, property interests and deals from one workspace, so your team knows who to contact, what happens next and where every opportunity stands.';
   const nameOf = (code) => (countries.find((c) => c.code === code) || {}).name || code;
   const parallax = (e) => { if (reducedMotion()) return; const b = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--px', ((e.clientX - b.left) / b.width - 0.5).toFixed(3)); e.currentTarget.style.setProperty('--py', ((e.clientY - b.top) / b.height - 0.5).toFixed(3)); };
-  // opens the live demo on one screen (also what the flying cards do)
-  const pick = (tab) => {
-    track('tour_tab', { where: `hero_${tab}` });
-    nav({ pathname: '/', search: loc.search, hash: `#tour-${tab}` });
-    setTimeout(() => document.getElementById('tour')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth' }), 60);
-  };
   return (
-    <section className="gx-hero" onPointerMove={parallax} aria-labelledby="gx-h1">
+    <section className="gx-hero gx2-hero" onPointerMove={parallax} aria-labelledby="gx-h1">
       <DotField /><div className="gx-hero-glow" aria-hidden="true" />
-      <div className={`gx-tunnel ${tunnel ? 'on' : ''}`} ref={tun}>
-        <div className="gx-tun-stick">
-          {tunnel && <TunnelCards country={country} onPick={pick} />}
-          {tunnel && <div className="gx-tun-scrim" aria-hidden="true" />}
-          <div className="gx-wrap gx-hero-in">
-            {inst.play
-              ? <a className="gx-chip" href={inst.play} target="_blank" rel="noreferrer noopener" onClick={() => track('cta_google_play', { where: 'hero_chip' })}><b className="gx-new">NEW</b> Agentify ERP is now on Google Play <Ico n="arrow" size={14} /></a>
-              : <a className="gx-chip" href="#tour"><b className="gx-new">NEW</b> <T k="hero.chip" /> <Ico n="arrow" size={14} /></a>}
-            <h1 id="gx-h1"><T k="hero.h1a" />{' '}<span className="gx-grad"><T k="hero.h1b" /></span></h1>
-            {hook && hook !== global.hook && <p className="gx-hook" aria-live="polite">{hook}</p>}
-            <p className="gx-sub"><T k="hero.sub" fallback={sub} /></p>
-            <div className="gx-cta">
-              <a href="#tour" className="gx-btn cream" onClick={() => track('cta_explore_crm', { where: 'hero' })}><Ico n="bolt" size={16} /> <T k="hero.cta1" /> <Ico n="arrow" size={17} /></a>
-              <Link to="/signup" className="gx-btn ring" onClick={() => track('cta_start_trial', { where: 'hero' })}>Start free for {days} days</Link>
-              <button type="button" className="gx-btn ghost" onClick={onFilm}><Ico n="play" size={14} /> Watch the {FILM.length * 3.6 | 0}-second tour</button>
-            </div>
-            <div className="gx-hot" role="group" aria-label="Open a screen of the live demo">
-              {HOT.map(([k, l]) => <button key={k} type="button" className="gx-hotbtn" onClick={() => pick(k)}>{l}</button>)}
-            </div>
-            <ul className="gx-ticks"><li><T k="hero.tick1" /></li><li><T k="hero.tick2" /></li><li><T k="hero.tick3" /></li></ul>
-            {detected && (manual && detected.country !== country.code
-              ? <p className="gx-loc">Showing wording for {country.name}. <button type="button" className="gx-linkbtn" onClick={resetLocation}>Use detected location ({city ? `${city}, ` : ''}{nameOf(detected.country)})</button></p>
-              : !manual && <p className="gx-loc">Wording for {city ? `${city}, ` : ''}{country.name}, from your approximate location. Change it any time in the country menu.</p>)}
+      <div className="gx-wrap gx2-hero-g">
+        <div className="gx-hero-in gx2-copy">
+          {inst.play
+            ? <a className="gx-chip" href={inst.play} target="_blank" rel="noreferrer noopener" onClick={() => track('cta_google_play', { where: 'hero_chip' })}><b className="gx-new">NEW</b> Agentify ERP is now on Google Play <Ico n="arrow" size={14} /></a>
+            : <a className="gx-chip" href="#tour"><b className="gx-new">NEW</b> <T k="hero.chip" /> <Ico n="arrow" size={14} /></a>}
+          <h1 id="gx-h1"><T k="hero.h1a" nb />{' '}<span className="gx-grad"><T k="hero.h1b" nb /></span></h1>
+          {hook && hook !== global.hook && <p className="gx-hook" aria-live="polite">{hook}</p>}
+          <p className="gx-sub"><T k="hero.sub" fallback={sub} /></p>
+          <div className="gx-cta">
+            <Link to="/signup" className="gx-btn cream" onClick={() => track('cta_start_trial', { where: 'hero' })}>Start free for {days} days <Ico n="arrow" size={17} /></Link>
+            <a href="#tour" className="gx-btn ring" onClick={() => track('cta_explore_crm', { where: 'hero' })}><Ico n="bolt" size={16} /> <T k="hero.cta1" /></a>
           </div>
+          <div className="gx2-sub-cta">
+            {inst.play && !inst.installed && <PlayBadge href={inst.play} height={44} onClick={() => track('cta_google_play', { where: 'hero' })} />}
+            <button type="button" className="gx-linkbtn gx2-film" onClick={onFilm}><span className="gx2-play" aria-hidden="true"><Ico n="play" size={12} /></span> Watch the {FILM.length * 3.6 | 0}-second tour</button>
+          </div>
+          <ul className="gx-ticks"><li><T k="hero.tick1" /></li><li><T k="hero.tick2" /></li><li><T k="hero.tick3" /></li></ul>
+          {detected && (manual && detected.country !== country.code
+            ? <p className="gx-loc">Showing wording for {country.name}. <button type="button" className="gx-linkbtn" onClick={resetLocation}>Use detected location ({city ? `${city}, ` : ''}{nameOf(detected.country)})</button></p>
+            : !manual && <p className="gx-loc">Wording for {city ? `${city}, ` : ''}{country.name}, from your approximate location. Change it any time in the country menu.</p>)}
         </div>
-      </div>
-      <div className="gx-wrap">
-        <div className="gx-stage">
-          <Floaters />
+        <div className="gx-stage gx2-stage">
           <div className="gx-laptop">
             <div className="gx-lap-top"><i /><i /><i /><span>sample data</span></div>
             <div className="gx-lap-screen"><img src={shot('re-dash', country.code)} width="2200" height="1480" alt={`The Agentify dashboard, from a ${country.name} demo workspace with sample data`} fetchPriority="high" onError={(e) => { e.currentTarget.style.display = 'none'; }} /><span className="gx-scan" aria-hidden="true" /></div>
           </div>
           <div className="gx-hero-phone"><PhoneShot code={country.code} compact /></div>
           <div className="gx-pop p1" aria-hidden="true"><b>New lead assigned</b><small>Sample lead · website · 9 min ago</small></div>
-          <div className="gx-pop p2" aria-hidden="true"><b>✓ Viewing booked</b><small>Sample · Thursday, 11:00</small></div>
-          <div className="gx-pop p3" aria-hidden="true"><b>Follow-up due today, 4:00 pm</b><small>Call back · sample</small></div>
-          <div className="gx-pop p4" aria-hidden="true"><b>Deal moved to Offer</b><small>Sample deal</small></div>
+          <div className="gx-pop p4" aria-hidden="true"><b>✓ Viewing booked</b><small>Sample · Thursday, 11:00</small></div>
         </div>
       </div>
     </section>
+  );
+}
+
+// ---------------------------------------------------------------- proof strip (facts only, no invented numbers)
+const SHORT = { 'United States': 'US', 'United Kingdom': 'UK', 'United Arab Emirates': 'UAE' };
+function Proof({ info }) {
+  const inst = useInstall();
+  const { countries } = useCountry();
+  const names = countries.map((c) => c.name);
+  const facts = [
+    inst.play ? ['download', 'Android app on Google Play', 'Same workspace, in your pocket'] : ['download', 'Phone, tablet and desktop', 'Installs from the browser'],
+    ['pin', `Ready for ${names.length > 1 ? `${names.length} countries` : names[0] || 'your country'}`, names.slice(0, 5).map((x) => SHORT[x] || x).join(', ')],
+    ['key', 'A separate database per company', 'Roles, two-factor sign-in, audit trail'],
+    ['check', `${info.trial_days}-day free trial`, 'No card needed. Your data is never deleted'],
+  ];
+  return (
+    <section className="gx2-proof" aria-label="Why teams pick Agentify">
+      <ul className="gx-wrap">{facts.map(([n, t, s]) => <li key={t}><span className="gx-tile"><Ico n={n} size={20} /></span><span><b>{t}</b><small>{s}</small></span></li>)}</ul>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- sticky bar on phones (after the hero, hidden near the end)
+function StickyCta() {
+  const inst = useInstall();
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const h = () => {
+      const hero = document.querySelector('.gx2-hero');
+      const fin = document.getElementById('gx-fin-h');
+      const past = hero ? hero.getBoundingClientRect().bottom < 0 : window.scrollY > 600;
+      const near = fin ? fin.getBoundingClientRect().top < window.innerHeight : false;
+      setOn(past && !near);
+    };
+    h(); window.addEventListener('scroll', h, { passive: true }); return () => window.removeEventListener('scroll', h);
+  }, []);
+  return (
+    <div className={`gx2-sticky ${on ? 'on' : ''}`} aria-hidden={!on}>
+      <Link to="/signup" className="gx-btn cream sm" tabIndex={on ? 0 : -1} onClick={() => track('cta_start_trial', { where: 'sticky' })}>Start free</Link>
+      {inst.play && !inst.installed
+        ? <a className="gx-btn ring sm" href={inst.play} target="_blank" rel="noreferrer noopener" tabIndex={on ? 0 : -1} onClick={() => track('cta_google_play', { where: 'sticky' })}><Ico n="download" size={15} /> Get the app</a>
+        : <a className="gx-btn ring sm" href="#tour" tabIndex={on ? 0 : -1}>Live demo</a>}
+    </div>
   );
 }
 
@@ -179,22 +203,13 @@ function Segments() {
   const cards = SEGMENTS.map(([n, t, s]) => <li key={t}><span className="gx-tile"><Ico n={n} size={22} /></span><span><b>{t}</b><small>{s}</small></span></li>);
   return (
     <section className="gx-seg" aria-label="Who it is built for">
-      <p className="gx-eyebrow center"><i>00</i> <T k="segments.eyebrow" /></p>
-      <div className="gx-marq" tabIndex={0} aria-label="Who Agentify is built for. Hover or focus to pause."><ul className="gx-track">{cards}</ul><ul className="gx-track" aria-hidden="true">{cards}</ul></div>
+      <div className="gx-wrap">
+        <p className="gx-eyebrow center"><T k="segments.eyebrow" /></p>
+        <ul className="gx2-seg">{cards}</ul>
+      </div>
     </section>
   );
 }
-const WORDS = ['Leads', 'Follow-ups', 'Pipeline', 'Properties', 'Instalments', 'Receipts', 'Commissions', 'Reports'];
-function Kinetic() {
-  const row = <ul className="gx-kin-t">{WORDS.map((w) => <li key={w}>{w}<em>★</em></li>)}</ul>;
-  return (
-    <div className="gx-kin" aria-hidden="true">
-      <div className="gx-kin-a"><div className="gx-kin-run">{row}{row}</div></div>
-      <div className="gx-kin-b"><div className="gx-kin-run">{row}{row}</div></div>
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------- features (spotlight cards)
 const FEATURES = [
   ['bolt', 'Lead capture and sources', 'Website form, manual entry and spreadsheet import, with the source kept on every lead.'],
@@ -311,20 +326,20 @@ function Mobile() {
           <div className="gx-pop m2" aria-hidden="true"><b>✓ Viewing booked, Thursday</b><small>sample</small></div>
         </div>
         <div className="gx-rv">
-          <p className="gx-eyebrow"><i>05</i> <T k="mobile.eyebrow" /></p>
+          <p className="gx-eyebrow"><i>06</i> <T k="mobile.eyebrow" /></p>
           <h2 id="gx-mob-h" className="gx-h2"><T k="mobile.h2a" />{' '}<span className="gx-grad"><T k="mobile.h2b" /></span></h2>
           <p className="gx-lead"><T k="mobile.lead" /></p>
-          <ul className="gx-ticks col"><li>Installs on Android and iPhone from the browser</li><li>Bottom tabs for leads, tasks and alerts</li><li>Push reminders for your daily goals once installed</li></ul>
+          <ul className="gx-ticks col"><li>{inst.play ? 'Android app on Google Play; iPhone adds it from Safari' : 'Installs on Android and iPhone from the browser'}</li><li>Bottom tabs for leads, tasks and alerts</li><li>Push reminders for your daily goals once installed</li></ul>
           <div className="gx-install">
             {!inst.installed && inst.play && <div className="gx-play"><PlayBadge href={inst.play} height={56} onClick={() => track('cta_google_play', { where: 'mobile' })} /><p>Android: install from Google Play for automatic updates.</p></div>}
             {inst.installed ? <p>The app is installed on this device.</p> : inst.apk
               ? <>{!inst.play && <><a className="gx-btn cream" href={inst.apk}><Ico n="download" size={17} /> Download the Android app</a><p>One tap downloads the app file. Open it to install; Android may ask you to allow installs from your browser once.</p></>}{inst.play && <a className="gx-linkbtn" href={inst.apk}>No Google Play on your phone? Download the app file</a>}</>
-              : <button type="button" className="gx-btn cream" onClick={onInstall}><Ico n="download" size={17} /> {inst.play ? 'Install from this browser' : 'Download the app'}</button>}
-            {!inst.installed && !inst.apk && !inst.canPrompt && (inst.ios
+              : inst.play ? (inst.canPrompt && <button type="button" className="gx-linkbtn" onClick={onInstall}>Or install it from this browser</button>) : <button type="button" className="gx-btn cream" onClick={onInstall}><Ico n="download" size={17} /> Download the app</button>}
+            {!inst.installed && !inst.apk && !inst.canPrompt && !inst.play && (inst.ios
               ? <p><b>On iPhone:</b> open this page in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>. Apple does not allow a one-click install.</p>
               : <p>Your browser has not offered the one-click install yet. In Chrome or Edge use the browser menu › <b>Install app</b>, or open your workspace and press <b>Download app</b> there.</p>)}
             {msg && <p role="status">{msg}</p>}
-            <small>{inst.play ? 'Already installed the app file from our website? Uninstall it first, then install from Google Play. iPhone: add it to your home screen from Safari.' : 'The Android app file is signed for direct install. Versions on Google Play and the App Store are not published yet.'}</small>
+            <small>{inst.play ? 'Already installed the app file from our website? Uninstall it first, then install from Google Play. iPhone: add it to your home screen from Safari.' : 'The Android app file is signed for direct install. An App Store version is not published yet.'}</small>
           </div>
         </div>
       </div>
@@ -346,7 +361,7 @@ function Pricing({ info }) {
   return (
     <section className="gx-sec" id="pricing" aria-labelledby="gx-pr-h">
       <div className="gx-wrap">
-        <p className="gx-eyebrow gx-rv"><i>06</i> <T k="pricing.eyebrow" /></p>
+        <p className="gx-eyebrow gx-rv"><i>07</i> <T k="pricing.eyebrow" /></p>
         <h2 id="gx-pr-h" className="gx-h2 gx-rv"><T k="pricing.h2a" />{' '}<span className="gx-grad"><T k="pricing.h2b" /></span></h2>
         <p className="gx-lead gx-rv">Every eligible new workspace starts with a {info.trial_days}-day free trial, no card needed. Prices in {cur}{cur !== country.currency ? ` (${country.name} prices are not set yet)` : ''}.</p>
         <div className="gx-toggle gx-rv" role="group" aria-label="Billing period">{[['month', 'Monthly'], ['half', '6 months'], ['year', 'Yearly']].filter(([k]) => k === 'month' || plans.some((p) => p.price?.[cur]?.[k] != null)).map(([k, l]) => { const pct = k === 'month' ? 0 : Math.max(0, ...plans.map((p) => { const pr = p.price?.[cur]; const f = k === 'half' ? 6 : 12; return pr?.month && pr[k] && pr[k] < pr.month * f ? Math.round((1 - pr[k] / (pr.month * f)) * 100) : 0; })); return <button key={k} type="button" aria-pressed={int === k} className={int === k ? 'on' : ''} onClick={() => setInt(k)}>{l}{pct ? ` · save ${pct}%` : ''}</button>; })}</div>
@@ -375,25 +390,29 @@ const FAQS = [
   ['Can agents see only their own leads?', 'Yes. Each role has its own permissions, and a role can be limited to the leads assigned to that person. Managers can see the whole team.'],
   ['Can we bring our existing contacts?', 'Yes. Import contacts from a spreadsheet, or add them by hand.'],
   ['Can we change the pipeline stages?', 'Yes. Stage names, colours and lead sources are settings in your workspace.'],
-  ['Is there a mobile app?', 'The CRM installs on Android and iPhone from the browser, with bottom tabs and push reminders. Native versions in Google Play and the App Store are not published yet.'],
   ['Does it send WhatsApp messages?', 'It opens a ready message in your own WhatsApp; it does not send WhatsApp messages automatically. Calls and text messages go through your own Twilio account once you connect it.'],
   ['Is our data separate from other companies?', 'Yes. Every company has its own database, with role-based access, two-factor sign-in and an audit trail.'],
   ['What happens when the trial ends?', 'If you do not choose a plan, the workspace becomes read-only: you can still sign in and export everything. Nothing is deleted.'],
 ];
 function FAQ({ extra }) {
+  const inst = useInstall();
   const [open, setOpen] = useState(0);
-  const key = (q) => q.toLowerCase().replace(/[^a-z]/g, '');
-  const all = [...FAQS, ...extra.filter(([q]) => !FAQS.some(([x]) => key(x) === key(q)))];
+  const key = (q) => q.toLowerCase().replace(/\b(the|my|our|we|i|a|an)\b/g, '').replace(/[^a-z]/g, '');
+  const [more, setMore] = useState(false);
+  const app = ['Is there a mobile app?', inst.play ? 'Yes. Agentify ERP is on Google Play for Android, with bottom tabs and push reminders, and it signs in to the same workspace. On iPhone, add it to your home screen from Safari; an App Store version is not published yet.' : 'The CRM installs on Android and iPhone from the browser, with bottom tabs and push reminders. Native versions in Google Play and the App Store are not published yet.'];
+  const base = [...FAQS.slice(0, 4), app, ...FAQS.slice(4)];
+  const all = [...base, ...extra.filter(([q]) => !base.some(([x]) => key(x) === key(q)))];
   return (
     <section className="gx-sec" id="faq" aria-labelledby="gx-faq-h">
       <div className="gx-wrap narrow">
-        <p className="gx-eyebrow gx-rv"><i>07</i> <T k="faq.eyebrow" /></p>
+        <p className="gx-eyebrow gx-rv"><i>08</i> <T k="faq.eyebrow" /></p>
         <h2 id="gx-faq-h" className="gx-h2 gx-rv"><T k="faq.h2a" />{' '}<span className="gx-grad"><T k="faq.h2b" /></span></h2>
-        <div className="gx-faq">{all.map(([q, a], k) => (
+        <div className="gx-faq">{(more ? all : all.slice(0, 6)).map(([q, a], k) => (
           <div key={q} className={`gx-qa gx-rv ${open === k ? 'open' : ''}`}>
             <h3><button type="button" aria-expanded={open === k} aria-controls={`gx-a${k}`} id={`gx-q${k}`} onClick={() => setOpen(open === k ? -1 : k)}>{q}<span aria-hidden="true">+</span></button></h3>
             <div className="gx-a" id={`gx-a${k}`} role="region" aria-labelledby={`gx-q${k}`}><div><p>{a}</p></div></div>
           </div>))}</div>
+        {!more && all.length > 6 && <p className="gx2-more"><button type="button" className="gx-btn ring sm" onClick={() => setMore(true)}>Show all {all.length} questions</button></p>}
       </div>
     </section>
   );
@@ -409,7 +428,7 @@ function Final({ info }) {
       <div className="gx-wrap">
         <div className="gx-final gx-rv">
           <div className="gx-final-l">
-            <p className="gx-eyebrow"><i>08</i> <T k="final.eyebrow" /></p>
+            <p className="gx-eyebrow"><i>09</i> <T k="final.eyebrow" /></p>
             <h2 id="gx-fin-h" className="gx-h2"><T k="final.h2a" />{' '}<em className="gx-grad"><T k="final.h2b" /></em>.</h2>
             <p className="gx-lead">Free for {info.trial_days} days, no card needed. If you stop, your data becomes read-only and is never deleted.</p>
             <div className="gx-cta">
@@ -498,14 +517,14 @@ export default function Glow({ info, editor }) {
       <Nav info={info} theme={theme} toggleTheme={toggleTheme} />
       <main id="main">
         <Hero info={info} onFilm={() => setFilm(true)} />
+        <Proof info={info} />
         {show('partners') && <Partners list={(info.content.partners || []).filter((p) => !p.country || p.country === country.code)} />}
-        {show('segments') && <Segments />}
-        {show('kinetic') && <Kinetic />}
-        {show('features') && <Features />}
         {show('tour') && <Tour />}
+        {show('features') && <Features />}
         {show('dashboard') && <Dashboard />}
         {show('how') && <How />}
         {show('beyond') && <Beyond />}
+        {show('segments') && <Segments />}
         {show('mobile') && <Mobile />}
         {show('stories') && <Stories list={(info.content.testimonials || []).filter((t) => !t.country || t.country === country.code)} />}
         {show('reviews') && <Reviews list={(info.content.reviews || []).filter((r) => !r.country || r.country === country.code)} />}
@@ -514,6 +533,7 @@ export default function Glow({ info, editor }) {
         <Final info={info} />
       </main>
       <Footer info={info} />
+      {!editor && <StickyCta />}
       {film && <Film onClose={() => setFilm(false)} />}
     </div>
     </CopyCtx.Provider>
