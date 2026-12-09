@@ -17,5 +17,5 @@ export function clearReloadMark() { try { sessionStorage.removeItem(KEY); } catc
 
 /** Vite reports a missing page file before React sees it: reload straight away instead of drawing the error screen. */
 export function watchStaleChunks() {
-  window.addEventListener('vite:preloadError', (e) => { if (reloadForNewVersion()) e.preventDefault(); });
+  window.addEventListener('vite:preloadError', (e) => { if (navigator.onLine === false) return; if (reloadForNewVersion()) e.preventDefault(); }); // offline: the screen explains instead
 }

@@ -6,7 +6,7 @@ import { useDraftReopen, useFormDraft } from '../components/Drafts.jsx';
 import PropertyPicker from '../components/PropertyPicker.jsx';
 import { DocumentsPanel } from '../components/Uploaders.jsx';
 import { PORTIONS } from '../../../shared/rentPortions.js';
-import { api, download } from '../api.js';
+import { api, download, isQueued } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast } from '../context.jsx';
 import { date, money, cur, getRegion } from '../format.js';
 import DeleteLinksDialog, { checkThenDelete } from '../components/DeleteLinks.jsx';
@@ -276,7 +276,7 @@ function QuickProperty({ unit, onClose, onSaved }) {
   const [p, setP] = useState({ title: unit || '', property_type: 'Houses', portion: '', address: unit || '', city: '', area_size: '', unit: areaUnits()[0] });
   const set = (k) => (e) => setP({ ...p, [k]: e.target.value });
   const save = async () => {
-    try { const r = await api.post('/api/properties', { ...p, purpose: 'Rent', portion: p.portion || null, area_size: Number(p.area_size) || null }); toast(`Property ${r.code} added`, 'ok'); onSaved(r); } catch (e) { toast(e.message, 'err'); }
+    try { const r = await api.post('/api/properties', { ...p, purpose: 'Rent', portion: p.portion || null, area_size: Number(p.area_size) || null }, { noQueue: true }); toast(`Property ${r.code} added`, 'ok'); onSaved(r); } catch (e) { toast(e.message, 'err'); }
   };
   return (
     <Modal title="Add a rental property" size="sm" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!p.title.trim()} onClick={save}>Add property</button></>}>
@@ -417,7 +417,8 @@ function RecordPayment({ lease, charges, onClose, onDone }) {
   const acct = direct ? 'owner' : f.account_id || treasury.find((a) => (f.method === 'Cash' ? a.subtype === 'cash' : ['bank', 'online'].includes(a.subtype)))?.id || '';
   const save = async () => {
     try {
-      await api.post(`/api/rentals/leases/${lease.id}/payments`, { ...f, amount: Number(f.amount || total), account_id: direct ? null : Number(acct), direct_to_owner: direct, charge_ids: sel });
+      const r = await api.post(`/api/rentals/leases/${lease.id}/payments`, { ...f, amount: Number(f.amount || total), account_id: direct ? null : Number(acct), direct_to_owner: direct, charge_ids: sel });
+      if (isQueued(r)) { toast('Payment saved on this device as Pending. It is recorded and the receipt is issued when you are back online.', 'ok'); onDone(); return; }
       toast(direct ? 'Recorded as paid to the owner; receipt issued' : 'Payment recorded and receipt issued', 'ok'); onDone();
     } catch (e) { toast(e.message, 'err'); }
   };

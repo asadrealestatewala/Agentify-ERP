@@ -6,7 +6,7 @@ import Icon from '../components/Icon.jsx';
 import { DocumentsPanel } from '../components/Uploaders.jsx';
 import { DocFooter, DocHeader } from '../components/DocBrand.jsx';
 import { BackLink, Card, ConfirmDialog, CurrencyInput, DateRangeFilter, Field, KV, Loading, Modal, PageHead, Select, StatusBadge } from '../components/ui.jsx';
-import { api, download } from '../api.js';
+import { api, download, isQueued } from '../api.js';
 import { printPdf } from '../printPdf.js';
 import CustomerPicker from '../components/CustomerPicker.jsx';
 import { DraftNotice, useFormDraft } from '../components/Drafts.jsx';
@@ -119,7 +119,9 @@ export function ReceiptForm() {
     try {
       const body = { ...p, contact_id: contactId, amount, overpayment: over || excess > 0 ? over : undefined };
       if (bundle) body.splits = partsList.map((x) => ({ sale_id: x.id, amount: Number(shares[x.id]) || 0 })).filter((x) => x.amount > 0); else body.sale_id = saleId || undefined;
-      const r = await api.post('/api/receipts', body); draft.clear(); toast(`Receipt ${r.receipt_no} created`, 'ok'); nav(`/receipts/${r.id}`);
+      const r = await api.post('/api/receipts', body); draft.clear();
+      if (isQueued(r)) { toast('Receipt saved on this device as Pending. It gets its number when you are back online.', 'ok'); nav('/receipts'); return; }
+      toast(`Receipt ${r.receipt_no} created`, 'ok'); nav(`/receipts/${r.id}`);
     } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
 

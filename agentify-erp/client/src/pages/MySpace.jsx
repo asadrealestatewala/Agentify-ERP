@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { FormModal } from '../components/ResourcePage.jsx';
 import Icon from '../components/Icon.jsx';
 import { Avatar, Card, ConfirmDialog, Empty, Field, KV, Loading, Modal, PageHead, Select, Stat, StatusBadge, Tabs } from '../components/ui.jsx';
-import { api, download, fileUrl } from '../api.js';
+import { api, download, fileUrl, isQueued } from '../api.js';
 import { useFetch, useToast, useUndoDelete } from '../context.jsx';
 import { date, dateTime, money, todayPK, titleCase } from '../format.js';
 
@@ -285,7 +285,7 @@ function AssignModal({ onClose, onDone }) {
   const toggle = (id) => setF((x) => ({ ...x, pick: x.pick.includes(id) ? x.pick.filter((i) => i !== id) : [...x.pick, id] }));
   const save = async () => {
     setBusy(true);
-    try { const r = await api.post('/api/staff/work-tasks', { title: f.title, description: f.description, priority: f.priority, due_date: f.due_date || undefined, assigned_to_list: f.pick }); toast(`Assigned to ${r.ids.length} person(s) — they have been notified`, 'ok'); onDone(); } catch (e) { toast(e.message, 'err'); setBusy(false); }
+    try { const r = await api.post('/api/staff/work-tasks', { title: f.title, description: f.description, priority: f.priority, due_date: f.due_date || undefined, assigned_to_list: f.pick }); toast(isQueued(r) ? 'Saved on this device — the task is assigned and people are notified when you are back online' : `Assigned to ${r.ids.length} person(s) — they have been notified`, 'ok'); onDone(); } catch (e) { toast(e.message, 'err'); setBusy(false); }
   };
   return (
     <Modal title="Assign a task" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || !f.title.trim() || !f.pick.length} onClick={save}>{busy ? 'Assigning…' : `Assign to ${f.pick.length || ''} ${f.pick.length === 1 ? 'person' : 'people'}`}</button></>}>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Empty, ErrorBox, Field, Loading, Modal, StatusBadge } from './ui.jsx';
-import { api } from '../api.js';
+import { api, isQueued } from '../api.js';
 import { useAuth, useToast } from '../context.jsx';
 import { dateTime, getRegion } from '../format.js';
 import { t, getLanguage } from '../i18n.js';
@@ -86,7 +86,7 @@ export function VisitForm({ initial = {}, fixed = {}, onClose, onSaved }) {
     try {
       const body = { ...f, contact_id: f.contact_id || null, property_id: f.property_id || null, agent_id: f.agent_id || undefined, ends_at: f.ends_at || undefined, timezone: f.timezone === cfg.timezone ? null : f.timezone };
       const r = f.id ? await api.put(`/api/appointments/${f.id}`, body) : await api.post('/api/appointments', { ...body, client_key: key.current });
-      toast(t('common.saved', 'Saved')); onSaved?.(r);
+      toast(isQueued(r) ? 'Saved on this device — sent when you are back online' : t('common.saved', 'Saved')); onSaved?.(r);
     } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
   return (
