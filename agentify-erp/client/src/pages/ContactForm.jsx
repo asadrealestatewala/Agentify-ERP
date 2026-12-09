@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, CurrencyInput, Drawer, Field, Select, TagInput } from '../components/ui.jsx';
-import { api } from '../api.js';
+import { api, isQueued } from '../api.js';
 import { useAuth, useLookups, useToast } from '../context.jsx';
 import { getRegion } from '../format.js';
 import { checkField } from '../validate.js';
@@ -59,7 +59,7 @@ export default function ContactForm({ initial, onClose, onSaved, draftable = tru
     try {
       const body = { ...f, budget: f.budget === '' ? null : f.budget, force };
       const saved = editing ? await api.put(`/api/contacts/${initial.id}`, body) : await api.post('/api/contacts', body);
-      toast(editing ? 'Contact updated' : 'Contact created', 'ok');
+      if (!isQueued(saved)) toast(editing ? 'Contact updated' : 'Contact created', 'ok'); // offline: the list says it is saved on this device
       draft.clear();
       onSaved(saved);
     } catch (e) { setErr(e.message); if (e.data?.duplicate_id) setDup((d) => (d?.id === e.data.duplicate_id ? d : { id: e.data.duplicate_id, full_name: e.data.duplicate_name || 'existing contact', matched: e.data.duplicate_matched, mine: true })); else if (e.data?.duplicate_hidden) setDup({ id: null, mine: false }); } finally { setBusy(false); }

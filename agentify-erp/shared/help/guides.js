@@ -410,6 +410,30 @@ export const GUIDES = {
     ],
     internal: ['Client only: client/src/drafts.js (localStorage key erp-form-drafts, owner staff|portal:<id>@<host>, 14-day expiry, max 20) and components/Drafts.jsx (useFormDraft, useDraftReopen, DraftsBar). Modal/Drawer take a draft prop (Minimize button, close keeps the draft). Pop-up forms reopen via ?draft=<id> (journal-new, contact-new, lease-new); page forms (receipt-new, sale-new, expense-new, property-new) keyed by their query string.'],
   },
+  'offline-work': {
+    title: 'Work with no internet: save leads, visits, properties and payments offline', since: 'v1.187', module: 'CRM',
+    who: 'Field agents and office staff using the phone app or a browser where the signal drops',
+    keywords: ['offline', 'no internet', 'no signal', 'sync', 'saved on this device', 'pending', 'internet gone', 'data not saved', 'network', 'airplane mode'],
+    steps: [
+      'Open the app with internet at least once. The everyday screens (leads, properties, visits, receipts, expenses, rent) are kept on the phone by themselves, and every screen or record you open is kept too.',
+      'When the signal drops, a brown bar at the top says you are offline. Screens and records you opened before still show their last copy.',
+      'Save as usual: new leads, notes, tasks, visits, new properties or property changes, expense vouchers, receipts, rent payments and attendance are kept on this device and marked Pending.',
+      'Press View on the bar to see everything saved on this device.',
+      'When the internet comes back, the saved items are sent by themselves and a message confirms it. Receipts and vouchers get their number at that moment.',
+      'If the server refuses one (for example the lead\'s phone number is already in Contacts), the bar turns red. Press View: fix it with Try again, Save anyway as a separate lead, or Delete it.',
+    ],
+    limits: [
+      'Sales, plot bookings, approvals, deletes and everything else need the internet, so nobody can sell a plot that was sold meanwhile.',
+      'Photos and publishing a property need the internet: save the details offline, then add photos once you are back online.',
+      'A screen never opened on this phone cannot open offline; it opens by itself when the signal returns.',
+      'Saved items belong to the person who saved them on this device and are only sent when that person is signed in. Signing out deletes the saved screens (not the waiting items).',
+    ],
+    faq: [
+      { q: 'Will a receipt be recorded twice if I had two tabs open?', a: 'No. Each saved item carries its own key and the server records it once, however many times it is sent.' },
+      { q: 'Why does an offline receipt have no number?', a: 'The number is given by the server when the receipt arrives, so two people offline at the same time can never get the same number.' },
+    ],
+    internal: ['client/src/api.js: QUEUEABLE list, queue in localStorage erp-offline-queue (items carry key, uid, host; failed items kept with error/data), screen copies in Cache Storage erp-data-v1 keyed per user (max 300, wiped on sign-out). Sent with header X-Offline-Key; server/src/offlineReplay.js remembers 2xx answers per user+key for 30 days (table offline_replays), refused ones are forgotten so a fixed retry can reuse the key. navigator.locks lets one tab send at a time. client/src/offlineWarm.js prefetches field pages once per deploy. components/OfflineBar.jsx = bar + Saved on this device list.'],
+  },
   'delete-linked-records': {
     title: 'Delete a record that other records use (see what it is linked to)', since: 'v1.169', module: 'Contacts',
     who: 'Anyone whose role can edit or delete contacts, properties, leases or assets; only the workspace owner (the top role) deletes with the linked records',

@@ -4,7 +4,7 @@ import { DraftNotice, useFormDraft } from '../components/Drafts.jsx';
 import Icon from '../components/Icon.jsx';
 import { FileUploader, ImageUploader } from '../components/Uploaders.jsx';
 import { BackLink, Card, Check, ChipSelect, CurrencyInput, Field, Loading, Select, StatusBadge, Toggle } from '../components/ui.jsx';
-import { api, fileUrl } from '../api.js';
+import { api, fileUrl, isQueued } from '../api.js';
 import { useAuth, useFetch, useLookups, useMeta, useToast } from '../context.jsx';
 import { FormModal } from '../components/ResourcePage.jsx';
 import { money, getRegion } from '../format.js';
@@ -176,6 +176,13 @@ export default function PropertyForm() {
       const body = { ...f, total_price: Number(f.total_price) || 0, discount: forRent ? 0 : Number(f.discount) || 0, area_size: f.area_size === '' ? null : f.area_size };
       delete body.media; delete body.id; delete body.code; delete body.status;
       const saved = editing ? await api.put(`/api/properties/${id}`, body) : await api.post('/api/properties', body);
+      if (isQueued(saved)) {
+        // offline: the details wait on this device; photos and publishing need the internet, so they are added afterwards
+        draft.clear();
+        toast(pending.length || after ? 'Saved on this device. It is sent when you are back online; then add the photos and publish it.' : 'Saved on this device — it is sent when you are back online', 'ok');
+        nav(editing ? `/properties/${id}` : '/properties');
+        return;
+      }
       if (pending.length) await uploadPending(saved.id);
       if (after === 'publish') await api.post(`/api/properties/${saved.id}/publish`);
       if (after === 'feature') { await api.post(`/api/properties/${saved.id}/publish`).catch(() => {}); await api.post(`/api/properties/${saved.id}/feature`); }

@@ -27,6 +27,7 @@ import billing from './routes/billing.js';
 import { billingGuard, apiAccessGuard } from './services/plans.js';
 import './services/storageAlerts.js'; // registers the 80% / 100% storage warnings that run after uploads
 import { validateInput } from './validation.js';
+import { offlineReplay } from './offlineReplay.js';
 import { authenticate, csrfGuard, requireStaff } from './rbac.js';
 import { HttpError } from './util.js';
 import { runReminders } from './services/reminders.js';
@@ -205,6 +206,7 @@ export function createApp() {
   app.use('/api', rateLimit({ windowMs: 60_000, limit: 900, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests' } }));
   app.use('/api', authenticate, csrfGuard);
   app.use('/api', billingGuard, validateInput);
+  app.use('/api', offlineReplay); // field work saved offline is never recorded twice when it is sent again
 
   // Listing media (images/videos) is public by design; documents are NOT served statically.
   app.use('/uploads/media', (req, res, next) => {

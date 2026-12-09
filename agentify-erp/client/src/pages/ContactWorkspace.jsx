@@ -4,7 +4,7 @@ import Icon from '../components/Icon.jsx';
 import Timeline from '../components/Timeline.jsx';
 import { DocumentsPanel } from '../components/Uploaders.jsx';
 import { Avatar, BackLink, Card, ConfirmDialog, Empty, Field, KV, LedgerSummary, Loading, Menu, Modal, ProgressBar, Select, StagePill, StatusBadge, TagInput, Tabs } from '../components/ui.jsx';
-import { api } from '../api.js';
+import { api, isQueued } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast, useUndoDelete } from '../context.jsx';
 import { ago, date, dateTime, money, todayPK } from '../format.js';
 import ContactForm from './ContactForm.jsx';
@@ -44,9 +44,9 @@ function Composer({ contact, onDone }) {
     if (!text.trim()) return;
     setBusy(true);
     try {
-      if (mode === 'task') await api.post('/api/tasks', { entity_type: 'contact', entity_id: contact.id, title: text, due_date: due, assigned_to: contact.agent_id || undefined });
-      else await api.post('/api/notes', { entity_type: 'contact', entity_id: contact.id, body: mode === 'note' ? text : `[${mode}] ${text}` });
-      setText(''); onDone(); toast(mode === 'task' ? 'Task created' : 'Saved', 'ok');
+      const r = mode === 'task' ? await api.post('/api/tasks', { entity_type: 'contact', entity_id: contact.id, title: text, due_date: due, assigned_to: contact.agent_id || undefined })
+        : await api.post('/api/notes', { entity_type: 'contact', entity_id: contact.id, body: mode === 'note' ? text : `[${mode}] ${text}` });
+      setText(''); onDone(); toast(isQueued(r) ? 'Saved on this device — sent when you are back online' : mode === 'task' ? 'Task created' : 'Saved', 'ok');
     } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
   return (

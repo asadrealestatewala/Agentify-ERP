@@ -1,6 +1,6 @@
 import { bindUser } from './fieldLocation.js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { api, setQueueOwner } from './api.js';
+import { api, clearSavedData, setQueueOwner } from './api.js';
 import { setDraftOwner } from './drafts.js';
 import { onMainSite } from './boot.js';
 
@@ -76,7 +76,7 @@ export function AppProviders({ children }) {
     saveMenu: async (body) => { const r = await api.put('/api/auth/menu', body); setUser((u) => (u ? { ...u, menu: r.menu } : u)); return r.menu; },
     markTour: async (tour, seen = true) => { const r = await api.put('/api/auth/tour', { tour, seen }); setUser((u) => (u ? { ...u, tour_seen: r.tour_seen } : u)); },
     adopt: async (u) => { setUser(u); if (!u.portal) await loadMeta(); return u; },
-    logout: async () => { bindUser(null); try { await api.post('/api/auth/logout'); } finally { setUser(null); setMeta(null); } },
+    logout: async () => { bindUser(null); clearSavedData(); try { await api.post('/api/auth/logout'); } finally { setUser(null); setMeta(null); } },
     can: (module, action = 'view') => !!user && !user.portal && (user.isSuper || user.perms.includes(`${module}:${action}`)),
   }), [user, refreshUser, loadMeta]);
 
@@ -155,7 +155,8 @@ export function useFetch(url, params, deps = []) {
     if (!url) return;
     setState((s) => ({ ...s, loading: true }));
     try { const data = await api.get(url, params); setState({ data, loading: false, error: null }); }
-    catch (e) { setState({ data: null, loading: false, error: e.message }); }
+    // offline with nothing saved for this exact view: keep what is already on screen instead of replacing it with an error
+    catch (e) { setState((s) => (e.status === 0 && s.data != null ? { ...s, loading: false } : { data: null, loading: false, error: e.message })); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   useEffect(() => { reload(); }, [reload, ...deps]);

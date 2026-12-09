@@ -10,6 +10,7 @@ import GetAppButton from './GetAppButton.jsx';
 import { inNativeApp } from '../installApp.js';
 import CommandPalette from './CommandPalette.jsx';
 import OfflineBar from './OfflineBar.jsx';
+import { warmOffline } from '../offlineWarm.js';
 import { DraftsBar } from './Drafts.jsx';
 import { NotificationBell } from './Notifications.jsx';
 import { api, fileUrl } from '../api.js';
@@ -364,6 +365,7 @@ function MobileTabs() {
 export default function Layout() {
   const navigate = useNavigate();
   useEffect(() => { setBackHome(navigate); return () => setBackHome(null); }, [navigate]);
+  useEffect(() => { warmOffline(APP_VERSION); }, []);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === '1');
   const [mobileOpen, setMobileOpen] = useState(false);
   const { meta } = useMeta();

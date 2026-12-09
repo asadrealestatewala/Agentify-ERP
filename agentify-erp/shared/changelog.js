@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.187', date: '2026-12-09', title: 'More work saves offline, and nothing is sent twice or lost',
+    items: [
+      { text: 'With no internet you can now also add properties and change their details, schedule visits, and record expense vouchers, receipts and rent payments, besides leads, notes, tasks and attendance. They wait on the phone marked Pending and are sent by themselves when the signal returns; receipts and vouchers get their number then. Sales and plot bookings still need the internet.', where: 'Anywhere in the app or the phone app, when the signal drops', guide: 'offline-work' },
+      { text: 'Screens and records you opened before now open offline with their last copy, and the everyday screens are kept on the phone by themselves. Saving offline no longer turns the screen into an error.', where: 'Phone app and browser, offline', guide: 'offline-work' },
+      { text: 'Saved items are never recorded twice (for example with two tabs open), and one the server refuses is kept with the reason instead of being dropped. Press View on the offline bar to try again, save a lead anyway, or delete it.', where: 'Offline bar at the top > View', guide: 'offline-work' },
+    ],
+  },
+  {
     version: 'v1.186', date: '2026-12-09', title: 'New sign-in screen in the phone app',
     items: [
       { text: 'The Android app now opens on its own full-screen sign-in: bigger fields and buttons, show/hide password, Forgot password next to the password box, a one-tap "Continue to" your last workspace, and dark mode that follows your phone. Choosing a workspace and opening a workspace address use the same look.', where: 'Agentify ERP app > Sign in' },

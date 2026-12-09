@@ -7,7 +7,7 @@ import ResourcePage, { FormModal } from '../components/ResourcePage.jsx';
 import { DocumentsPanel } from '../components/Uploaders.jsx';
 import { DraftNotice, useFormDraft } from '../components/Drafts.jsx';
 import { BackLink, Card, Check, ConfirmDialog, CurrencyInput, DateRangeFilter, Empty, Field, KV, LedgerSummary, Loading, PageHead, Select, Stat, StatusBadge } from '../components/ui.jsx';
-import { api, download } from '../api.js';
+import { api, download, isQueued } from '../api.js';
 import { ExpensePreview } from '../components/VoucherPreview.jsx';
 import { useAuth, useFetch, useLookups, useMeta, useToast, useUndoDelete } from '../context.jsx';
 import { date, money, todayPK, getRegion } from '../format.js';
@@ -226,6 +226,7 @@ export function ExpenseForm() {
       if (kind === 'draft') body.is_credit = f.is_credit;
       const r = await api.post('/api/accounting/expenses', body);
       draft.clear();
+      if (isQueued(r)) { toast('Voucher saved on this device as Pending. It gets its number when you are back online.', 'ok'); nav('/expenses'); return; }
       toast(kind === 'pay' ? 'Expense approved and paid' : 'Voucher saved', 'ok');
       nav(`/expenses/${r.id}`, { state: send && body.vendor_id ? { offer: kind === 'pay' ? 'paid' : 'send' } : kind === 'pay' && body.vendor_id ? { offer: 'paid' } : undefined });
     } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
