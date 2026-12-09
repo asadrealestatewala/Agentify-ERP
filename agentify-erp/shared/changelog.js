@@ -6,6 +6,12 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.186', date: '2026-12-09', title: 'New sign-in screen in the phone app',
+    items: [
+      { text: 'The Android app now opens on its own full-screen sign-in: bigger fields and buttons, show/hide password, Forgot password next to the password box, a one-tap "Continue to" your last workspace, and dark mode that follows your phone. Choosing a workspace and opening a workspace address use the same look.', where: 'Agentify ERP app > Sign in' },
+    ],
+  },
+  {
     version: 'v1.185', date: '2026-12-08', title: 'Google Play launch kit, pop-up announcements and announcement notifications',
     items: [
       { text: 'Google Play launch kit, prepared and switched off: a launch blog article (held back from the daily drip), an announcement for every workspace and the Get it on Google Play badge for the website. Press Go live once Google has approved the app: the badge appears on the home page, footer, Download page and the workspace app page, the article is published and every workspace user gets the good news.', where: 'Console > Content > Announcements > Google Play launch', audience: 'platform' },
