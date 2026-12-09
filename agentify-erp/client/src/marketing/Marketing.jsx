@@ -12,7 +12,7 @@ import { BRANDS } from './brandIcons.js';
 import LogoMark from '../components/LogoMark.jsx';
 import { track, consent, setConsent, browserOptOut, configureGa4, attributionFields, onConsentChange } from './analytics.js';
 import { setRegion } from '../format.js';
-import { useInstallApp, APK_URL, setPlayUrl, inNativeApp } from '../installApp.js';
+import { useInstallApp, APK_URL, setPlayUrl, inNativeApp, inAppShell } from '../installApp.js';
 import PlayBadge from '../components/PlayBadge.jsx';
 import { MortgageCalculator, PurchaseCostCalculator, UnitConverter } from '../site/RegionCalculators.jsx';
 import '../site/site.css';
@@ -856,6 +856,7 @@ function FindWorkspace({ info }) {
   const go = (e) => { e.preventDefault(); const s = slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, ''); if (s) open(s); };
   const find = async (e) => { e.preventDefault(); setMsg(''); try { setMsg((await api.post('/api/platform/find-workspace', { email })).message); } catch (x) { setMsg(x.message); } };
 
+  if (inAppShell()) return <AppSignIn {...{ info, email, setEmail, pw, setPw, showPw, setShowPw, busy, err, setErr, pick, setPick, going, more, setMore, slug, setSlug, blocked, msg, last, submit, choose, open, go, find }} />;
   if (going) return <section><div className="lwrap"><div className="lsh"><h1 style={{ fontSize: 34 }}>Opening {going}…</h1><p>Taking you to your workspace.</p></div></div></section>;
   if (pick) {
     return (
@@ -908,6 +909,88 @@ function FindWorkspace({ info }) {
         {msg && <div className="lok">{msg}</div>}
       </form>}
     </div></section>
+  );
+}
+
+// The phone app's sign-in (Google Play app and home-screen installs): full screen, no website header, footer or cookie
+// banner. Same sign-in, Google, forgot password and workspace picker as the website version above.
+const AIc = {
+  mail: <path d="M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm0 0l9 6 9-6" />,
+  lock: <><path d="M5 13a2 2 0 012-2h10a2 2 0 012 2v6a2 2 0 01-2 2H7a2 2 0 01-2-2v-6z" /><path d="M8 11V7a4 4 0 118 0v4" /></>,
+  eye: <><path d="M10 12a2 2 0 104 0 2 2 0 00-4 0" /><path d="M21 12c-2.4 4-5.4 6-9 6s-6.6-2-9-6c2.4-4 5.4-6 9-6s6.6 2 9 6" /></>,
+  eyeOff: <><path d="M10.6 10.6a2 2 0 002.8 2.8M9.4 5.4A9 9 0 0112 5c3.6 0 6.6 2 9 6-.7 1.2-1.5 2.2-2.3 3.1M16.7 16.7C15.3 17.6 13.7 18 12 18c-3.6 0-6.6-2-9-6 1.3-2.1 2.7-3.7 4.3-4.7M3 3l18 18" /></>,
+  building: <><path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4" /><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01" /></>,
+  back: <path d="M15 6l-6 6 6 6" />,
+  go: <path d="M9 6l6 6-6 6" />,
+};
+const AI = ({ n, size = 20 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{AIc[n]}</svg>;
+function AppSignIn({ info, email, setEmail, pw, setPw, showPw, setShowPw, busy, err, setErr, pick, setPick, going, more, setMore, slug, setSlug, blocked, msg, last, submit, choose, open, go, find }) {
+  const brand = info.content.brand;
+  const legal = (info.content.legal || []).filter((d) => ['privacy', 'privacy-policy', 'terms', 'terms-of-service'].includes(d.slug));
+  const title = going ? 'Opening your workspace' : pick ? 'Choose a workspace' : more === 'address' ? 'Workspace address' : more === 'forgot' ? 'Find my workspaces' : 'Welcome back';
+  const sub = going ? `Taking you to ${going}…` : pick ? `${pick.email} can sign in to ${pick.workspaces.length} workspaces.` : more === 'address' ? 'Open your company\'s own sign-in page.' : more === 'forgot' ? 'We will email you a sign-in link for each workspace.' : 'Sign in to your company\'s workspace.';
+  const back = pick ? () => { setPick(null); setPw(''); } : more ? () => setMore('') : null;
+  return (
+    <div className="lapp" data-testid="app-sign-in">
+      <div className={`lapp-top${back ? ' lapp-sub' : ''}`}>
+        <div className="lapp-brand">
+          {back && <button type="button" className="lapp-back" onClick={back} aria-label="Back"><AI n="back" size={22} /></button>}
+          <span className="lapp-mark"><LogoMark size={back ? 36 : 56} /></span><span className="lapp-name">{brand}</span>
+        </div>
+        <h1>{title}</h1>
+        <p>{sub}</p>
+      </div>
+      <main className="lapp-sheet">
+        {blocked && <div className="lerr" role="alert">{blocked}</div>}
+        {err && <div className="lerr" role="alert">{err}</div>}
+        {going ? <div className="lapp-going" role="status"><span className="lapp-spin" aria-hidden="true" />Signing you in</div>
+          : pick ? (
+            <div className="lapp-list" data-testid="workspace-picker">
+              {pick.workspaces.map((w) => (
+                <button key={w.id} type="button" className="lapp-ws" onClick={() => choose(w)}>
+                  <span className="lws-tile" style={w.color ? { background: w.color } : undefined} aria-hidden="true">{(w.name || w.slug).trim().charAt(0).toUpperCase()}</span>
+                  <span className="lapp-ws-txt"><b>{w.name}</b><span>{w.user_name}{w.role ? ` · ${w.role}` : ''}</span></span>
+                  <AI n="go" />
+                </button>
+              ))}
+              {pick.closed > 0 && <p className="lapp-note">{pick.closed === 1 ? 'One older workspace with this email is closed, so it is not listed.' : `${pick.closed} older workspaces with this email are closed, so they are not listed.`}</p>}
+            </div>
+          ) : more === 'address' ? (
+            <form className="lapp-form" onSubmit={go}>
+              <label className="lapp-l" htmlFor="app-slug">Workspace address</label>
+              <div className="lapp-in"><AI n="building" /><input id="app-slug" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="your-company" autoCapitalize="none" autoCorrect="off" autoFocus /><span className="lapp-suffix">.{info.base_domain}</span></div>
+              <button className="lapp-btn p" disabled={!slug.trim()}>Continue</button>
+            </form>
+          ) : more === 'forgot' ? (
+            <form className="lapp-form" onSubmit={find}>
+              <label className="lapp-l" htmlFor="app-femail">Work email</label>
+              <div className="lapp-in"><AI n="mail" /><input id="app-femail" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required autoFocus /></div>
+              <button className="lapp-btn p">Email me my workspaces</button>
+              {msg && <div className="lok">{msg}</div>}
+            </form>
+          ) : (
+            <>
+              {last && <button type="button" className="lapp-last" onClick={() => open(last)}><span className="lapp-last-tile" aria-hidden="true">{last.charAt(0).toUpperCase()}</span><span><small>Continue to</small><b>{last}.{info.base_domain}</b></span><AI n="go" /></button>}
+              {info.google_signup && <>
+                <a className="lapp-btn g" href="/api/platform/oauth/google/sign-in"><GoogleG />Continue with Google</a>
+                <div className="lapp-or"><span>or use your email</span></div>
+              </>}
+              <form className="lapp-form" onSubmit={submit} data-testid="main-sign-in">
+                <label className="lapp-l" htmlFor="app-email">Work email</label>
+                <div className="lapp-in"><AI n="mail" /><input id="app-email" type="email" inputMode="email" value={email} onChange={(e) => { setEmail(e.target.value); setErr(''); }} autoComplete="username" placeholder="you@company.com" required /></div>
+                <div className="lapp-lrow"><label className="lapp-l" htmlFor="app-pw">Password</label><button type="button" className="lapp-link" onClick={() => setMore('forgot')}>Forgot password?</button></div>
+                <div className="lapp-in"><AI n="lock" /><input id="app-pw" type={showPw ? 'text' : 'password'} value={pw} onChange={(e) => { setPw(e.target.value); setErr(''); }} autoComplete="current-password" required /><button type="button" className="lapp-eye" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? 'Hide password' : 'Show password'}><AI n={showPw ? 'eyeOff' : 'eye'} /></button></div>
+                <button className="lapp-btn p" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+              </form>
+              <button type="button" className="lapp-btn o" onClick={() => setMore('address')}><AI n="building" />Use a workspace address</button>
+            </>
+          )}
+        <div className="lapp-foot">
+          {!pick && !going && <p>New to {brand}? <Link to="/signup">Start a free trial</Link></p>}
+          {!!legal.length && <p className="lapp-legal">{legal.map((d, i) => <span key={d.slug}>{i > 0 && ' · '}<Link to={`/legal/${d.slug}`}>{d.title}</Link></span>)}</p>}
+        </div>
+      </main>
+    </div>
   );
 }
 
@@ -1153,6 +1236,7 @@ export default function MarketingSite() {
       </CountryProvider>
     );
   }
+  if (inAppShell() && loc.pathname.replace(/\/+$/, '') === '/login') return <CountryProvider info={info}><div className="lp lp-app">{page(loc.pathname, info)}</div></CountryProvider>;
   return (
     <CountryProvider info={info}>
     <div className="lp">
