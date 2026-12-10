@@ -71,6 +71,15 @@ export function track(name, props = {}) {
   if (window.gtag && ga4) window.gtag('event', name, { page_path: window.location.pathname, ...props });
 }
 
+/**
+ * Count a lead in Google Analytics (demo request or new trial), only for visitors who accepted. Our own analytics already counts
+ * these on the server (demo_requested, signup_completed), so this is not sent there again. Never pass what the person typed.
+ */
+export function trackLead(form, props = {}) {
+  if (consent() !== 'granted' || !window.gtag || !ga4) return;
+  window.gtag('event', 'generate_lead', { form, ...props });
+}
+
 /** Google Analytics 4, only when configured by the platform owner and only after consent. */
 export function configureGa4(id) { ga4 = id && /^G-[A-Z0-9]{4,16}$/.test(id) ? id : null; if (consent() === 'granted') loadGa4(); }
 function loadGa4() {
