@@ -38,7 +38,7 @@ export const TOPICS = { training: 'Training', demo: 'Demo', support: 'Support or
 /** Statuses: held = waiting for payment proof, review = proof sent (or complimentary) and waiting for the team, confirmed, done, cancelled, expired. */
 export const STATUS = { held: 'Waiting for payment', review: 'Being checked', confirmed: 'Confirmed', done: 'Done', cancelled: 'Cancelled', expired: 'Hold lapsed' };
 const LIVE = ['held', 'review', 'confirmed'];
-const CURRENCY = 'PKR';
+export const CURRENCY = 'PKR';
 
 const SETTINGS_KEY = 'service_booking_settings';
 export const DEFAULT_SETTINGS = {

@@ -236,6 +236,18 @@ test('the free online training announcement is published once for every workspac
   const row = platformDb().prepare('SELECT * FROM announcements WHERE seed_key=?').get(SEED_KEY);
   assert.equal(row.status, 'published'); assert.equal(row.popup, 1); assert.equal(row.notify, 1); assert.equal(row.cta_url, '/book-training');
   assert.ok(Object.values(JSON.parse(row.audience)).every((v) => !v.length)); // no audience limits: every workspace
+  // each workspace and person sees their own version
+  const k = await workspace('kilo');
+  assert.equal((await k.put('/api/settings/system', { company_address: 'Shadman Town, Rawalpindi' })).status, 200);
+  const mine = (await k.get('/api/announcements')).data.items.find((x) => x.id === id);
+  assert.equal(mine.title, 'Online training is now free for kilo Realty');
+  assert.match(mine.body, /^Hi Owner,/); assert.match(mine.body, /Good news for kilo Realty/); assert.match(mine.body, /office in Rawalpindi instead\? An onsite visit is PKR [\d,]+\./);
+  assert.ok(!/\{[a-z_]+\}/.test(mine.body));
+  const l = await workspace('lima');
+  platformDb().prepare("UPDATE tenants SET currency='USD' WHERE id=?").run(l.id);
+  assert.match((await l.get('/api/announcements')).data.items.find((x) => x.id === id).body, /Pakistan time/);
+  const m = await workspace('mike');
+  assert.match((await m.get('/api/announcements')).data.items.find((x) => x.id === id).body, /We visit offices in .+ and .+, priced for your city\./);
   // retired in the console: starting again does not bring it back
   platformDb().prepare("UPDATE announcements SET status='retired' WHERE id=?").run(id);
   assert.equal(seedFreeTrainingAnnouncement(), id);

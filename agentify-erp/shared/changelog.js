@@ -12,6 +12,7 @@ export const CHANGELOG = [
       { text: 'Onsite visits at your office are still available at the price shown for your city, with the first visit free on Pro plans.', where: 'Menu > Book training', guide: 'book-training' },
       { text: 'Ask can book a free online session for you too: say "book a free online training" and pick a time on the card.', where: 'Ask > Book training', guide: 'book-training' },
       { text: 'Console > Billing > Bookings: new setting "Online sessions are free" (on). Free online bookings arrive ready to confirm with the meeting link; there is no proof to check. Online bookings still waiting for payment were switched to free and their invoices cancelled. An announcement about free online sessions goes to every workspace (pop-up, bell and phone push).', where: 'Console > Billing > Bookings; Console > Content > Announcements', audience: 'platform' },
+      { text: 'Announcements can now be personal: write {first_name}, {name}, {workspace} or {onsite_offer} and each workspace and person sees their own name, workspace name and onsite offer (free first visit, their city price, or the cities you visit), in the pop-up, the bell and the phone push.', where: 'Console > Content > Announcements', audience: 'platform' },
     ],
   },
   {
