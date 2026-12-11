@@ -10,7 +10,7 @@ import { FirstView, loadMarketing, marketingCached } from '../firstView.jsx';
 import Flag from '../components/Flag.jsx';
 import { BRANDS } from './brandIcons.js';
 import LogoMark from '../components/LogoMark.jsx';
-import { track, consent, setConsent, browserOptOut, configureGa4, attributionFields, onConsentChange } from './analytics.js';
+import { track, trackLead, consent, setConsent, browserOptOut, configureGa4, attributionFields, onConsentChange } from './analytics.js';
 import { setRegion } from '../format.js';
 import { useInstallApp, APK_URL, setPlayUrl, inNativeApp, inAppShell } from '../installApp.js';
 import PlayBadge from '../components/PlayBadge.jsx';
@@ -697,7 +697,7 @@ function Contact({ info }) {
   const submit = async (e) => {
     e.preventDefault(); setErr(''); setBusy(true);
     const a = attributionFields();
-    try { await api.post('/api/platform/demo-request', { ...f, source: a.utm_source || a.referrer || '', landing_page: a.landing_page || '', ...a }); setDone(true); } catch (x) { setErr(x.message); } finally { setBusy(false); }
+    try { await api.post('/api/platform/demo-request', { ...f, source: a.utm_source || a.referrer || '', landing_page: a.landing_page || '', ...a }); trackLead('demo', { product: f.product || undefined }); setDone(true); } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
   return (
     <section><div className="lwrap">
@@ -1056,6 +1056,7 @@ function Signup({ info }) {
   };
   useEffect(() => {
     if (!done) return;
+    trackLead('trial', { product: done.tenant?.product });
     if (done.tenant?.slug) rememberWorkspace(done.tenant.slug);
     if (!done.enter_url) return;
     enter();
