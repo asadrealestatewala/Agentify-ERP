@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.188', date: '2026-12-11', title: 'Full backup of your workspace in one file, and restore it any time',
+    items: [
+      { text: 'Download everything in your workspace as one zip file with one click: every record (leads, properties, sales, receipts, accounts and vouchers, rent, team, HR and payroll, settings), every uploaded file, photo, screenshot and document, and a spreadsheet copy of every list that opens in Excel. Big workspaces are packed in the background and you get an e-mail when the file is ready.', where: 'Settings > Backup & Restore', guide: 'workspace-backup' },
+      { text: 'Restore from a backup file into this or a new workspace if data is ever lost. The file is checked first, you see what is inside before confirming, and a copy of the current data is saved before anything is replaced. Only the workspace\'s full administrators can do this, after typing their password again.', where: 'Settings > Backup & Restore', guide: 'workspace-backup' },
+      { text: 'Console: Platform Owners and Super Admins can make, download and restore a full backup of any workspace from its Backup & restore tab.', where: 'Console > Workspaces > a workspace > Backup & restore', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.187', date: '2026-12-09', title: 'More work saves offline, and nothing is sent twice or lost',
     items: [
       { text: 'With no internet you can now also add properties and change their details, schedule visits, and record expense vouchers, receipts and rent payments, besides leads, notes, tasks and attendance. They wait on the phone marked Pending and are sent by themselves when the signal returns; receipts and vouchers get their number then. Sales and plot bookings still need the internet.', where: 'Anywhere in the app or the phone app, when the signal drops', guide: 'offline-work' },

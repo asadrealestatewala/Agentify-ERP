@@ -74,6 +74,7 @@ const Recruitment = lazy(() => import('./pages/Hrm.jsx').then((m) => ({ default:
 const Salary = lazy(() => import('./pages/Hrm.jsx').then((m) => ({ default: m.Salary })));
 const Reports = lazy(() => import('./pages/Reports.jsx'));
 const DeleteRequests = lazy(() => import('./pages/DeleteRequests.jsx'));
+const BackupRestore = lazy(() => import('./pages/BackupRestore.jsx'));
 const AuditLog = lazy(() => import('./pages/Settings.jsx').then((m) => ({ default: m.AuditLog })));
 const CategorySettings = lazy(() => import('./pages/Settings.jsx').then((m) => ({ default: m.CategorySettings })));
 const CommissionRules = lazy(() => import('./pages/Settings.jsx').then((m) => ({ default: m.CommissionRules })));
@@ -447,6 +448,7 @@ export default function App() {
         <Route path="settings/notifications" element={G('settings', <NotificationSettings />)} />
         <Route path="settings/system" element={G('settings', <SystemSettings />)} />
         <Route path="settings/branding" element={G('settings', <Branding />)} />
+        <Route path="settings/backup" element={G('settings', <BackupRestore />)} />
         <Route path="settings/audit" element={G('settings', <AuditLog />)} />
         {/* My space — every staff login */}
         <Route path="my" element={<Navigate to="/my/profile" replace />} />

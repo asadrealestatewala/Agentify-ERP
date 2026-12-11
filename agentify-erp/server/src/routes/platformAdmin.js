@@ -29,6 +29,7 @@ import { platformGatewayList, savePlatformGateway, setPlatformGatewayEnabled, re
 import { LOCAL_METHODS } from '../services/billing.js';
 import * as hifiOne from '../services/hifiOne.js';
 import { runBackup, listBackups, backupDir } from '../services/backup.js';
+import * as wsBackup from '../services/workspaceBackup.js';
 import { dashboard, health, listNotifications, markRead, search, generateNotifications } from '../services/platformMetrics.js';
 import { overview, tenantSummaries, tenantDetail, createWorkspace, extendTrial, trialAction, extendGrace, remindOwner, setOwner, userAction, setupChecklist, listAdmins, addAdmin, removeAdmin,
   updateAdmin, changeStatus, updateProfile, setEntitlements, listNotes, addNote, recordManualPayment, resendOnboarding, transactions } from '../services/platformTenants.js';
@@ -81,6 +82,7 @@ import * as lib from '../services/sharedLibrary.js';
 import { profit, saveCostConfig } from '../services/profitReport.js';
 import multer from 'multer';
 import fs from 'node:fs';
+import { AsyncResource } from 'node:async_hooks';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { authorizeUrl, signState, mainOrigin, redirectUri } from '../services/oauthApps.js';
@@ -626,6 +628,57 @@ r.post('/workspaces/:id/delete-data', requireOperator, need('workspaces.delete')
   const out = deleteWorkspaceData(req.params.id, req.body || {}, req.operator.email);
   audit(req.operator.email, 'workspace-data-deleted', { slug: out.slug, reason: req.body?.reason, owner_request: !!req.body?.owner_request, archive: out.archive });
   res.json(out);
+}));
+// ---- Full workspace backup and restore (all records and files of one workspace); Platform Owner / Super Admin only
+const topOnly = (req) => { if (!TOP_ROLES.includes(req.operator.role) && req.operator.via !== 'token') throw new HttpError(403, 'Only a Platform Owner or Super Admin can make or restore a full workspace backup'); };
+const backupTenant = (req) => {
+  const t = getTenant(Number(req.params.id));
+  if (!t) throw new HttpError(404, 'Workspace not found');
+  if (t.data_deleted_at) throw new HttpError(400, 'This workspace\'s data was deleted');
+  return t;
+};
+r.get('/workspaces/:id(\\d+)/backups', requireOperator, need('workspaces.backup'), asyncH((req, res) => {
+  const t = backupTenant(req);
+  res.json({ slug: t.slug, jobs: wsBackup.listJobs(t.id), keep_days: wsBackup.KEEP_DAYS(), max_upload_mb: Math.round(wsBackup.MAX_UPLOAD_BYTES() / 1048576), app_version: wsBackup.appVersion() });
+}));
+r.post('/workspaces/:id(\\d+)/backups', requireOperator, need('workspaces.backup'), asyncH((req, res) => {
+  topOnly(req); const t = backupTenant(req);
+  if (String(req.body?.reason || '').trim().length < 3) throw new HttpError(400, 'A reason is required');
+  const job = wsBackup.startBackup(t, { by: req.operator.email, via: 'console', notify: req.operator.email });
+  audit(req.operator.email, 'workspace-backup-started', { slug: t.slug, job: job.id, reason: req.body.reason });
+  res.status(202).json(job);
+}));
+r.get('/workspaces/:id(\\d+)/backups/:bid(\\d+)/download', requireOperator, need('workspaces.backup'), asyncH((req, res) => {
+  topOnly(req); const t = backupTenant(req);
+  const { file, name } = wsBackup.downloadPath(t.id, req.params.bid);
+  audit(req.operator.email, 'workspace-backup-downloaded', { slug: t.slug, job: Number(req.params.bid) });
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.download(file, name);
+}));
+r.delete('/workspaces/:id(\\d+)/backups/:bid(\\d+)', requireOperator, need('workspaces.backup'), asyncH((req, res) => {
+  topOnly(req); const t = backupTenant(req);
+  const out = wsBackup.cancelJob(t.id, req.params.bid);
+  audit(req.operator.email, 'workspace-backup-deleted', { slug: t.slug, job: out.id });
+  res.json(out);
+}));
+const backupUpload = multer({ dest: wsBackup.incomingDir(), limits: { fileSize: wsBackup.MAX_UPLOAD_BYTES(), files: 1, fields: 10 } }).single('file');
+r.post('/workspaces/:id(\\d+)/restore', requireOperator, need('workspaces.backup'), (req, res, next) => backupUpload(req, res, AsyncResource.bind((err) => {
+  const drop = () => { if (req.file?.path) fs.rmSync(req.file.path, { force: true }); };
+  if (err) { drop(); return next(err.code === 'LIMIT_FILE_SIZE' ? new HttpError(413, 'The file is too large') : err); }
+  try {
+    topOnly(req); const t = backupTenant(req);
+    if (!req.file) throw new HttpError(400, 'Choose the backup file (.zip) to upload');
+    const job = wsBackup.startRestoreCheck(t, req.file.path, { by: req.operator.email, via: 'console' });
+    audit(req.operator.email, 'workspace-restore-uploaded', { slug: t.slug, job: job.id });
+    res.status(202).json(job);
+  } catch (e) { drop(); next(e); }
+})));
+r.post('/workspaces/:id(\\d+)/restore/:bid(\\d+)/confirm', requireOperator, need('workspaces.backup'), limiter, asyncH((req, res) => {
+  topOnly(req); const t = backupTenant(req);
+  if (String(req.body?.reason || '').trim().length < 5) throw new HttpError(400, 'A reason is required');
+  const job = wsBackup.confirmRestore(t.id, req.params.bid, { confirmSlug: req.body?.confirm_slug, allowUnsealed: req.body?.allow_unsealed === true, by: req.operator.email, notify: t.owner_email || null });
+  audit(req.operator.email, 'workspace-restored', { slug: t.slug, job: job.id, reason: req.body.reason, allow_unsealed: req.body?.allow_unsealed === true });
+  res.status(202).json(job);
 }));
 r.post('/workspaces/delete-data-bulk', requireOperator, need('workspaces.delete'), limiter, asyncH((req, res) => {
   if (!TOP_ROLES.includes(req.operator.role) && req.operator.via !== 'token') throw new HttpError(403, 'Only a Platform Owner or Super Admin can delete workspace data');

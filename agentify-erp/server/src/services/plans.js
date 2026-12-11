@@ -370,7 +370,8 @@ export function billingGuard(req, res, next) {
   const t = req.tenant;
   if (!t) return next();
   const st = billingState(t);
-  const open = ['GET', 'HEAD', 'OPTIONS'].includes(req.method) || /^\/(auth|billing|site|public)(\/|$)/.test(req.path);
+  // a locked workspace can still make and restore its full backup: the data is theirs
+  const open = ['GET', 'HEAD', 'OPTIONS'].includes(req.method) || /^\/(auth|billing|site|public|workspace-backup)(\/|$)/.test(req.path);
   if (st.locked && !open) return next(new HttpError(402, lockMessage(st.reason), { code: 'billing_locked', reason: st.reason }));
   if (st.free_site && !FREE_SITE_API.test(req.path)) return next(new HttpError(403, 'This is a free website account: it includes the website builder only.', { code: 'free_site_only' }));
   const mod = moduleFor(req.path);
@@ -383,7 +384,8 @@ export function billingGuard(req, res, next) {
   try {
     if (req.method === 'POST' && req.path === '/projects') assertProjectAvailable(t);
     if (req.method === 'POST' && req.path === '/properties') assertPropertyAvailable(t);
-    if (['POST', 'PUT'].includes(req.method) && /^multipart\/form-data/i.test(req.headers['content-type'] || '')) {
+    // a backup uploaded for restoring is not stored as a file of the workspace, so it does not count against storage
+    if (['POST', 'PUT'].includes(req.method) && /^multipart\/form-data/i.test(req.headers['content-type'] || '') && !req.path.startsWith('/workspace-backup/')) {
       // the request size includes the multipart framing; the exact file sizes are checked again once the upload has arrived
       assertStorageAvailable(t, Math.max(0, (Number(req.headers['content-length']) || 0) - 4096));
       const done = keepContext(() => { try { afterUpload(t); } catch { /* alerts never fail an upload */ } });

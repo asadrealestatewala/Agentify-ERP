@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Card, PageHead } from '../components/ui.jsx';
 import TwoFactor from '../components/TwoFactor.jsx';
+import { Link } from 'react-router-dom';
 import { api, download } from '../api.js';
 import { useAuth, useToast } from '../context.jsx';
 
@@ -60,8 +61,8 @@ export default function Security() {
       <Devices />
       {user?.isSuper && (
         <Card title="Download a backup">
-          <p className="muted">A copy of your workspace database, taken right now. Keep it somewhere safe and private. Uploaded files and documents are not inside this file.</p>
-          <button className="btn" onClick={() => download('/api/settings/backup', {}, `backup-${new Date().toISOString().slice(0, 10)}.db`).catch((e) => toast(e.message, 'err'))}>Download database backup</button>
+          <p className="muted">For a complete backup of everything (records, accounts, team and every uploaded file) that you can restore later, open <Link to="/settings/backup">Settings &gt; Backup &amp; Restore</Link>. Below is a quick copy of the records database alone, without uploaded files.</p>
+          <button className="btn" onClick={() => download('/api/settings/backup', {}, `backup-${new Date().toISOString().slice(0, 10)}.db`).catch((e) => toast(e.message, 'err'))}>Download database copy</button>
         </Card>
       )}
     </div>

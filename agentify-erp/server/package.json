@@ -1,6 +1,6 @@
 {
   "name": "erp-server",
-  "version": "1.187.0",
+  "version": "1.188.0",
   "type": "module",
   "private": true,
   "scripts": {
@@ -30,7 +30,9 @@
     "pdfkit": "^0.20.2",
     "qrcode": "^1.5.4",
     "undici": "6.29.1",
-    "web-push": "^3.6.7"
+    "web-push": "^3.6.7",
+    "yauzl": "^3.4.0",
+    "yazl": "^3.3.1"
   },
   "overrides": {
     "uuid": "^11.1.1"

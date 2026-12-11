@@ -16,6 +16,7 @@ export const PERMISSIONS = {
   'workspaces.delete': 'Permanently delete a cancelled workspace\'s data and remove its leftover record (Platform Owner and Super Admin only)',
   'workspaces.support': 'Help workspace users sign in (reset links, 2FA, confirmations)',
   'workspaces.export': 'Export workspace and transaction lists',
+  'workspaces.backup': 'Make, download and restore a workspace\'s full backup (all its records and files) (Platform Owner and Super Admin only)',
   'billing.view': 'See payments, invoices, plans and subscription history',
   'billing.manage': 'Approve or record payments, refunds and change subscriptions',
   'billing.configure': 'Edit plans, prices, add-ons, coupons, Stripe keys and payment accounts',
@@ -45,7 +46,7 @@ const VIEW = ['dashboard.view', 'finance.view', 'workspaces.view', 'billing.view
 export const ROLES = {
   platform_owner: { label: 'Platform Owner', perms: ALL },
   super_admin: { label: 'Super Admin', perms: ALL },
-  platform_admin: { label: 'Platform Administrator', perms: ALL.filter((p) => p !== 'admins.manage' && p !== 'mailbox.manage' && p !== 'workspaces.delete') },
+  platform_admin: { label: 'Platform Administrator', perms: ALL.filter((p) => p !== 'admins.manage' && p !== 'mailbox.manage' && p !== 'workspaces.delete' && p !== 'workspaces.backup') },
   billing_manager: { label: 'Billing Manager', perms: [...VIEW, 'billing.manage', 'trials.manage', 'workspaces.export'] },
   finance_admin: { label: 'Finance Administrator', perms: [...VIEW, 'billing.manage', 'billing.configure', 'trials.manage', 'workspaces.export'] },
   support_manager: { label: 'Support Manager', perms: ['dashboard.view', 'workspaces.view', 'billing.view', 'system.view', 'workspaces.create', 'workspaces.edit', 'trials.manage', 'workspaces.support', 'support.manage'] },
@@ -61,7 +62,7 @@ export const ROLES = {
    * (FINANCE_PERMS), read the company mailbox (billing mail arrives there), manage console users (that would let it raise its
    * own role) or delete workspace data (only Platform Owner / Super Admin, checked on the delete routes).
    */
-  onboarding_support_manager: { label: 'Onboarding & Support Manager', perms: ALL.filter((p) => !FINANCE_PERMS.includes(p) && !['admins.manage', 'mailbox.manage', 'workspaces.delete'].includes(p)) },
+  onboarding_support_manager: { label: 'Onboarding & Support Manager', perms: ALL.filter((p) => !FINANCE_PERMS.includes(p) && !['admins.manage', 'mailbox.manage', 'workspaces.delete', 'workspaces.backup'].includes(p)) },
 };
 // (billing roles reach the full bookings page through billing.view / billing.manage; the routes accept either permission)
 /** Roles that hold every permission; at least one active account with one of them must always remain. */
