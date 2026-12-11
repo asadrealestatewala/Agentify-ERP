@@ -187,3 +187,19 @@ test('console: only Platform Owner / Super Admin roles hold the full-backup perm
   const { ROLES } = await import('../src/services/platformAccess.js');
   for (const [k, r] of Object.entries(ROLES)) assert.equal(r.perms.includes('workspaces.backup'), ['platform_owner', 'super_admin'].includes(k), k);
 });
+
+test('the backup announcement is published once, for Super Admins only, and never re-added', async () => {
+  const { seedBackupAnnouncement, SEED_KEY } = await import('../src/services/backupAnnouncement.js');
+  const { listAnnouncements, matches, setAnnouncementStatus } = await import('../src/services/announcements.js');
+  const id = seedBackupAnnouncement();
+  const a = listAnnouncements().find((x) => x.seed_key === SEED_KEY);
+  assert.equal(a.id, id); assert.equal(a.status, 'published'); assert.ok(a.popup && a.notify); assert.equal(a.cta_url, '/settings/backup');
+  const t = getTenantBySlug('bka');
+  assert.equal(matches(a, t, 'Super Admin'), true);
+  assert.equal(matches(a, t, 'Sales Agent'), false);
+  setAnnouncementStatus(id, 'retire');
+  assert.equal(seedBackupAnnouncement(), id, 'not added again');
+  assert.equal(listAnnouncements().find((x) => x.id === id).status, 'retired', 'a retired one stays retired');
+  const A = await login('bka.erp.test', 'owner@bka.test');
+  assert.equal((await A.get('/api/announcements')).status, 200);
+});
