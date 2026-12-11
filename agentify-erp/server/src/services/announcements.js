@@ -111,6 +111,26 @@ export function setAnnouncementStatus(id, action) {
   return view(pdb().prepare('SELECT * FROM announcements WHERE id=?').get(a.id));
 }
 
+// ---------------------------------------------------------------- per-workspace fill-ins
+// An announcement can say {first_name}, {name} or {workspace}; each workspace and person sees their own. Other services add their own
+// fill-ins with registerFillIn (for example {onsite_offer} from the bookings, see freeTrainingAnnouncement.js). Unknown {words} are left
+// as they are, and a fill-in that fails is left out, so a typo never breaks an announcement.
+const FILL_INS = {
+  first_name: (t, u) => String(u?.name || '').trim().split(/\s+/)[0] || 'there',
+  name: (t, u) => String(u?.name || '').trim() || 'there',
+  workspace: (t) => t?.name || 'your workspace',
+};
+export function registerFillIn(key, fn) { if (/^[a-z_]{2,40}$/.test(key)) FILL_INS[key] = fn; }
+export const fillInKeys = () => Object.keys(FILL_INS);
+export function fillIn(text, tenant, user) {
+  const cache = {};
+  return String(text ?? '').replace(/\{([a-z_]{2,40})\}/g, (m, k) => {
+    if (!FILL_INS[k]) return m;
+    if (!(k in cache)) { try { cache[k] = String(FILL_INS[k](tenant, user) ?? ''); } catch { cache[k] = ''; } }
+    return cache[k];
+  }).replace(/\n{3,}/g, '\n\n').trim();
+}
+
 /** Does this announcement target this workspace user? Empty lists mean "everyone". */
 export function matches(a, tenant, roleName) {
   const au = typeof a.audience === 'string' ? parse(a.audience) : a.audience || {};
@@ -131,7 +151,7 @@ export function forUser(tenant, user) {
   const live = pdb().prepare("SELECT * FROM announcements WHERE status='published'").all().filter((a) => stateOf(a, at) === 'live' && matches(a, tenant, user.role_name || user.role));
   const ins = pdb().prepare('INSERT OR IGNORE INTO announcement_reads(announcement_id,tenant_id,user_id) VALUES(?,?,?)');
   const readQ = pdb().prepare('SELECT read_at FROM announcement_reads WHERE announcement_id=? AND tenant_id=? AND user_id=?');
-  return live.map((a) => { ins.run(a.id, tenant.id, user.id); return { id: a.id, title: a.title, body: a.body, kind: a.kind, version_tag: a.version_tag, published_at: a.publish_at || a.published_at,
+  return live.map((a) => { ins.run(a.id, tenant.id, user.id); return { id: a.id, title: fillIn(a.title, tenant, user), body: fillIn(a.body, tenant, user), kind: a.kind, version_tag: a.version_tag, published_at: a.publish_at || a.published_at,
     popup: !!a.popup, cta_label: a.cta_label || null, cta_url: a.cta_url || null, image_url: a.image_url || null, read: !!readQ.get(a.id, tenant.id, user.id)?.read_at }; })
     .sort((x, y) => String(y.published_at).localeCompare(String(x.published_at)));
 }

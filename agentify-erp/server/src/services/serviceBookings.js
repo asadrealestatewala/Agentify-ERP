@@ -1,6 +1,10 @@
 // Self-service bookings for training, demos and support sessions with the Agentify team.
 //
-// The client picks a service (online session, or an onsite visit priced for the workspace's own city), then a FREE slot. The slot is held
+// Online sessions (Google Meet) are FREE by default (setting online_free, v1.188): no invoice, no payment, no proof. The booking goes
+// straight to the team ("review"), who confirm it with the meeting link in Console > Billing > Bookings. Free online booking is open to
+// every workspace, whatever currency it is billed in; onsite visits stay charged and for workspaces billed in rupees.
+//
+// The client picks a service (online session, or an onsite visit priced for the workspace's own city), then a FREE slot. A paid slot is held
 // for 24 hours and an Unpaid client invoice (services/serviceInvoices.js) is made at once: one priced line, with what it covers as bullets.
 // The client uploads a screenshot of the payment and the transaction ID. The support manager approves in Console > Billing > Bookings:
 // approve marks the invoice Paid, confirms the slot and sends the client an email and a WhatsApp message; reject asks for new proof and
@@ -34,7 +38,7 @@ export const TOPICS = { training: 'Training', demo: 'Demo', support: 'Support or
 /** Statuses: held = waiting for payment proof, review = proof sent (or complimentary) and waiting for the team, confirmed, done, cancelled, expired. */
 export const STATUS = { held: 'Waiting for payment', review: 'Being checked', confirmed: 'Confirmed', done: 'Done', cancelled: 'Cancelled', expired: 'Hold lapsed' };
 const LIVE = ['held', 'review', 'confirmed'];
-const CURRENCY = 'PKR';
+export const CURRENCY = 'PKR';
 
 const SETTINGS_KEY = 'service_booking_settings';
 export const DEFAULT_SETTINGS = {
@@ -47,6 +51,7 @@ export const DEFAULT_SETTINGS = {
   hold_hours: 24, reject_hold_hours: 12, capacity: 1,
   reschedule_hours: 24, // a confirmed booking can be moved once, free, up to this many hours before it starts
   blocked_dates: [],
+  online_free: true, // online sessions cost nothing: no invoice, no payment step (online_price is kept for when this is switched off)
   online_price: 1500,
   cities: { Islamabad: 3500, Rawalpindi: 3500, Lahore: 6500, Karachi: 9500 },
   pro_free_onsite: true,
@@ -95,6 +100,7 @@ export function saveSettings(body, actor) {
   const next = { ...cur };
   if ('enabled' in b) next.enabled = !!b.enabled;
   if ('pro_free_onsite' in b) next.pro_free_onsite = !!b.pro_free_onsite;
+  if ('online_free' in b) next.online_free = !!b.online_free;
   if ('timezone' in b) { const tz = line1(b.timezone, 60); try { new Intl.DateTimeFormat('en', { timeZone: tz }); next.timezone = tz; } catch { throw bad('Time zone not recognised (for example Asia/Karachi)'); } }
   if ('days' in b) { const d = [...new Set((Array.isArray(b.days) ? b.days : []).map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))].sort(); if (!d.length) throw bad('Pick at least one working day'); next.days = d; }
   for (const k of ['day_start', 'day_end']) if (k in b) { if (!HM.test(String(b[k]))) throw bad('Times are HH:MM, for example 10:00'); next[k] = String(b[k]); }
@@ -111,6 +117,11 @@ export function saveSettings(body, actor) {
     .run(SETTINGS_KEY, JSON.stringify(next), actor || null);
   return next;
 }
+
+/** What an online session costs now: 0 while online sessions are free. */
+export const onlinePrice = (s = settings()) => (s.online_free ? 0 : s.online_price);
+/** A booking with nothing to pay: the complimentary onsite visit, or a free online session (no invoice, no price). */
+export const isFree = (b) => !!b.complimentary || (!b.invoice_id && !Number(b.price));
 
 // ---------------------------------------------------------------- the workspace: city, complimentary visit
 /** The workspace's city for onsite prices: set in the console, else read from the business address, else null (the client picks once). */
@@ -142,9 +153,11 @@ export function offer(ws, address = '', { phone = '' } = {}) {
   const onsitePrice = city != null && city in s.cities ? s.cities[city] : null;
   const free = freeOnsiteLeft(tenant);
   return {
-    enabled: s.enabled && !tenant.is_legacy, currency: CURRENCY, supported: tenant.currency === CURRENCY, timezone: s.timezone,
-    online: { price: s.online_price, minutes: s.online_minutes, notice_hours: s.online_notice_hours, covers: s.online_covers.split('\n').filter(Boolean) },
-    onsite: { city, city_source: source, price: onsitePrice, minutes: s.onsite_minutes, notice_hours: s.onsite_notice_hours, covers: s.onsite_covers.split('\n').filter(Boolean),
+    enabled: s.enabled && !tenant.is_legacy, currency: CURRENCY, timezone: s.timezone,
+    // free online sessions are open to every workspace; paid services (onsite, or online when it is charged) only to workspaces billed in rupees
+    supported: tenant.currency === CURRENCY || !!s.online_free,
+    online: { price: onlinePrice(s), free: !!s.online_free, minutes: s.online_minutes, notice_hours: s.online_notice_hours, covers: s.online_covers.split('\n').filter(Boolean) },
+    onsite: { available: tenant.currency === CURRENCY, city, city_source: source, price: onsitePrice, minutes: s.onsite_minutes, notice_hours: s.onsite_notice_hours, covers: s.onsite_covers.split('\n').filter(Boolean),
       complimentary: free, cities: city ? [] : Object.keys(s.cities) },
     topics: TOPICS, hold_hours: s.hold_hours, reschedule_hours: s.reschedule_hours, days_ahead: s.days_ahead,
     pay_to: (() => { const p = inv.profile(); return { bank: p.bank, account_title: p.account_title, account_number: p.account_number, iban: p.iban }; })(),
@@ -224,9 +237,10 @@ export function book(ws, user, body, { address = '', nowMs = Date.now() } = {}) 
   const s = settings();
   if (!s.enabled) throw bad('Booking is switched off at the moment. Raise a ticket in Help & Support instead.');
   if (tenant.is_legacy) throw bad('This workspace is not billed');
-  if (tenant.currency !== CURRENCY) throw bad('Online booking is open for workspaces billed in Pakistani rupees. Raise a ticket in Help & Support and we will arrange it.');
   const kind = KINDS[body?.kind] ? body.kind : null;
   if (!kind) throw bad('Choose an online session or an onsite visit');
+  const freeOnline = kind === 'online' && !!s.online_free;
+  if (tenant.currency !== CURRENCY && !freeOnline) throw bad(kind === 'onsite' ? 'Onsite visits are for offices in Pakistan. Book a free online session instead, or raise a ticket in Help & Support.' : 'Online booking is open for workspaces billed in Pakistani rupees. Raise a ticket in Help & Support and we will arrange it.');
   const topic = TOPICS[body?.topic] ? body.topic : 'training';
   const phone = line1(body?.phone, 30);
   const wa = cleanNumber(phone.replace(/[\s().-]/g, '').replace(/^0(?=3\d{9}$)/, '92'));
@@ -234,7 +248,7 @@ export function book(ws, user, body, { address = '', nowMs = Date.now() } = {}) 
   const email = line1(body?.email || user?.email, 160);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw bad('Enter an email for the confirmation');
   const notes = clean(body?.notes, 1000);
-  let city = null, price = s.online_price, complimentary = false;
+  let city = null, price = onlinePrice(s), complimentary = false;
   if (kind === 'onsite') {
     const c = cityFor(tenant, address);
     city = c.city;
@@ -262,18 +276,19 @@ export function book(ws, user, body, { address = '', nowMs = Date.now() } = {}) 
   try {
     // checked again inside the write lock, so two people pressing Book at the same moment cannot both get the last slot
     if (clashes(liveBlocks(), slot.block) >= s.capacity) throw bad('Someone has just booked that time. Pick another free time.');
-    const invoice = inv.issueInvoice({ tenant_id: tenant.id, lines: [line], due_date: null, billed_email: email, billed_attn: line1(user?.name, 80) || null,
+    // a free online session has nothing to bill: no invoice, and it goes straight to the team to confirm
+    const invoice = freeOnline ? null : inv.issueInvoice({ tenant_id: tenant.id, lines: [line], due_date: null, billed_email: email, billed_attn: line1(user?.name, 80) || null,
       ...(complimentary ? { status: 'paid', paid: { method: 'Other', reference: 'Complimentary', date: msToWall(nowMs, s.timezone).slice(0, 10) } } : {}),
       notes: complimentary ? 'Complimentary first onsite visit. Nothing to pay.' : `Pay within ${s.hold_hours} hours to keep this time. Then upload your payment screenshot on the booking.` }, `workspace:${user?.email || ''}`, { nested: true });
     const holdUntil = iso(nowMs + s.hold_hours * 3600e3);
     const id = Number(db.prepare(`INSERT INTO service_bookings(tenant_id,invoice_id,kind,topic,city,starts_at,ends_at,block_start,block_end,timezone,price,currency,complimentary,status,hold_until,
       contact_name,contact_email,contact_phone,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .run(tenant.id, invoice.id, kind, topic, city, iso(slot.start), iso(slot.end), iso(slot.block[0]), iso(slot.block[1]), s.timezone, complimentary ? 0 : price, CURRENCY, complimentary ? 1 : 0,
-        complimentary ? 'review' : 'held', complimentary ? null : holdUntil, line1(user?.name, 120) || null, email, wa, notes || null, user?.email || null).lastInsertRowid);
+      .run(tenant.id, invoice?.id ?? null, kind, topic, city, iso(slot.start), iso(slot.end), iso(slot.block[0]), iso(slot.block[1]), s.timezone, complimentary || freeOnline ? 0 : price, CURRENCY, complimentary ? 1 : 0,
+        complimentary || freeOnline ? 'review' : 'held', complimentary || freeOnline ? null : holdUntil, line1(user?.name, 120) || null, email, wa, notes || null, user?.email || null).lastInsertRowid);
     db.exec('COMMIT');
-    logTenantEvent(tenant.id, 'booking:created', { id, kind, complimentary });
+    logTenantEvent(tenant.id, 'booking:created', { id, kind, complimentary, free: freeOnline });
     const b = getBooking(id);
-    teamMail(b, complimentary ? 'New complimentary booking to approve' : 'New booking (waiting for payment)');
+    teamMail(b, complimentary ? 'New complimentary booking to approve' : freeOnline ? 'New free online session to confirm' : 'New booking (waiting for payment)');
     return tenantView(b);
   } catch (e) { try { db.exec('ROLLBACK'); } catch { /* already rolled back */ } throw e; }
 }
@@ -332,7 +347,7 @@ export async function proofFile(res, id, tenantId = null) {
 export function cancelByClient(tenant, user, id) {
   const b = ownBooking(tenant.id, id);
   if (!['held', 'review'].includes(b.status)) throw bad(b.status === 'confirmed' ? 'This booking is confirmed. To cancel it, raise a ticket in Help & Support.' : 'This booking is already closed');
-  if (b.status === 'review' && !b.complimentary) throw bad('Your payment is being checked. To cancel, raise a ticket in Help & Support.');
+  if (b.status === 'review' && !isFree(b)) throw bad('Your payment is being checked. To cancel, raise a ticket in Help & Support.');
   close(b, 'cancelled', `Cancelled by ${user?.email || 'the client'}`);
   return tenantView(getBooking(b.id));
 }
@@ -379,6 +394,7 @@ export function approve(id, body, actor, { nowMs = Date.now() } = {}) {
 export function reject(id, body, actor, { nowMs = Date.now() } = {}) {
   const b = getBooking(id);
   if (b.status !== 'review') throw bad('Only a booking being checked can be sent back');
+  if (isFree(b)) throw bad('There is no payment to send back on a free booking. Confirm it, or cancel it with a reason.');
   const why = line1(body?.reason, 300);
   if (!why) throw bad('Say what is wrong with the proof, so the client can fix it');
   const hours = settings().reject_hold_hours;
@@ -411,8 +427,24 @@ function close(b, status, why, actor = null, { keepInvoice = false } = {}) {
   logTenantEvent(b.tenant_id, `booking:${status}`, { id: b.id });
 }
 
+/**
+ * While online sessions are free, an online booking still waiting for payment (made before they became free) needs no payment any more:
+ * its unpaid invoice is cancelled and it goes to the team to confirm, like a new free booking.
+ */
+function freeWaitingOnline() {
+  if (!settings().online_free) return 0;
+  const rows = pdb().prepare("SELECT * FROM service_bookings WHERE kind='online' AND status='held'").all();
+  for (const b of rows) {
+    if (b.invoice_id) { try { const i = inv.getInvoice(b.invoice_id); if (i.status === 'unpaid') inv.voidInvoice(i.id, 'Online sessions are now free', 'bookings'); else continue; } catch { /* invoice already gone */ } }
+    pdb().prepare("UPDATE service_bookings SET status='review', price=0, invoice_id=NULL, hold_until=NULL, decision_note=NULL, updated_at=datetime('now') WHERE id=?").run(b.id);
+    logTenantEvent(b.tenant_id, 'booking:made-free', { id: b.id });
+  }
+  return rows.length;
+}
+
 /** Lapse holds whose time is up (no proof sent): the invoice is cancelled and the slot freed. Called on every read, and by the timer. */
 export function sweep(nowMs = Date.now()) {
+  freeWaitingOnline();
   const due = pdb().prepare("SELECT * FROM service_bookings WHERE status='held' AND hold_until IS NOT NULL AND hold_until<?").all(iso(nowMs));
   for (const b of due) close(b, 'expired', 'No payment proof within the hold time, so the slot was released');
   return due.length;
@@ -422,7 +454,8 @@ export function sweep(nowMs = Date.now()) {
 const tenantView = (b) => {
   const i = b.invoice_id ? (() => { try { return inv.getInvoice(b.invoice_id); } catch { return null; } })() : null;
   return { id: b.id, kind: b.kind, kind_label: KINDS[b.kind], topic: b.topic, topic_label: TOPICS[b.topic] || b.topic, city: b.city, starts_at: b.starts_at, ends_at: b.ends_at, timezone: b.timezone,
-    when: whenText(Date.parse(b.starts_at), b.timezone), price: b.price, currency: b.currency, complimentary: !!b.complimentary, status: b.status, status_label: STATUS[b.status],
+    when: whenText(Date.parse(b.starts_at), b.timezone), price: b.price, currency: b.currency, complimentary: !!b.complimentary, free: isFree(b), status: b.status,
+    status_label: b.status === 'review' && isFree(b) ? 'Being confirmed' : STATUS[b.status],
     hold_until: b.hold_until, proof_name: b.proof_name, proof_reference: b.proof_reference, decision_note: b.decision_note, meeting_link: b.status === 'confirmed' ? b.meeting_link : null,
     trainer: b.trainer, can_move: b.status === 'confirmed' ? b.reschedules < 1 : ['held', 'review'].includes(b.status), notes: b.notes,
     invoice: i ? { id: i.id, number: i.number, status: i.status, total: i.total } : null, created_at: b.created_at,
@@ -511,7 +544,7 @@ function waText(b, what) {
   const t = getTenant(b.tenant_id);
   const when = whenText(Date.parse(b.starts_at), b.timezone);
   const head = `Agentify ERP: ${KINDS[b.kind].toLowerCase()} for ${t?.name || 'your workspace'}`;
-  if (what === 'confirmed') return `${head} is CONFIRMED for ${when} (Pakistan time).${b.kind === 'online' && b.meeting_link ? ` Join: ${b.meeting_link}` : b.city ? ` Our team will come to your office in ${b.city}.` : ''}${b.trainer ? ` Trainer: ${b.trainer}.` : ''} Your invoice is marked paid. Reply here if anything changes.`;
+  if (what === 'confirmed') return `${head} is CONFIRMED for ${when} (Pakistan time).${b.kind === 'online' && b.meeting_link ? ` Join: ${b.meeting_link}` : b.city ? ` Our team will come to your office in ${b.city}.` : ''}${b.trainer ? ` Trainer: ${b.trainer}.` : ''}${isFree(b) ? '' : ' Your invoice is marked paid.'} Reply here if anything changes.`;
   if (what === 'rejected') return `${head} on ${when}: we could not confirm your payment (${b.decision_note}). Please upload a clear screenshot and the transaction ID in Agentify under Help > Book training. We are keeping your time for a few more hours.`;
   if (what === 'moved') return `${head} has moved to ${when} (Pakistan time).${b.kind === 'online' && b.meeting_link ? ` Join: ${b.meeting_link}` : ''}`;
   if (what === 'reminder') return `Reminder: ${head} is on ${when} (Pakistan time).${b.kind === 'online' && b.meeting_link ? ` Join: ${b.meeting_link}` : ''}`;
@@ -564,7 +597,7 @@ function teamMail(b, subject) {
   if (!to) return;
   const t = getTenant(b.tenant_id);
   const mail = layout({ heading: subject, brand: 'platform', lines: [`${t?.name || `#${b.tenant_id}`}: ${KINDS[b.kind]}${b.city ? ` (${b.city})` : ''}, ${TOPICS[b.topic] || b.topic}`, `When: ${whenText(Date.parse(b.starts_at), b.timezone)}`,
-    `Contact: ${b.contact_name || ''} ${b.contact_email || ''} +${b.contact_phone || ''}`, b.complimentary ? 'Complimentary first onsite visit' : `Price: ${fmtMoney(b.price, b.currency)}`, 'Approve or send back in Console > Billing > Bookings.'] });
+    `Contact: ${b.contact_name || ''} ${b.contact_email || ''} +${b.contact_phone || ''}`, b.complimentary ? 'Complimentary first onsite visit' : isFree(b) ? 'Free online session: nothing to pay. Add the meeting link and confirm.' : `Price: ${fmtMoney(b.price, b.currency)}`, isFree(b) ? 'Confirm in Console > Billing > Bookings.' : 'Approve or send back in Console > Billing > Bookings.'] });
   sendMail({ to, subject: `${subject}: ${t?.name || ''}`, ...mail, type: 'billing' }).catch(() => {});
 }
 

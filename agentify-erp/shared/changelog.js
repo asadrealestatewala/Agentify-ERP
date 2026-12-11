@@ -6,6 +6,16 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.188', date: '2026-12-11', title: 'Online training with our team is now free',
+    items: [
+      { text: 'Online sessions with the Agentify team on Google Meet are now free: training, a demo, setup help or an issue. Pick a free time and press Book free session. There is no invoice and nothing to pay; we confirm the time and send the Google Meet link by email and WhatsApp. Every workspace can book them.', where: 'Menu > Book training', guide: 'book-training' },
+      { text: 'Onsite visits at your office are still available at the price shown for your city, with the first visit free on Pro plans.', where: 'Menu > Book training', guide: 'book-training' },
+      { text: 'Ask can book a free online session for you too: say "book a free online training" and pick a time on the card.', where: 'Ask > Book training', guide: 'book-training' },
+      { text: 'Console > Billing > Bookings: new setting "Online sessions are free" (on). Free online bookings arrive ready to confirm with the meeting link; there is no proof to check. Online bookings still waiting for payment were switched to free and their invoices cancelled. An announcement about free online sessions goes to every workspace (pop-up, bell and phone push).', where: 'Console > Billing > Bookings; Console > Content > Announcements', audience: 'platform' },
+      { text: 'Announcements can now be personal: write {first_name}, {name}, {workspace} or {onsite_offer} and each workspace and person sees their own name, workspace name and onsite offer (free first visit, or that onsite visits can be booked too; no prices), in the pop-up, the bell and the phone push.', where: 'Console > Content > Announcements', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.187', date: '2026-12-09', title: 'More work saves offline, and nothing is sent twice or lost',
     items: [
       { text: 'With no internet you can now also add properties and change their details, schedule visits, and record expense vouchers, receipts and rent payments, besides leads, notes, tasks and attendance. They wait on the phone marked Pending and are sent by themselves when the signal returns; receipts and vouchers get their number then. Sales and plot bookings still need the internet.', where: 'Anywhere in the app or the phone app, when the signal drops', guide: 'offline-work' },

@@ -206,6 +206,7 @@ function ActionCard({ action, onDone }) {
   const [roles, setRoles] = useState([]);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(null);
+  const [bookedText, setBookedText] = useState('Booked.');
   const needsRoles = a?.fields.some((f) => f.type === 'role');
   useEffect(() => { if (needsRoles) api.get('/api/settings/roles').then((r) => setRoles((r || []).filter((x) => !x.portal && x.name !== 'Super Admin'))).catch(() => {}); }, [needsRoles]);
   if (!a) return null;
@@ -218,11 +219,14 @@ function ActionCard({ action, onDone }) {
       const body = Object.fromEntries(Object.entries(v).filter(([k, x]) => !hidden.has(k) && String(x ?? '').trim() !== ''));
       const r = await api[a.method](typeof a.url === 'function' ? a.url(body) : a.url, body);
       const to = typeof a.done === 'function' ? a.done(r) : a.done;
-      setSaved(to); onDone?.(); toast(a.submit === 'Send' ? `${a.label}: sent` : a.submit === 'Book' ? (r?.complimentary ? 'Booked. Our team will confirm the time.' : 'Booked and held for 24 hours. Pay the invoice and upload the screenshot on Book training.') : `${a.label}: done`);
+      // a free booking (online session, or the complimentary onsite visit) has nothing to pay: the team confirms it
+      const bookedMsg = r?.free ? `Booked. Our team will confirm the time${r?.kind === 'online' ? ' and send the Google Meet link' : ''}.` : 'Booked and held for 24 hours. Pay the invoice and upload the screenshot on Book training.';
+      setBookedText(bookedMsg);
+      setSaved(to); onDone?.(); toast(a.submit === 'Send' ? `${a.label}: sent` : a.submit === 'Book' ? bookedMsg : `${a.label}: done`);
     } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
   const verb = a.submit || 'Save';
-  if (saved) return <div className="ask-card done"><Icon name="check" size={15} /><b>{verb === 'Send' ? 'Sent.' : verb === 'Book' ? 'Booked. Pay the invoice and upload the screenshot on Book training.' : 'Saved.'}</b> <button className="btn sm" onClick={() => nav(saved)}>Open it</button></div>;
+  if (saved) return <div className="ask-card done"><Icon name="check" size={15} /><b>{verb === 'Send' ? 'Sent.' : verb === 'Book' ? bookedText : 'Saved.'}</b> <button className="btn sm" onClick={() => nav(saved)}>Open it</button></div>;
   return (
     <div className="ask-card">
       <div className="ask-card-head"><Icon name={QUICK[action.key]?.[0] || 'plus'} size={15} /><b>{a.label}</b></div>
