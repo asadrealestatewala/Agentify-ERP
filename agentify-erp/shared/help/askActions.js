@@ -97,10 +97,10 @@ export const ASK_ACTIONS = {
   },
   book_training: {
     label: 'Book training with Agentify', perm: ['settings', 'edit'], method: 'post', url: '/api/billing/bookings', done: '/book-training', screen: '/book-training',
-    about: 'Books an online session or an onsite visit with the Agentify team (training, a demo, setup help or an issue) at a free time. An invoice is made at once and the time is held for 24 hours until the payment screenshot is uploaded on Book training; Pro plans get the first onsite visit free. Prices: see Book training (onsite is priced for the workspace own city).',
+    about: 'Books a session with the Agentify team (training, a demo, setup help or an issue) at a free time. Online sessions on Google Meet are FREE: no invoice and nothing to pay, the team confirms the time and sends the Google Meet link by email and WhatsApp. An onsite visit at the office is charged (priced for the workspace own city, offices in Pakistan only): an invoice is made at once and the time is held for 24 hours until the payment screenshot is uploaded on Book training; Pro plans get the first onsite visit free.',
     submit: 'Book',
     fields: [
-      { key: 'kind', label: 'Session', type: 'select', options: [['online', 'Online session'], ['onsite', 'Onsite visit at our office']], required: true, default: 'online' },
+      { key: 'kind', label: 'Session', type: 'select', options: [['online', 'Online session on Google Meet (free)'], ['onsite', 'Onsite visit at our office (paid)']], required: true, default: 'online' },
       { key: 'topic', label: 'What is it for', type: 'select', options: [['training', 'Training'], ['demo', 'Demo'], ['support', 'Support or an issue'], ['setup', 'Setup help']], required: true, default: 'training' },
       { key: 'starts_at', label: 'Free time', type: 'slot', required: true },
       { key: 'phone', label: 'Mobile for WhatsApp', required: true, max: 30 },

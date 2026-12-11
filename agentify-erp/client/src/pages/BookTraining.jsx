@@ -1,7 +1,8 @@
 // Book training: the client books an online session or an onsite visit with the Agentify team, for training, a demo, setup help or an issue.
-// Only free times are offered. Booking makes an Unpaid invoice at once and holds the time for 24 hours; the client pays, uploads the
-// screenshot and transaction ID here, and the booking is confirmed by email and WhatsApp once the team has checked the payment.
-// Onsite prices are for the workspace's own city only. Pro plans get their first onsite visit free.
+// Only free times are offered. Online sessions on Google Meet are free (no invoice, no payment): the team confirms them with the meeting
+// link. An onsite visit makes an Unpaid invoice at once and holds the time for 24 hours; the client pays, uploads the screenshot and
+// transaction ID here, and the booking is confirmed by email and WhatsApp once the team has checked the payment.
+// Onsite prices are for the workspace's own city only (offices in Pakistan). Pro plans get their first onsite visit free.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, Empty, ErrorBox, Field, Loading, Modal, PageHead, StatusBadge, TextInput } from '../components/ui.jsx';
@@ -61,7 +62,7 @@ function NewBooking({ o, onDone }) {
     setBusy(true); setErr('');
     try {
       const b = await api.post('/api/billing/bookings', { kind, topic, starts_at: start, city: pickCity ? city : undefined, phone, email, notes });
-      toast(b.complimentary ? 'Booked. We will confirm the time shortly.' : 'Booked. Now pay and send the screenshot below.');
+      toast(b.free ? `Booked. We will confirm the time${b.kind === 'online' ? ' and send the Google Meet link' : ''} shortly.` : 'Booked. Now pay and send the screenshot below.');
       setStep(0); setKind(''); setStart(''); setNotes(''); onDone();
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
@@ -70,9 +71,11 @@ function NewBooking({ o, onDone }) {
       <Stepper step={step} />
       {step === 0 && <div className="stack" style={{ gap: 14 }} data-tour="booking-services">
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
-          <BigChoice on={kind === 'online'} title="Online" price={priceText(o.online.price)} sub={`${o.online.minutes} minutes on Google Meet or Zoom`} onClick={() => { setKind('online'); setStart(''); }} />
-          <BigChoice on={kind === 'onsite'} title="At your office" price={on.complimentary ? 'FREE' : on.price != null ? priceText(on.price) : on.city ? 'Not offered' : 'Price for your city'}
-            sub={on.complimentary ? 'Your first visit is free on your plan' : on.city ? `In ${on.city}, book ${on.notice_hours} hours ahead` : `${on.cities.join(', ')}`} disabled={!!on.city && on.price == null && !on.complimentary} onClick={() => { setKind('onsite'); setStart(''); }} />
+          <BigChoice on={kind === 'online'} title="Online" price={priceText(o.online.price)} sub={`${o.online.minutes} minutes on Google Meet${o.online.free ? ', nothing to pay' : ''}`} onClick={() => { setKind('online'); setStart(''); }} />
+          {on.available === false
+            ? <BigChoice on={false} title="At your office" price="Not offered" sub="Onsite visits are for offices in Pakistan" disabled onClick={() => {}} />
+            : <BigChoice on={kind === 'onsite'} title="At your office" price={on.complimentary ? 'FREE' : on.price != null ? priceText(on.price) : on.city ? 'Not offered' : 'Price for your city'}
+              sub={on.complimentary ? 'Your first visit is free on your plan' : on.city ? `In ${on.city}, book ${on.notice_hours} hours ahead` : `${on.cities.join(', ')}`} disabled={!!on.city && on.price == null && !on.complimentary} onClick={() => { setKind('onsite'); setStart(''); }} />}
         </div>
         {pickCity && <Field label="Your office city" hint="Kept for your workspace"><select className="input" value={city} onChange={(e) => setCity(e.target.value)}><option value="">Choose your city</option>{on.cities.map((c) => <option key={c} value={c}>{c}</option>)}</select></Field>}
         <div>
@@ -100,8 +103,9 @@ function NewBooking({ o, onDone }) {
         <ErrorBox error={err} />
         <div className="row between">
           <button className="btn" onClick={() => setStep(1)}>Back</button>
-          <button className="btn primary" data-tour="booking-book" disabled={busy || !phone.trim() || !email.trim()} onClick={book}>{busy ? 'Booking…' : price === 0 ? 'Book free visit' : 'Book now'}</button>
+          <button className="btn primary" data-tour="booking-book" disabled={busy || !phone.trim() || !email.trim()} onClick={book}>{busy ? 'Booking…' : price === 0 ? (kind === 'online' ? 'Book free session' : 'Book free visit') : 'Book now'}</button>
         </div>
+        {price === 0 && kind === 'online' && <div className="muted" style={{ fontSize: 12.5 }}>Free: no invoice and nothing to pay. We confirm the time and send the Google Meet link by email and WhatsApp.</div>}
         {price !== 0 && <div className="muted" style={{ fontSize: 12.5 }}>Next you pay {money(price, o.currency)} and send the screenshot. We keep the time for {o.hold_hours} hours.</div>}
       </div>}
     </Card>
@@ -171,7 +175,7 @@ function Bookings({ o, canEdit, reload }) {
   const toast = useToast();
   const [move, setMove] = useState(null);
   if (!o.bookings.length) return null;
-  const cancel = async (b) => { try { await api.post(`/api/billing/bookings/${b.id}/cancel`); toast('Cancelled. The invoice was cancelled too.'); reload(); } catch (e) { toast(e.message, 'err'); } };
+  const cancel = async (b) => { try { await api.post(`/api/billing/bookings/${b.id}/cancel`); toast(b.invoice ? 'Cancelled. The invoice was cancelled too.' : 'Cancelled.'); reload(); } catch (e) { toast(e.message, 'err'); } };
   return (
     <Card title={o.bookings.some((b) => b.status === 'held') ? 'Pay to confirm your booking' : 'Your bookings'}>
       <div className="stack" style={{ gap: 10 }} data-tour="booking-list">
@@ -182,16 +186,17 @@ function Bookings({ o, canEdit, reload }) {
               <div className="row wrap" style={{ gap: 6 }}><StatusBadge status={b.status} tone={TONE[b.status]} label={b.status_label} />
                 {b.invoice && <a className="btn sm" href={`/api/billing/service-invoices/${b.invoice.id}/pdf`}>Invoice {b.invoice.number}</a>}</div>
             </div>
-            {b.complimentary && <div className="muted" style={{ fontSize: 12 }}>Complimentary first onsite visit</div>}
+            {b.complimentary ? <div className="muted" style={{ fontSize: 12 }}>Complimentary first onsite visit</div>
+              : b.free && <div className="muted" style={{ fontSize: 12 }}>Free online session, nothing to pay</div>}
             {b.status === 'held' && b.decision_note && <div className="alert warn" style={{ margin: '8px 0 0' }}>We could not confirm the payment: {b.decision_note}. Please send it again.</div>}
             {b.status === 'held' && canEdit && <ProofForm b={b} o={o} onDone={reload} />}
             {b.status === 'held' && !canEdit && <div className="muted" style={{ marginTop: 6 }}>Waiting for payment. Your workspace admin can pay and send the screenshot.</div>}
-            {b.status === 'review' && <div className="muted" style={{ marginTop: 6 }}>{b.complimentary ? 'Our team is confirming the time.' : `Payment proof sent (${b.proof_reference}). Our team is checking it.`}</div>}
+            {b.status === 'review' && <div className="muted" style={{ marginTop: 6 }}>{b.free ? `Our team is confirming the time${b.kind === 'online' ? ' and will send the Google Meet link' : ''}.` : `Payment proof sent (${b.proof_reference}). Our team is checking it.`}</div>}
             {b.status === 'confirmed' && <div className="row wrap" style={{ marginTop: 6, gap: 6 }}><span>Confirmed.{b.trainer ? ` Trainer: ${b.trainer}.` : ''}</span>{b.meeting_link && <a className="btn sm primary" href={b.meeting_link} target="_blank" rel="noreferrer">Join the meeting</a>}
               <a className="btn sm" href={`/api/billing/bookings/${b.id}/ics`}>Add to calendar</a>{b.google_calendar && <a className="btn sm" href={b.google_calendar} target="_blank" rel="noreferrer">Google Calendar</a>}</div>}
             {canEdit && ['held', 'review', 'confirmed'].includes(b.status) && <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
               {b.can_move && <button className="btn sm" onClick={() => setMove(b)}>Move</button>}
-              {(b.status === 'held' || (b.status === 'review' && b.complimentary)) && <button className="btn sm" onClick={() => cancel(b)}>Cancel booking</button>}
+              {(b.status === 'held' || (b.status === 'review' && b.free)) && <button className="btn sm" onClick={() => cancel(b)}>Cancel booking</button>}
             </div>}
           </div>))}
       </div>
@@ -206,7 +211,7 @@ export default function BookTraining() {
   const canEdit = can('settings', 'edit');
   return (
     <div>
-      <PageHead title="Book training" sub="Book an online session or an onsite visit with the Agentify team: training, a demo, setup help or an issue." >
+      <PageHead title="Book training" sub="Book a free online session on Google Meet, or an onsite visit, with the Agentify team: training, a demo, setup help or an issue." >
         <Link className="btn" to="/support">Raise a ticket instead</Link>
       </PageHead>
       {loading && !o ? <Loading /> : error ? <ErrorBox error={error} /> : !o.enabled ? <Empty title="Booking is not open right now" hint="Raise a ticket in Help & Support and we will arrange a session." to="/support" />

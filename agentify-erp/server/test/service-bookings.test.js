@@ -50,7 +50,7 @@ const firstSlot = (s, skip = 0) => s.days.flatMap((d) => d.slots)[skip];
 test('book a free slot, invoice made at once, proof, send back, approve', async () => {
   con = (await call('erp.test', 'POST', '/api/platform/admin/login', { email: 'admin@agentify.test', password: 'Console@12345' })).cookie;
   // open every day so the test does not depend on the weekday it runs on
-  const set = await C('PUT', '/bookings/settings', { days: [0, 1, 2, 3, 4, 5, 6], day_start: '09:00', day_end: '18:00', online_notice_hours: 0, onsite_notice_hours: 0, reschedule_hours: 0, blocked_dates: [] });
+  const set = await C('PUT', '/bookings/settings', { days: [0, 1, 2, 3, 4, 5, 6], day_start: '09:00', day_end: '18:00', online_notice_hours: 0, onsite_notice_hours: 0, reschedule_hours: 0, blocked_dates: [], online_free: false });
   assert.equal(set.status, 200, JSON.stringify(set.data));
   const a = await workspace('alpha');
   const b = await workspace('bravo');
@@ -183,4 +183,74 @@ test('Pro plans get the first onsite visit free; the city is picked once; an ons
   // prices are edited in the console
   assert.equal((await C('PUT', '/bookings/settings', { cities: { Islamabad: 4000, Rawalpindi: 3500, Lahore: 6500, Karachi: 9500 } })).status, 200);
   assert.equal((await e.get('/api/billing/bookings')).data.onsite.price, 4000);
+});
+
+test('free online sessions: no invoice, no payment step, open to every currency; onsite stays charged', async () => {
+  // a paid online booking made before online sessions became free: switching free cancels its invoice and sends it to the team
+  const e = await workspace('hotel');
+  const old = await e.post('/api/billing/bookings', { kind: 'online', starts_at: firstSlot((await e.get('/api/billing/bookings/slots?kind=online&days=7')).data, 20).start, phone: '03004445555' });
+  assert.equal(old.status, 201, JSON.stringify(old.data)); assert.equal(old.data.status, 'held'); assert.ok(old.data.invoice);
+  assert.equal((await C('PUT', '/bookings/settings', { online_free: true })).status, 200);
+  let o = (await e.get('/api/billing/bookings')).data;
+  assert.equal(o.online.price, 0); assert.equal(o.online.free, true);
+  const was = o.bookings.find((x) => x.id === old.data.id);
+  assert.equal(was.status, 'review'); assert.equal(was.invoice, null); assert.equal(was.free, true); assert.equal(was.price, 0);
+  assert.equal(platformDb().prepare('SELECT status FROM service_invoices WHERE id=?').get(old.data.invoice.id).status, 'void');
+
+  // a new online booking: free, no invoice, straight to the team
+  const slot = firstSlot((await e.get('/api/billing/bookings/slots?kind=online&days=7')).data, 24);
+  const bk = await e.post('/api/billing/bookings', { kind: 'online', topic: 'demo', starts_at: slot.start, phone: '03004445555' });
+  assert.equal(bk.status, 201, JSON.stringify(bk.data));
+  assert.equal(bk.data.status, 'review'); assert.equal(bk.data.invoice, null); assert.equal(bk.data.price, 0); assert.equal(bk.data.hold_until, null); assert.equal(bk.data.status_label, 'Being confirmed');
+  // no proof to send, nothing to send back; the client can still cancel it
+  assert.equal((await e.proof(bk.data.id, { reference: 'TX-FREE-1' }, PNG)).status, 400);
+  assert.equal((await C('POST', `/bookings/${bk.data.id}/reject`, { reason: 'no' })).status, 400);
+  // the team confirms with the meeting link
+  const ok = await C('POST', `/bookings/${bk.data.id}/approve`, { meeting_link: 'https://meet.google.com/abc-defg-hij' });
+  assert.equal(ok.status, 200, JSON.stringify(ok.data)); assert.equal(ok.data.status, 'confirmed');
+  assert.equal((await e.post(`/api/billing/bookings/${was.id}/cancel`)).status, 200);
+
+  // a workspace billed in another currency can book a free online session, but not an onsite visit
+  const f = await workspace('india');
+  platformDb().prepare("UPDATE tenants SET currency='USD' WHERE id=?").run(f.id);
+  o = (await f.get('/api/billing/bookings')).data;
+  assert.equal(o.supported, true); assert.equal(o.onsite.available, false);
+  const fs1 = firstSlot((await f.get('/api/billing/bookings/slots?kind=online&days=7')).data, 28);
+  const fb = await f.post('/api/billing/bookings', { kind: 'online', starts_at: fs1.start, phone: '+1 415 555 0100' });
+  assert.equal(fb.status, 201, JSON.stringify(fb.data)); assert.equal(fb.data.invoice, null);
+  const onsite = firstSlot((await f.get('/api/billing/bookings/slots?kind=onsite&days=7')).data, 2);
+  assert.equal((await f.post('/api/billing/bookings', { kind: 'onsite', city: 'Lahore', starts_at: onsite.start, phone: '+1 415 555 0100' })).status, 400);
+
+  // onsite stays charged: an invoice is made and the time is held for payment
+  const g = await workspace('juliet');
+  assert.equal((await g.put('/api/settings/system', { company_address: 'Blue Area, Islamabad' })).status, 200);
+  const os1 = firstSlot((await g.get('/api/billing/bookings/slots?kind=onsite&days=10')).data, 30);
+  const ob = await g.post('/api/billing/bookings', { kind: 'onsite', starts_at: os1.start, phone: '03009990000' });
+  assert.equal(ob.status, 201, JSON.stringify(ob.data)); assert.equal(ob.data.status, 'held'); assert.ok(ob.data.price > 0); assert.ok(ob.data.invoice);
+});
+
+test('the free online training announcement is published once for every workspace and never re-added', async () => {
+  const { seedFreeTrainingAnnouncement, SEED_KEY } = await import('../src/services/freeTrainingAnnouncement.js');
+  const id = seedFreeTrainingAnnouncement();
+  assert.ok(id);
+  const row = platformDb().prepare('SELECT * FROM announcements WHERE seed_key=?').get(SEED_KEY);
+  assert.equal(row.status, 'published'); assert.equal(row.popup, 1); assert.equal(row.notify, 1); assert.equal(row.cta_url, '/book-training');
+  assert.ok(Object.values(JSON.parse(row.audience)).every((v) => !v.length)); // no audience limits: every workspace
+  // each workspace and person sees their own version
+  const k = await workspace('kilo');
+  assert.equal((await k.put('/api/settings/system', { company_address: 'Shadman Town, Rawalpindi' })).status, 200);
+  const mine = (await k.get('/api/announcements')).data.items.find((x) => x.id === id);
+  assert.equal(mine.title, 'Online training is now free for kilo Realty');
+  assert.match(mine.body, /^Hi Owner,/); assert.match(mine.body, /Good news for kilo Realty/); assert.match(mine.body, /office in Rawalpindi instead\? You can book an onsite visit from Book training too\./); assert.ok(!/PKR|\d,\d{3}/.test(mine.body));
+  assert.ok(!/\{[a-z_]+\}/.test(mine.body));
+  const l = await workspace('lima');
+  platformDb().prepare("UPDATE tenants SET currency='USD' WHERE id=?").run(l.id);
+  assert.match((await l.get('/api/announcements')).data.items.find((x) => x.id === id).body, /Pakistan time/);
+  const m = await workspace('mike');
+  assert.match((await m.get('/api/announcements')).data.items.find((x) => x.id === id).body, /Want us at your office instead\? You can book an onsite visit from Book training too\./);
+  // retired in the console: starting again does not bring it back
+  platformDb().prepare("UPDATE announcements SET status='retired' WHERE id=?").run(id);
+  assert.equal(seedFreeTrainingAnnouncement(), id);
+  assert.equal(platformDb().prepare('SELECT COUNT(*) n FROM announcements WHERE seed_key=?').get(SEED_KEY).n, 1);
+  assert.equal(platformDb().prepare('SELECT status FROM announcements WHERE id=?').get(id).status, 'retired');
 });

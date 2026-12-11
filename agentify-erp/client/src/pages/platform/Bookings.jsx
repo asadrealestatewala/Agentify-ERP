@@ -38,7 +38,7 @@ function Decide({ b, settings, onClose, reload }) {
         <div className="stack" style={{ gap: 6 }}>
           <div><b>When:</b> {b.when}</div>
           <div><b>Service:</b> {b.kind_label}{b.city ? `, ${b.city}` : ''} · {b.topic_label}</div>
-          <div><b>Amount:</b> {b.complimentary ? 'Complimentary (first onsite visit)' : money(b.price, b.currency)}{b.invoice ? ` · invoice ${b.invoice.number} (${b.invoice.status})` : ''}</div>
+          <div><b>Amount:</b> {b.complimentary ? 'Complimentary (first onsite visit)' : b.free ? 'Free online session' : money(b.price, b.currency)}{b.invoice ? ` · invoice ${b.invoice.number} (${b.invoice.status})` : ''}</div>
           <div><b>Contact:</b> {b.contact_name || ''} · {b.contact_email} · +{b.contact_phone}</div>
           {b.notes && <div><b>Notes:</b> {b.notes}</div>}
           {b.proof_reference && <div><b>Paid by:</b> {b.proof_method} · <span className="mono">{b.proof_reference}</span></div>}
@@ -46,19 +46,19 @@ function Decide({ b, settings, onClose, reload }) {
         </div>
         <div>{b.has_proof ? (b.proof_name || '').toLowerCase().endsWith('.pdf') ? <a className="btn" href={`${B}/${b.id}/proof`} target="_blank" rel="noreferrer">Open the PDF receipt</a>
           : <a href={`${B}/${b.id}/proof`} target="_blank" rel="noreferrer"><img src={`${B}/${b.id}/proof`} alt="Payment screenshot" style={{ maxWidth: '100%', maxHeight: 360, border: '1px solid var(--border)', borderRadius: 8 }} /></a>
-          : <div className="muted">{b.complimentary ? 'Complimentary: no payment needed.' : 'No screenshot yet.'}</div>}</div>
+          : <div className="muted">{b.complimentary ? 'Complimentary: no payment needed.' : b.free ? 'Free online session: no payment needed.' : 'No screenshot yet.'}</div>}</div>
       </div>
       <hr />
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
         {b.kind === 'online' && <Field label="Meeting link" required hint="Sent to the client with the confirmation"><TextInput value={link} onChange={setLink} placeholder="https://meet.google.com/..." /></Field>}
         <Field label="Trainer (optional)"><TextInput value={trainer} onChange={setTrainer} maxLength={120} /></Field>
       </div>
-      {b.status === 'held' && !b.complimentary && <Check checked={noProof} onChange={setNoProof}>Paid without proof (money already received another way)</Check>}
+      {b.status === 'held' && !b.free && <Check checked={noProof} onChange={setNoProof}>Paid without proof (money already received another way)</Check>}
       <ErrorBox error={err} />
       <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
-        <button className="btn primary" disabled={!!busy || (b.status === 'held' && !noProof)} onClick={() => act('approve')}>{busy === 'approve' ? 'Confirming…' : 'Approve: mark paid and confirm'}</button>
+        <button className="btn primary" disabled={!!busy || (b.status === 'held' && !noProof)} onClick={() => act('approve')}>{busy === 'approve' ? 'Confirming…' : b.free ? 'Confirm and send the link' : 'Approve: mark paid and confirm'}</button>
       </div>
-      {b.status === 'review' && !b.complimentary && <div className="row wrap" style={{ gap: 8, marginTop: 12 }}>
+      {b.status === 'review' && !b.free && <div className="row wrap" style={{ gap: 8, marginTop: 12 }}>
         <div className="grow"><TextInput value={reason} onChange={setReason} maxLength={300} placeholder="What is wrong with the proof (the client sees this)" /></div>
         <button className="btn" disabled={!!busy || !reason.trim()} onClick={() => act('reject')}>{busy === 'reject' ? 'Sending…' : 'Send back for new proof'}</button>
       </div>}
@@ -75,7 +75,7 @@ function Row({ b, can, onOpen, reload, showMoney = true }) {
       <td className="nowrap">{b.when}</td>
       <td><b>{b.workspace}</b><div className="muted">{b.contact_name} · +{b.contact_phone}</div></td>
       <td>{b.kind_label}{b.city ? `, ${b.city}` : ''}<div className="muted">{b.topic_label}</div></td>
-      {showMoney && <td className="nowrap">{b.complimentary ? 'FREE' : money(b.price, b.currency)}{b.invoice && <div className="muted">{b.invoice.number}</div>}</td>}
+      {showMoney && <td className="nowrap">{b.free ? 'FREE' : money(b.price, b.currency)}{b.invoice && <div className="muted">{b.invoice.number}</div>}</td>}
       <td><StatusBadge status={b.status} tone={TONE[b.status]} label={b.status_label} />{b.status === 'held' && b.hold_until && <div className="muted">held until {new Date(b.hold_until).toLocaleString()}</div>}{b.notified && <div className="muted" style={{ fontSize: 11 }}>{sentText(b.notified)}</div>}</td>
       <td className="right nowrap">
         {can('billing.manage') && ['held', 'review'].includes(b.status) && <button className="btn sm primary" onClick={() => onOpen(b)}>{b.status === 'review' ? 'Check' : 'Open'}</button>}
@@ -105,11 +105,12 @@ function SettingsCard({ s, reload }) {
   };
   const num = (k, label, hint) => <Field label={label} hint={hint}><TextInput inputMode="numeric" value={f[k]} onChange={(v) => set(k)(v.replace(/[^\d]/g, ''))} /></Field>;
   return (
-    <FoldCard id="booking-settings" title="Prices, hours and messages" summary={`Online ${money(s.online_price, s.currency)} · onsite ${Object.entries(s.cities).map(([c, p]) => `${c} ${Number(p).toLocaleString()}`).join(', ')}`}>
+    <FoldCard id="booking-settings" title="Prices, hours and messages" summary={`Online ${s.online_free ? 'free' : money(s.online_price, s.currency)} · onsite ${Object.entries(s.cities).map(([c, p]) => `${c} ${Number(p).toLocaleString()}`).join(', ')}`}>
       <div className="stack" style={{ gap: 12 }}>
-        <div className="row wrap" style={{ gap: 16 }}><Check checked={f.enabled} onChange={set('enabled')}>Clients can book</Check><Check checked={f.pro_free_onsite} onChange={set('pro_free_onsite')}>First onsite visit free on Agency Pro and above</Check></div>
+        <div className="row wrap" style={{ gap: 16 }}><Check checked={f.enabled} onChange={set('enabled')}>Clients can book</Check><Check checked={f.pro_free_onsite} onChange={set('pro_free_onsite')}>First onsite visit free on Agency Pro and above</Check>
+          <Check checked={f.online_free} onChange={set('online_free')}>Online sessions are free (no invoice, no payment)</Check></div>
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 10 }}>
-          {num('online_price', `Online session price (${s.currency})`)}
+          {!f.online_free && num('online_price', `Online session price (${s.currency})`)}
         </div>
         <Field label={`Onsite visit price per city (${s.currency}). A client only sees their own city's price.`}>
           <div className="stack" style={{ gap: 6 }}>{f.cities.map((c, i) => (

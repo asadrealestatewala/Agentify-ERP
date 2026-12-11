@@ -321,7 +321,7 @@ export function AnnouncementsPage() {
         <Modal title={edit.id ? 'Edit announcement' : 'New announcement'} size="lg" onClose={() => setEdit(null)} footer={<><button className="btn" onClick={() => setEdit(null)}>Cancel</button><button className="btn primary" onClick={save}>Save</button></>}>
           <div className="pa-grid2" style={{ marginBottom: 0 }}><Field label="Title" required><TextInput value={edit.title} onChange={(x) => setEdit({ ...edit, title: x })} /></Field>
             <Field label="Kind"><select className="input" value={edit.kind} onChange={(e) => setEdit({ ...edit, kind: e.target.value })}>{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field></div>
-          <Field label="Text" required><textarea className="input" rows={6} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} /></Field>
+          <Field label="Text" required hint="Fill-ins, filled for each workspace and person: {first_name}, {name}, {workspace}, {onsite_offer}"><textarea className="input" rows={6} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} /></Field>
           <div className="pa-grid3" style={{ marginBottom: 0 }}>
             <Field label="Version (release notes)"><TextInput value={edit.version_tag || ''} onChange={(x) => setEdit({ ...edit, version_tag: x })} placeholder="e.g. 2.1" /></Field>
             <Field label="Publish at" hint="Empty = when you press Publish"><input type="datetime-local" className="input" value={edit.publish_at} onChange={(e) => setEdit({ ...edit, publish_at: e.target.value })} /></Field>

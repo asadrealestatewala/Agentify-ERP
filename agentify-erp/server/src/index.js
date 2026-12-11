@@ -38,6 +38,7 @@ import { announceRelease, announcePlatformRelease } from './services/releaseNoti
 import { deliverAnnouncements } from './services/announcementDelivery.js';
 import { seedPlayLaunch } from './services/playLaunch.js';
 import { seedBackupAnnouncement } from './services/backupAnnouncement.js';
+import { seedFreeTrainingAnnouncement } from './services/freeTrainingAnnouncement.js';
 import { runOnboardingReminders } from './services/onboarding.js';
 import onboardingRoutes from './routes/onboarding.js';
 import { runGoalReminders } from './services/goals.js';
@@ -351,6 +352,7 @@ if (isMain) {
   createApp().listen(port, () => console.log(`Expert ERP API listening on http://localhost:${port}`));
   try { seedPlayLaunch(); } catch (e) { console.error('[play-launch] seed', e.message); }
   try { seedBackupAnnouncement(); } catch (e) { console.error('[backup announcement] seed', e.message); }
+  try { seedFreeTrainingAnnouncement(); } catch (e) { console.error('[free-training] seed', e.message); }
   const tick = () => { try { forEachTenant((t) => { runReminders(); runBillTick(); runOnboardingReminders(); runGoalReminders(); contentReminders(); purgeFieldLocations(); announceRelease(); try { deliverAnnouncements(t); } catch (e) { console.error('[announcements] deliver', e.message); } }); markJob('tenant-jobs'); } catch (e) { markJob('tenant-jobs', e); } };
   tick();
   scheduleBackups();
