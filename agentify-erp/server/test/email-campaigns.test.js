@@ -156,7 +156,8 @@ test('campaigns: audience preview, readiness, A/B split, warm-up cap, unsubscrib
     K.cancelCampaign(id2);
     assert.equal(K.getCampaign(id2).status, 'draft', 'a scheduled campaign goes back to draft');
     // sending: queued-but-unsent messages are cancelled with it
-    K.scheduleCampaign(me, id2); K.runCampaigns(nowMs);
+    // scheduled 'now' is stamped with the real clock, so run with the real clock too (nowMs was taken earlier; on a slow runner a second boundary in between left it not due)
+    K.scheduleCampaign(me, id2); K.runCampaigns(Date.now());
     db.run("UPDATE email_campaigns SET status='sending' WHERE id=?", id2);
     const out = K.cancelCampaign(id2);
     assert.equal(out.stopped, 4); assert.equal(K.getCampaign(id2).status, 'cancelled');
