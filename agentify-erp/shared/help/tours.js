@@ -18,6 +18,14 @@ export const TOURS = {
       { target: 'take-tour', title: 'See this again any time', text: 'Press this button whenever you want the tour again.' },
     ],
   },
+  backup: {
+    title: 'Backup & restore tour', guide: 'workspace-backup', version: 1, autostart: true, path: '/settings/backup',
+    steps: [
+      { target: 'workspace-backup-make', title: 'Everything in one file', text: 'Press Make a full backup to pack every record, account, team member and uploaded file into one zip. We e-mail you when it is ready to download.' },
+      { target: 'workspace-backup-restore', title: 'Bring it back', text: 'If data is ever lost, upload the zip here. We check it, show you what is inside, and save a copy of the current data before restoring.' },
+      { target: 'take-tour', title: 'See this again', text: 'Press this button to replay the tour for the page you are on.' },
+    ],
+  },
   shifts: {
     title: 'Office hours & shifts tour', guide: 'office-hours', version: 1, autostart: true, path: '/hrm/shifts',
     steps: [

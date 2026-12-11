@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.189', date: '2026-12-11', title: 'Full backup of your workspace in one file, and restore it any time',
+    items: [
+      { text: 'Download everything in your workspace as one zip file with one click: every record (leads, properties, sales, receipts, accounts and vouchers, rent, team, HR and payroll, settings), every uploaded file, photo, screenshot and document, and a spreadsheet copy of every list that opens in Excel. Big workspaces are packed in the background and you get an e-mail when the file is ready.', where: 'Settings > Backup & Restore', guide: 'workspace-backup' },
+      { text: 'Restore from a backup file into this or a new workspace if data is ever lost. The file is checked first, you see what is inside before confirming, and a copy of the current data is saved before anything is replaced. Only the workspace\'s full administrators can do this, after typing their password again.', where: 'Settings > Backup & Restore', guide: 'workspace-backup' },
+      { text: 'Console: Platform Owners and Super Admins can make, download and restore a full backup of any workspace from its Backup & restore tab.', where: 'Console > Workspaces > a workspace > Backup & restore', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.188', date: '2026-12-11', title: 'Online training with our team is now free',
     items: [
       { text: 'Online sessions with the Agentify team on Google Meet are now free: training, a demo, setup help or an issue. Pick a free time and press Book free session. There is no invoice and nothing to pay; we confirm the time and send the Google Meet link by email and WhatsApp. Every workspace can book them.', where: 'Menu > Book training', guide: 'book-training' },

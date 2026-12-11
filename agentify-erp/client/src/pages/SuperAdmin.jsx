@@ -9,6 +9,7 @@ import { historyLine } from './platform/Billing.jsx';
 import { useCan } from './platform/AdminShell.jsx';
 import { fmtDay, fmtWhen } from './platform/dates.js';
 import FilterTabs from './platform/FilterTabs.jsx';
+import WorkspaceBackup from '../components/WorkspaceBackup.jsx';
 
 const A = '/api/platform/admin';
 const d10 = (d) => (d ? fmtDay(d) : '—');
@@ -199,7 +200,7 @@ const USER_ACTIONS = [
 const fmtBytes = (n) => (n == null ? '—' : n > 1e9 ? `${(n / 1e9).toFixed(2)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 const PRODUCT_SHORT = { real_estate: 'Real estate', construction: 'Construction', bundle: 'Both products' };
 const TRIAL_ACTIONS = [['extend', 'Extend'], ['shorten', 'Shorten'], ['end', 'End now'], ['revoke', 'Revoke (abuse)'], ['grant', 'Start a new trial']];
-const TABS = [['overview', 'Overview'], ['profile', 'Company profile'], ['users', 'Users & access'], ['subscription', 'Subscription'], ['payments', 'Invoices & payments'], ['limits', 'Usage & limits'], ['activity', 'Activity'], ['notes', 'Notes & support']];
+const TABS = [['overview', 'Overview'], ['profile', 'Company profile'], ['users', 'Users & access'], ['subscription', 'Subscription'], ['payments', 'Invoices & payments'], ['limits', 'Usage & limits'], ['activity', 'Activity'], ['notes', 'Notes & support'], ['backup', 'Backup & restore']];
 
 export function WorkspaceDetail({ id, onClose, onChanged }) {
   const toast = useToast();
@@ -229,7 +230,7 @@ export function WorkspaceDetail({ id, onClose, onChanged }) {
   const lim = e.limits || {};
   const planNames = Object.fromEntries((d.plans || []).map((p) => [p.id, p.name]));
   // roles without billing access get no amounts from the server; leave out the money tab instead of showing it empty
-  const tabs = TABS.filter(([k]) => k !== 'payments' || can('billing.view'));
+  const tabs = TABS.filter(([k]) => (k !== 'payments' || can('billing.view')) && (k !== 'backup' || (can('workspaces.backup') && !d.data_deleted_at)));
   return (
     <Drawer title={d.name} onClose={onClose} size="lg">
       <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
@@ -308,6 +309,7 @@ export function WorkspaceDetail({ id, onClose, onChanged }) {
           </Card>
           {!!d.refunds?.length && <Card title="Refunds" flush><div className="table-wrap"><table className="t"><tbody>{d.refunds.map((r) => <tr key={r.id}><td className="nowrap">{d10(r.created_at)}</td><td className="mono">{r.provider_invoice_id}</td><td className="mono nowrap">{r.currency} {num(r.amount)}</td><td>{r.provider}{r.reference ? ` · ${r.reference}` : ''}</td><td className="muted">{r.reason}</td></tr>)}</tbody></table></div></Card>}
         </>}
+        {tab === 'backup' && <WorkspaceBackup base={`${A}/workspaces/${id}`} console slug={d.slug} title="Full workspace backup" />}
         {tab === 'limits' && billed && <AddonsBox d={d} canEdit={can('billing.manage')} onChange={(body) => post(`${A}/workspaces/${id}/addons`, body, 'Add-ons updated')} />}
         {tab === 'limits' && <LimitsForm d={d} canEdit={can('billing.manage')} onSave={(body) => post(`${A}/workspaces/${id}/entitlements`, body, 'Limits saved', 'put')} />}
         {tab === 'activity' && <>

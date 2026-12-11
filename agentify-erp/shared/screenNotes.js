@@ -143,6 +143,7 @@ export const SCREEN_NOTES = {
   '/settings/branding': 'Your logo, brand colour and receipt layout.',
   '/settings/notifications': 'Which alerts and emails you and your team receive.',
   '/settings/system': 'Company-wide settings such as currency, time zone and numbering.',
+  '/settings/backup': 'Download the whole workspace (every record, accounts, team, uploaded files and screenshots) as one zip file, and restore it into a workspace if data is ever lost. Full administrators only.',
   '/settings/audit': 'A record of who changed what and when.',
   '/delete-requests': 'Asks to delete a contact, property or lease that other records use. The workspace owner sees what each is linked to, then deletes it or keeps it with a reason; others see what they asked for.',
 };

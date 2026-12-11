@@ -10,6 +10,8 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { uploadDir, get } from './db.js';
 import { scheduleBackups } from './services/backup.js';
+import { scheduleWorkspaceBackupCleanup } from './services/workspaceBackup.js';
+import workspaceBackupRoutes from './routes/workspaceBackup.js';
 import { tenantContext, customDomainTwinRedirect, bootstrapTenants, forEachTenant, forEachTenantAsync, isMultiTenant, resolveTenant, BASE_DOMAIN, getTenant } from './platform.js';
 import { runDuePosts } from './integrations/social.js';
 import { runBlogAgent, fillMissingPhotos, dripPublish } from './services/blogAgent.js';
@@ -35,6 +37,7 @@ import { runBillTick } from './services/recurringBills.js';
 import { announceRelease, announcePlatformRelease } from './services/releaseNotice.js';
 import { deliverAnnouncements } from './services/announcementDelivery.js';
 import { seedPlayLaunch } from './services/playLaunch.js';
+import { seedBackupAnnouncement } from './services/backupAnnouncement.js';
 import { seedFreeTrainingAnnouncement } from './services/freeTrainingAnnouncement.js';
 import { runOnboardingReminders } from './services/onboarding.js';
 import onboardingRoutes from './routes/onboarding.js';
@@ -262,6 +265,7 @@ export function createApp() {
   app.use('/api', deleteLinkRoutes);
   app.use('/api/portal/rent', portalRent);
   app.use('/api/portal', portal);
+  app.use('/api/workspace-backup', workspaceBackupRoutes);
   app.use('/api/settings', settings);
   app.use('/api/agents', agents);
   app.use('/api/dashboard', dashboard);
@@ -347,10 +351,12 @@ if (isMain) {
   const port = Number(process.env.PORT) || 4000;
   createApp().listen(port, () => console.log(`Expert ERP API listening on http://localhost:${port}`));
   try { seedPlayLaunch(); } catch (e) { console.error('[play-launch] seed', e.message); }
+  try { seedBackupAnnouncement(); } catch (e) { console.error('[backup announcement] seed', e.message); }
   try { seedFreeTrainingAnnouncement(); } catch (e) { console.error('[free-training] seed', e.message); }
   const tick = () => { try { forEachTenant((t) => { runReminders(); runBillTick(); runOnboardingReminders(); runGoalReminders(); contentReminders(); purgeFieldLocations(); announceRelease(); try { deliverAnnouncements(t); } catch (e) { console.error('[announcements] deliver', e.message); } }); markJob('tenant-jobs'); } catch (e) { markJob('tenant-jobs', e); } };
   tick();
   scheduleBackups();
+  scheduleWorkspaceBackupCleanup();
   setInterval(tick, 30 * 60 * 1000).unref(); // goal nudges are once-per-day via dedupe keys
   // scheduled social posts go out within a minute of their time
   const socialTick = () => forEachTenantAsync(() => runDuePosts()).then(() => markJob('social-posts')).catch((e) => markJob('social-posts', e));

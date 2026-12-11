@@ -148,5 +148,6 @@ export const SCREENS = [
   { "section": "Settings", "label": "Notifications", "path": "/settings/notifications" }, 
   { "section": "Settings", "label": "System Settings", "path": "/settings/system" }, 
   { "section": "Settings", "label": "Delete Requests", "path": "/delete-requests" }, 
+  { "section": "Settings", "label": "Backup & Restore", "path": "/settings/backup" }, 
   { "section": "Settings", "label": "Audit Log", "path": "/settings/audit" }
 ];
