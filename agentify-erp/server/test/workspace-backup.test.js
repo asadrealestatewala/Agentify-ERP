@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 
-// Full workspace backup and restore (v1.188): one zip with every record and file, sealed and checksummed; restoring it
+// Full workspace backup and restore (v1.189): one zip with every record and file, sealed and checksummed; restoring it
 // into another workspace brings everything back (bucket files move under the new workspace's folder), signs everyone out,
 // keeps the restoring admin able to sign in, and refuses edited files. Workspace staff and other console roles cannot use it.
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'erp-wsbackup-'));

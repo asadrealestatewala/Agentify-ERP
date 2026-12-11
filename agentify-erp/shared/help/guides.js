@@ -578,7 +578,7 @@ export const GUIDES = {
       'Closed workspace databases are never opened; only a count of closed workspaces whose owner email matches is shown, to a person who already proved who they are.'],
   },
   'workspace-backup': {
-    title: 'Full workspace backup and restore (one file with everything)', since: 'v1.188', module: 'Settings',
+    title: 'Full workspace backup and restore (one file with everything)', since: 'v1.189', module: 'Settings',
     who: 'The workspace\'s full administrators (the top role that can do everything). Other staff cannot make, download or restore a full backup.',
     keywords: ['backup', 'back up', 'restore', 'download all data', 'export everything', 'export all', 'zip', 'lost data', 'recover', 'recovery', 'move workspace', 'data copy', 'archive'],
     steps: [

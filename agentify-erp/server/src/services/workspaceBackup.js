@@ -1,4 +1,4 @@
-// Full workspace backup and restore (v1.188).
+// Full workspace backup and restore (v1.189).
 //
 // A backup is ONE zip file with everything a workspace owns:
 //   manifest.json            what is inside: format/app version, workspace profile, record counts, a SHA-256 for every file

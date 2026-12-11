@@ -6,7 +6,7 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
-    version: 'v1.188', date: '2026-12-11', title: 'Full backup of your workspace in one file, and restore it any time',
+    version: 'v1.189', date: '2026-12-11', title: 'Full backup of your workspace in one file, and restore it any time',
     items: [
       { text: 'Download everything in your workspace as one zip file with one click: every record (leads, properties, sales, receipts, accounts and vouchers, rent, team, HR and payroll, settings), every uploaded file, photo, screenshot and document, and a spreadsheet copy of every list that opens in Excel. Big workspaces are packed in the background and you get an e-mail when the file is ready.', where: 'Settings > Backup & Restore', guide: 'workspace-backup' },
       { text: 'Restore from a backup file into this or a new workspace if data is ever lost. The file is checked first, you see what is inside before confirming, and a copy of the current data is saved before anything is replaced. Only the workspace\'s full administrators can do this, after typing their password again.', where: 'Settings > Backup & Restore', guide: 'workspace-backup' },
