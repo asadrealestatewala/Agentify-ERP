@@ -241,13 +241,13 @@ test('the free online training announcement is published once for every workspac
   assert.equal((await k.put('/api/settings/system', { company_address: 'Shadman Town, Rawalpindi' })).status, 200);
   const mine = (await k.get('/api/announcements')).data.items.find((x) => x.id === id);
   assert.equal(mine.title, 'Online training is now free for kilo Realty');
-  assert.match(mine.body, /^Hi Owner,/); assert.match(mine.body, /Good news for kilo Realty/); assert.match(mine.body, /office in Rawalpindi instead\? An onsite visit is PKR [\d,]+\./);
+  assert.match(mine.body, /^Hi Owner,/); assert.match(mine.body, /Good news for kilo Realty/); assert.match(mine.body, /office in Rawalpindi instead\? You can book an onsite visit from Book training too\./); assert.ok(!/PKR|\d,\d{3}/.test(mine.body));
   assert.ok(!/\{[a-z_]+\}/.test(mine.body));
   const l = await workspace('lima');
   platformDb().prepare("UPDATE tenants SET currency='USD' WHERE id=?").run(l.id);
   assert.match((await l.get('/api/announcements')).data.items.find((x) => x.id === id).body, /Pakistan time/);
   const m = await workspace('mike');
-  assert.match((await m.get('/api/announcements')).data.items.find((x) => x.id === id).body, /We visit offices in .+ and .+, priced for your city\./);
+  assert.match((await m.get('/api/announcements')).data.items.find((x) => x.id === id).body, /Want us at your office instead\? You can book an onsite visit from Book training too\./);
   // retired in the console: starting again does not bring it back
   platformDb().prepare("UPDATE announcements SET status='retired' WHERE id=?").run(id);
   assert.equal(seedFreeTrainingAnnouncement(), id);
