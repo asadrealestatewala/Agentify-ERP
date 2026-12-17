@@ -28,7 +28,7 @@ r.post('/weekly/:token', express.urlencoded({ extended: false }), (req, res) => 
   const k = weekly(req);
   if (!k) throw new HttpError(400, 'This link is not valid.');
   optOut(k.userId);
-  res.type('html').send(page('Weekly summary stopped', '<p>You will not get the weekly progress email any more. A workspace admin can switch it back on for you.</p>'));
+  res.type('html').send(page('Weekly summary stopped', '<p>You will not get the weekly progress email any more.</p>'));
 });
 
 r.get('/:token', (req, res) => {

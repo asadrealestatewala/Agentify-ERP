@@ -592,7 +592,6 @@ export const GUIDES = {
       'Demo records are never counted. One email per person per week.'],
     faq: [
       { q: 'Why does it say I did nothing this week?', a: 'Only work saved in Agentify is counted. Log calls as follow-ups and move the lead stage after each call, and they will show next week.' },
-      { q: 'Can I get it again after stopping it?', a: 'Ask a workspace admin or Agentify support to switch it back on for you.' },
     ],
     internal: ['Service: server/src/services/weeklyDigest.js; hourly platform job. Console > Email > Weekly progress emails: switch (off by default), day, local hour, optional list of workspace ids, preview with "Send this preview to me".',
       'Workspace switch: tenants.email_prefs.weekly_digest. Per-person stop: workspace setting weekly_digest_optout (user ids), signed link /api/unsubscribe/weekly/<token>. Dedupe: lifecycle_notices kind digest, ref <week end>:<user id>.'],
