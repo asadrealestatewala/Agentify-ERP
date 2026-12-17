@@ -10,6 +10,7 @@ import { platformSummary, syncProviderUsage, allowanceSummary, historyFor, grant
 import { cleanEmailLimits } from '../services/emailLimits.js';
 import { listSenders, listDomains } from '../services/emailSenders.js';
 import { onboardingConfig, saveOnboardingConfig } from '../services/activation.js';
+import { digestConfig, saveDigestConfig, buildDigest } from '../services/weeklyDigest.js';
 import { inboundDomain } from '../services/emailInbound.js';
 import { connectionStatus, testConnection, registerWebhook, saveWebhookSecret } from '../services/resendConnection.js';
 import { sendMail, layout } from '../services/mailer.js';
@@ -76,6 +77,29 @@ r.post('/tenants/:id(\\d+)/topup', need('billing.manage'), asyncH((req, res) => 
   res.status(201).json(out);
 }));
 r.post('/queue/:id(\\d+)/release', need('system.manage'), asyncH((req, res) => { const row = adminRelease(Number(req.params.id), who(req)); audit(who(req), 'email-quota-released', { id: row.id }); res.json({ id: row.id, status: row.status, quota_state: row.quota_state }); }));
+
+// ---- weekly progress emails (team summary to managers, personal summary to each staff login)
+r.get('/digest', need('system.view'), (_req, res) => res.json(digestConfig()));
+r.put('/digest', need('system.manage'), asyncH((req, res) => { const c = saveDigestConfig(req.body || {}, who(req)); audit(who(req), 'weekly-digest-config', c); res.json(c); }));
+/** What a workspace would get this week, built from its records now. Nothing is sent. */
+r.get('/digest/preview/:id(\\d+)', need('workspaces.view'), (req, res) => {
+  const t = getTenant(Number(req.params.id));
+  if (!t) throw new HttpError(404, 'Workspace not found');
+  const d = buildDigest(t);
+  res.json({ workspace: { id: t.id, name: t.name }, week: d.week, managers: d.managers, agents: d.agents });
+});
+/** Send this workspace's manager summary (or one person's) to the signed-in operator only, to see it in a real inbox. */
+r.post('/digest/preview/:id(\\d+)/send-to-me', need('workspaces.view'), asyncH(async (req, res) => {
+  const t = getTenant(Number(req.params.id));
+  if (!t) throw new HttpError(404, 'Workspace not found');
+  const d = buildDigest(t);
+  const all = [...d.managers, ...d.agents];
+  const m = req.body?.user_id ? all.find((x) => x.user_id === Number(req.body.user_id)) : d.managers[0] || all[0];
+  if (!m) throw bad('This workspace has no staff login with an email address');
+  await sendMail({ type: 'test', to: req.operator.email, subject: `[Preview for ${m.name}] ${m.subject}`, text: m.text, html: m.html });
+  audit(who(req), 'weekly-digest-preview-sent', { tenant: t.id, user: m.user_id });
+  res.json({ ok: true, to: req.operator.email });
+}));
 
 r.get('/onboarding', need('system.view'), (_req, res) => res.json(onboardingConfig()));
 r.put('/onboarding', need('system.manage'), asyncH((req, res) => { const c = saveOnboardingConfig(req.body || {}, who(req)); audit(who(req), 'onboarding-email-config', {}); res.json(c); }));

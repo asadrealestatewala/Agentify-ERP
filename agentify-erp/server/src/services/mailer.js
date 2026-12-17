@@ -41,11 +41,11 @@ export function tenantBrand() {
  * brand: 'platform' = Agentify's own identity (Super Admin and platform mail), 'tenant' = the workspace's company details,
  * omitted = tenant inside a workspace, platform outside one. preheader: inbox preview text (defaults to the first line).
  */
-export function layout({ heading, lines = [], button, footer, brand, unsubscribe, preheader }) {
+export function layout({ heading, lines = [], table, button, footer, brand, unsubscribe, preheader }) {
   const mode = brand || (currentTenant() ? 'tenant' : 'platform');
   const b = mode === 'platform' ? platformBrand() : tenantBrand();
   const contact = [b.address, b.phone, b.email, b.website].filter(Boolean);
-  const text = [heading, '', ...lines, ...(button ? ['', `${button.label}: ${button.url}`] : []), ...(footer ? ['', footer] : []), ...(unsubscribe ? ['', `Unsubscribe: ${unsubscribe.url}`] : []), '', `- ${b.name}`, ...(b.tagline ? [b.tagline] : []), ...contact].join('\n');
+  const text = [heading, '', ...lines, ...(table ? ['', table.head.join(' | '), ...table.rows.map((r) => r.join(' | '))] : []), ...(button ? ['', `${button.label}: ${button.url}`] : []), ...(footer ? ['', footer] : []), ...(unsubscribe ? ['', `Unsubscribe: ${unsubscribe.url}`] : []), '', `- ${b.name}`, ...(b.tagline ? [b.tagline] : []), ...contact].join('\n');
   const e = escapeHtml;
   const font = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
   // the logo is a hosted PNG, so it only appears when the platform's public address is known
@@ -67,6 +67,7 @@ export function layout({ heading, lines = [], button, footer, brand, unsubscribe
 <tr><td bgcolor="${TEAL}" style="background:${TEAL};padding:16px 24px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>${logo}<td valign="middle" style="${font};font-size:18px;font-weight:bold;color:#ffffff">${e(b.name)}</td></tr></table></td></tr>
 <tr><td class="pad" style="padding:28px 24px 24px;${font};color:#1f2937"><h1 class="hd" style="margin:0 0 16px;${font};font-size:22px;line-height:28px;color:#111827">${e(heading)}</h1>
 ${lines.map((l) => `<p class="tx" style="margin:0 0 14px;${font};font-size:16px;line-height:24px;color:#374151">${e(l)}</p>`).join('\n')}
+${table ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:4px 0 18px;${font};font-size:13px;line-height:18px"><tr>${table.head.map((h, i) => `<th align="${i ? 'center' : 'left'}" style="padding:7px 6px;border-bottom:2px solid ${TEAL};color:#111827" class="hd">${e(h)}</th>`).join('')}</tr>${table.rows.map((r) => `<tr>${r.map((c, i) => `<td align="${i ? 'center' : 'left'}" class="tx" style="padding:7px 6px;border-bottom:1px solid #e5e7eb;color:#374151">${e(c)}</td>`).join('')}</tr>`).join('')}</table>` : ''}
 ${btn}
 ${footer ? `<p class="mut" style="margin:20px 0 0;${font};font-size:13px;line-height:19px;color:#6b7280">${e(footer)}</p>` : ''}</td></tr>
 <tr><td class="ft" bgcolor="#f9fafb" style="background:#f9fafb;border-top:1px solid #e5e7eb;padding:16px 24px;${font};font-size:12px;line-height:19px;color:#6b7280"><strong style="color:#374151" class="hd">${e(b.name)}</strong>${b.tagline ? `<br>${e(b.tagline)}` : ''}${contact.map((c) => `<br>${e(c)}`).join('')}${mode === 'tenant' ? '<br><span style="color:#9ca3af">Sent through Agentify ERP</span>' : ''}${unsubscribe ? `<br><a href="${e(unsubscribe.url)}" style="color:#6b7280">${e(unsubscribe.label || 'Unsubscribe')}</a>` : ''}</td></tr>

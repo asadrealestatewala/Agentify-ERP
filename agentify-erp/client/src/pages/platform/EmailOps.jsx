@@ -12,6 +12,60 @@ const usedOf = (c) => (c.allowance == null ? `${c.used} (no allowance)` : `${c.u
 const pct = (v) => (v == null ? '—' : `${(v * 100).toFixed(2)}%`);
 
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** Weekly progress emails: switch, schedule, which workspaces, and a preview of one workspace's emails built from its records. */
+function WeeklyDigest() {
+  const toast = useToast();
+  const [c, setC] = useState(null);
+  const [only, setOnly] = useState('');
+  const [wid, setWid] = useState('');
+  const [pv, setPv] = useState(null);
+  const [pick, setPick] = useState(0);
+  const load = useCallback(() => api.get(`${A}/email/digest`).then((x) => { setC(x); setOnly((x.only || []).join(', ')); }).catch(() => {}), []);
+  useEffect(() => { load(); }, [load]);
+  if (!c) return null;
+  const put = async (body) => { try { setC(await api.put(`${A}/email/digest`, body)); toast('Saved', 'ok'); } catch (e) { toast(e.message, 'err'); } };
+  const preview = async () => { try { setPv(await api.get(`${A}/email/digest/preview/${Number(wid)}`)); setPick(0); } catch (e) { toast(e.message, 'err'); setPv(null); } };
+  const mails = pv ? [...pv.managers.map((m) => ({ ...m, kind: 'Manager' })), ...pv.agents.map((m) => ({ ...m, kind: 'Team member' }))] : [];
+  const m = mails[pick];
+  const sendMe = async () => { try { const r = await api.post(`${A}/email/digest/preview/${pv.workspace.id}/send-to-me`, { user_id: m?.user_id }); toast(`Preview sent to ${r.to}`, 'ok'); } catch (e) { toast(e.message, 'err'); } };
+  return (
+    <FoldCard id="EmailOps-Weekly progress emails" title="Weekly progress emails" summary="Team summary to managers, personal week to every staff login" actions={<StatusBadge tone={c.enabled ? 'green' : 'grey'} label={c.enabled ? (c.only?.length ? `On for ${c.only.length} workspace(s)` : 'On for all') : 'Off'} />}>
+      <p className="muted" style={{ marginTop: 0 }}>Once a week, in each workspace's own time zone: managers (Super Admin and CRM approvers) get who signed in, leads, follow-ups, visits, sales and overdue per person; every other staff login gets their own numbers and who to call next. Counted from records only. Workspaces can switch it off in Settings &gt; Email and each person can stop their copy.</p>
+      <Toggle value={c.enabled} onChange={(v) => put({ enabled: v })} label="Weekly progress emails on" />
+      <div className="pa-grid3" style={{ marginTop: 8 }}>
+        <Field label="Day"><select value={c.weekday} onChange={(e) => put({ weekday: Number(e.target.value) })}>{WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></Field>
+        <Field label="From local hour" hint="6 to 20"><TextInput type="number" value={c.hour} onChange={(v) => setC({ ...c, hour: v })} /></Field>
+        <Field label="Only these workspace ids" hint="Empty = every active workspace"><TextInput value={only} onChange={setOnly} /></Field>
+      </div>
+      <div className="row wrap" style={{ gap: 8 }}>
+        <Toggle value={c.managers} onChange={(v) => put({ managers: v })} label="Managers' team summary" />
+        <Toggle value={c.agents} onChange={(v) => put({ agents: v })} label="Personal week for staff" />
+        <button className="btn primary" onClick={() => put({ hour: Number(c.hour), only })}>Save</button>
+      </div>
+      <h4 style={{ margin: '16px 0 6px' }}>Preview a workspace (nothing is sent to it)</h4>
+      <div className="row wrap" style={{ gap: 8 }}>
+        <TextInput type="number" value={wid} onChange={setWid} placeholder="Workspace id" />
+        <button className="btn" disabled={!wid} onClick={preview}>Preview</button>
+      </div>
+      {pv && <>
+        <p style={{ margin: '10px 0 6px' }}><strong>{pv.workspace.name}</strong>: {pv.week.signed_in} of {pv.week.staff} signed in this week · leads {pv.week.workspace.leads} · listings {pv.week.workspace.properties} · sales {pv.week.workspace.sales}</p>
+        <div className="table-wrap"><table className="t"><thead><tr><th>Person</th><th>Role</th><th>Last sign-in</th><th>Leads</th><th>Follow-ups</th><th>Visits</th><th>Listings</th><th>Sales</th><th>Overdue</th><th>Actions</th></tr></thead><tbody>
+          {pv.week.people.map((p) => <tr key={p.id}><td>{p.name}</td><td>{p.role}</td><td>{p.never_signed_in ? 'Never' : `${p.days_away} day(s) ago`}</td><td>{p.week.leads}</td><td>{p.week.followups}</td><td>{p.week.visits}</td><td>{p.week.properties}</td><td>{p.week.sales}</td><td>{p.week.overdue}</td><td>{p.week.actions}</td></tr>)}
+        </tbody></table></div>
+        {mails.length ? <>
+          <div className="row wrap" style={{ gap: 8, margin: '10px 0' }}>
+            <select value={pick} onChange={(e) => setPick(Number(e.target.value))}>{mails.map((x, i) => <option key={x.user_id} value={i}>{x.kind}: {x.name} ({x.to}){x.opted_out ? ' - stopped' : ''}</option>)}</select>
+            <button className="btn info" onClick={sendMe}>Send this preview to me</button>
+          </div>
+          <p className="muted" style={{ margin: '0 0 6px' }}>Subject: {m?.subject}</p>
+          <iframe title="Email preview" sandbox="" srcDoc={m?.html} style={{ width: '100%', height: 620, border: '1px solid var(--border, #e5e7eb)', borderRadius: 8, background: '#fff' }} />
+        </> : <Empty title="No staff login with an email address" />}
+      </>}
+    </FoldCard>
+  );
+}
+
 const CHECK = { domains: 'Domains (verify sender domains)', webhooks: 'Webhooks (delivery events)', usage: 'Usage and limits' };
 function ResendConnection() {
   const toast = useToast();
@@ -143,6 +197,7 @@ export default function EmailOps() {
           {d.recent_failures.map((r) => <tr key={r.id}><td>{r.id}</td><td>{r.tenant_id}</td><td>{r.to_addr}</td><td>{r.status}</td><td>{r.last_error}</td><td>{r.status === 'ambiguous' || r.status === 'failed' ? <button className="btn sm" onClick={async () => { await api.post(`${A}/email/queue/${r.id}/release`); load(); }}>Release quota</button> : null}</td></tr>)}
         </tbody></table></div> : <Empty title="No failures" />}
       </FoldCard>
+      <WeeklyDigest />
       <FoldCard id="EmailOps-Setup email schedule" title="Setup email schedule" summary="When onboarding emails go out" >
         <p className="muted" style={{ marginTop: 0 }}>Sent to workspace owners from Agentify, only inside their local {d.onboarding.hours[0]}:00–{d.onboarding.hours[1]}:00, at most {d.onboarding.max_per_week} a week, skipped when a step is already done.</p>
         <Toggle value={d.onboarding.enabled} onChange={async (v) => { await api.put(`${A}/email/onboarding`, { enabled: v }); load(); }} label="Onboarding emails on" />

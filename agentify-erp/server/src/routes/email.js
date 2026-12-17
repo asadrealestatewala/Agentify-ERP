@@ -59,10 +59,11 @@ r.put('/preferences', can('settings', 'edit'), asyncH((req, res) => {
   const t = tenant();
   const prefs = (() => { try { return JSON.parse(t.email_prefs || '{}') || {}; } catch { return {}; } })();
   if (req.body?.onboarding_emails !== undefined) prefs.onboarding = !!req.body.onboarding_emails;
+  if (req.body?.weekly_digest !== undefined) prefs.weekly_digest = !!req.body.weekly_digest;
   platformDb().prepare("UPDATE tenants SET email_prefs=?, updated_at=datetime('now') WHERE id=?").run(JSON.stringify(prefs), t.id);
-  res.json({ onboarding_emails: prefs.onboarding !== false });
+  res.json({ onboarding_emails: prefs.onboarding !== false, weekly_digest: prefs.weekly_digest !== false });
 }));
-r.get('/preferences', (req, res) => { const p = (() => { try { return JSON.parse(tenant().email_prefs || '{}') || {}; } catch { return {}; } })(); res.json({ onboarding_emails: p.onboarding !== false }); });
+r.get('/preferences', (req, res) => { const p = (() => { try { return JSON.parse(tenant().email_prefs || '{}') || {}; } catch { return {}; } })(); res.json({ onboarding_emails: p.onboarding !== false, weekly_digest: p.weekly_digest !== false }); });
 
 r.get('/history', can('settings', 'view'), asyncH((req, res) => res.json(historyFor(tenant().id, req.query))));
 

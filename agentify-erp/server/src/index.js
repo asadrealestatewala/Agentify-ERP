@@ -111,6 +111,7 @@ import { runCampaigns } from './services/emailCampaigns.js';
 import emailPublic from './routes/emailPublic.js';
 import { runEmailQueue, syncProviderUsage } from './services/tenantEmail.js';
 import { runActivation } from './services/activation.js';
+import { runWeeklyDigest } from './services/weeklyDigest.js';
 import pub from './routes/public.js';
 import verifyPublic from './routes/verifyPublic.js';
 import integrationApi from './routes/integrationApi.js';
@@ -391,7 +392,7 @@ if (isMain) {
   const leadTick = () => forEachTenantAsync(async () => { runLeadSla(); await runSequences(); try { runCampaigns(); } catch (e) { console.error('[campaigns]', e.message); } }).then(() => markJob('lead-flow')).catch((e) => markJob('lead-flow', e));
   setInterval(leadTick, 60 * 1000).unref();
   // platform-wide: daily metric snapshot (for period comparisons) and super-admin alerts
-  const platformTick = () => { refreshFxIfStale(); syncProviderUsage().catch(() => {}); runActivation().then(() => markJob('activation')).catch((e) => markJob('activation', e)); try { snapshot(); announcePlatformRelease(); generateNotifications(null, true); markJob('platform-jobs'); } catch (e) { console.error('[platform jobs]', e); markJob('platform-jobs', e); }
+  const platformTick = () => { refreshFxIfStale(); syncProviderUsage().catch(() => {}); runActivation().then(() => markJob('activation')).catch((e) => markJob('activation', e)); runWeeklyDigest().then(() => markJob('weekly-digest')).catch((e) => markJob('weekly-digest', e)); try { snapshot(); announcePlatformRelease(); generateNotifications(null, true); markJob('platform-jobs'); } catch (e) { console.error('[platform jobs]', e); markJob('platform-jobs', e); }
     // trial expiry, reminders and renewals (idempotent; safe to run as often as you like)
     runLifecycle().then((r) => markJob('lifecycle', r.errors.length ? new Error(`${r.errors.length} workspace(s) failed`) : null)).catch((e) => { console.error('[lifecycle]', e); markJob('lifecycle', e); sendAlert(`Lifecycle job failed: ${e.message}`); }); };
   const blogAgentTick = () => fillMissingPhotos().catch(() => {}).then(() => { try { dripPublish(); } catch { /* never blocks the agent */ } }).then(() => runBlogAgent()).then((r) => markJob('blog-agent', r.errors?.length && !r.made?.length ? new Error(r.errors[0]) : null)).catch((e) => markJob('blog-agent', e));
