@@ -119,3 +119,11 @@ test('console: settings and preview; send-to-me goes only to the operator', asyn
   assert.equal(outbox.length, 1);
   assert.equal(outbox[0].to, 'root@agentify.test');
 });
+
+test('release seed switches it on only for One World (62, oneworld), once, and never over a saved config', () => {
+  // this test workspace is not One World: nothing changes, and the seed is spent
+  const before = D.digestConfig();
+  assert.equal(D.seedDigestDefault(), false);
+  assert.deepEqual(D.digestConfig(), before);
+  assert.equal(D.seedDigestDefault(), false, 'runs once');
+});

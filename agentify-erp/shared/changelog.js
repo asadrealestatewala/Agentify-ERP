@@ -6,6 +6,12 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.192', date: '2026-12-17', title: 'Weekly progress emails switched on for One World',
+    items: [
+      { text: 'Weekly progress emails are switched on for One World Real Estate and Builders only (Mondays from 9:00 local time), once, on the first start after this release. A setting already saved in Console > Email is never changed.', where: 'Console > Email > Weekly progress emails', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.191', date: '2026-12-17', title: 'A weekly progress email for managers and every team member',
     items: [
       { text: 'Once a week managers get one email with the whole team: who signed in, new leads, follow-ups done, visits, sales and overdue follow-ups per person, who was most active, and up to three next steps. Every other team member gets their own week, their overdue follow-ups and the clients to call next. Counted only from what is saved in the workspace.', where: 'Your inbox, weekly; switch it off in Settings > Email', guide: 'weekly-progress-email' },

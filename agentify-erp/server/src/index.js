@@ -111,7 +111,7 @@ import { runCampaigns } from './services/emailCampaigns.js';
 import emailPublic from './routes/emailPublic.js';
 import { runEmailQueue, syncProviderUsage } from './services/tenantEmail.js';
 import { runActivation } from './services/activation.js';
-import { runWeeklyDigest } from './services/weeklyDigest.js';
+import { runWeeklyDigest, seedDigestDefault } from './services/weeklyDigest.js';
 import pub from './routes/public.js';
 import verifyPublic from './routes/verifyPublic.js';
 import integrationApi from './routes/integrationApi.js';
@@ -354,6 +354,7 @@ if (isMain) {
   try { seedPlayLaunch(); } catch (e) { console.error('[play-launch] seed', e.message); }
   try { seedBackupAnnouncement(); } catch (e) { console.error('[backup announcement] seed', e.message); }
   try { seedFreeTrainingAnnouncement(); } catch (e) { console.error('[free-training] seed', e.message); }
+  try { if (seedDigestDefault()) console.log('[weekly digest] switched on for workspace 62'); } catch (e) { console.error('[weekly digest] seed', e.message); }
   const tick = () => { try { forEachTenant((t) => { runReminders(); runBillTick(); runOnboardingReminders(); runGoalReminders(); contentReminders(); purgeFieldLocations(); announceRelease(); try { deliverAnnouncements(t); } catch (e) { console.error('[announcements] deliver', e.message); } }); markJob('tenant-jobs'); } catch (e) { markJob('tenant-jobs', e); } };
   tick();
   scheduleBackups();
