@@ -577,6 +577,26 @@ export const GUIDES = {
       'The hand-over reuses the one-time code of Google sign-in (oauth_login_codes, 2 minutes, once) to <workspace>/login?sso=. Wrong passwords count towards each workspace account\'s own lock; locked accounts are skipped.',
       'Closed workspace databases are never opened; only a count of closed workspaces whose owner email matches is shown, to a person who already proved who they are.'],
   },
+  'weekly-progress-email': {
+    title: 'Weekly progress email for managers and the team', since: 'v1.191', module: 'Settings',
+    who: 'Everyone with a staff login. Managers (the full administrators and roles that approve leads) get the team summary; everyone else gets their own week.',
+    keywords: ['weekly email', 'weekly summary', 'weekly report', 'progress email', 'team report', 'agent report', 'who signed in', 'stop weekly email', 'digest'],
+    steps: [
+      'Once a week, in the morning of your time zone, each person gets one email built from what was really recorded in the workspace.',
+      'Managers see every team member: last sign-in, new leads, follow-ups done, visits, sales and overdue follow-ups, who was most active and who did not sign in, plus up to three next steps.',
+      'Team members see their own numbers, their overdue follow-ups and the clients to call next, with a button that opens the app.',
+      'A workspace admin can switch the email off for the whole workspace in Settings > Email (Weekly progress email).',
+      'Anyone can stop only their own copy with "Stop my weekly summary" at the bottom of the email.',
+    ],
+    limits: ['Counts come from records only: leads you created, follow-ups and tasks marked done, stage changes, texts, visits, listings and sales. Work done outside the app is not counted.',
+      'Demo records are never counted. One email per person per week.'],
+    faq: [
+      { q: 'Why does it say I did nothing this week?', a: 'Only work saved in Agentify is counted. Log calls as follow-ups and move the lead stage after each call, and they will show next week.' },
+      { q: 'Can I get it again after stopping it?', a: 'Ask a workspace admin or Agentify support to switch it back on for you.' },
+    ],
+    internal: ['Service: server/src/services/weeklyDigest.js; hourly platform job. Console > Email > Weekly progress emails: switch (off by default), day, local hour, optional list of workspace ids, preview with "Send this preview to me".',
+      'Workspace switch: tenants.email_prefs.weekly_digest. Per-person stop: workspace setting weekly_digest_optout (user ids), signed link /api/unsubscribe/weekly/<token>. Dedupe: lifecycle_notices kind digest, ref <week end>:<user id>.'],
+  },
   'workspace-backup': {
     title: 'Full workspace backup and restore (one file with everything)', since: 'v1.189', module: 'Settings',
     who: 'The workspace\'s full administrators (the top role that can do everything). Other staff cannot make, download or restore a full backup.',

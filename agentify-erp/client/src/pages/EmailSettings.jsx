@@ -162,6 +162,7 @@ export default function EmailSettings() {
         <div className={`alert ${data.reply_detection.configured ? 'info' : 'warn'}`}>{data.reply_detection.note}</div>
         {edit && <div className="row" style={{ marginTop: 8 }}><button className="btn" disabled={!data.can_send} onClick={test}>Send a test email to me</button>{!data.can_send && <span className="muted">Needs a verified sender address.</span>}</div>}
         {prefs.data && <label className="row" style={{ marginTop: 10 }}><input type="checkbox" disabled={!edit} checked={prefs.data.onboarding_emails} onChange={async (e) => { await api.put('/api/email/preferences', { onboarding_emails: e.target.checked }); prefs.reload(); }} /> Send me Agentify setup tips by email (account, security and billing emails are always sent)</label>}
+        {prefs.data && <label className="row" style={{ marginTop: 6 }}><input type="checkbox" disabled={!edit} checked={prefs.data.weekly_digest} onChange={async (e) => { await api.put('/api/email/preferences', { weekly_digest: e.target.checked }); prefs.reload(); }} /> Weekly progress email: managers get a team summary and each team member gets their own week (anyone can stop their own copy from the email)</label>}
       </Card>
       <div style={{ height: 12 }} />
       <History />

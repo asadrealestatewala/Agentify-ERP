@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.191', date: '2026-12-17', title: 'A weekly progress email for managers and every team member',
+    items: [
+      { text: 'Once a week managers get one email with the whole team: who signed in, new leads, follow-ups done, visits, sales and overdue follow-ups per person, who was most active, and up to three next steps. Every other team member gets their own week, their overdue follow-ups and the clients to call next. Counted only from what is saved in the workspace.', where: 'Your inbox, weekly; switch it off in Settings > Email', guide: 'weekly-progress-email' },
+      { text: 'Anyone can stop their own copy from the link at the bottom of the email.', where: 'Weekly progress email', guide: 'weekly-progress-email' },
+      { text: 'Console > Email > Weekly progress emails: switch on (off by default), pick the day and local hour, limit it to chosen workspace ids first, and preview any workspace\'s team numbers and each person\'s email, with "Send this preview to me".', where: 'Console > Email', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.189', date: '2026-12-11', title: 'Full backup of your workspace in one file, and restore it any time',
     items: [
       { text: 'Download everything in your workspace as one zip file with one click: every record (leads, properties, sales, receipts, accounts and vouchers, rent, team, HR and payroll, settings), every uploaded file, photo, screenshot and document, and a spreadsheet copy of every list that opens in Excel. Big workspaces are packed in the background and you get an e-mail when the file is ready.', where: 'Settings > Backup & Restore', guide: 'workspace-backup' },
