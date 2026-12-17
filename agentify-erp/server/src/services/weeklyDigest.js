@@ -7,7 +7,7 @@
 //     copy with the signed link at the bottom of the email.
 //   * Sent once per person per week (lifecycle_notices dedupe), on the chosen weekday from the chosen local hour.
 import crypto from 'node:crypto';
-import { platformDb, listTenants, withTenant, isMultiTenant, BASE_DOMAIN } from '../platform.js';
+import { platformDb, listTenants, withTenant, isMultiTenant, BASE_DOMAIN, getTenantBySlug } from '../platform.js';
 import { all, get, getSetting, setSetting } from '../db.js';
 import { sendMail, layout } from './mailer.js';
 import { getSetting as pGet, setSetting as pSet, secretsKey } from './platformConfig.js';
@@ -32,6 +32,18 @@ export function saveDigestConfig(input = {}, by) {
   }
   pSet('weekly_digest_config', JSON.stringify(c), { by });
   return c;
+}
+
+/** First start after this release: switch the weekly emails on for One World only (workspace 62, oneworld), as the owner of
+ *  Agentify asked. Runs once (seed key); never touches a config someone already saved in the console. */
+export function seedDigestDefault() {
+  if (pGet('weekly_digest_seeded')) return false;
+  pSet('weekly_digest_seeded', '1', { by: 'release v1.192' });
+  if (pGet('weekly_digest_config')) return false;
+  const t = getTenantBySlug('oneworld');
+  if (!t || t.id !== 62) return false;
+  saveDigestConfig({ enabled: true, only: [t.id] }, 'release v1.192');
+  return true;
 }
 
 // ---------------------------------------------------------------- the numbers
