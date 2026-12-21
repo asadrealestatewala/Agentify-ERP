@@ -46,6 +46,7 @@ import { sendProof } from '../services/billingStatements.js';
 import { overview as storageOverview, syncBucket, setTotalGb, setWorkspaceQuota } from '../services/storageAlerts.js';
 import { billingAddress, billingFrom, listReceipts, resendReceipt } from '../services/billingMail.js';
 import emailRoutes from './platformEmail.js';
+import fieldSalesRoutes from './platformFieldSales.js';
 import { whatsappAccess } from '../services/whatsappAccess.js';
 import { cleanWhatsappLimits } from '../services/whatsappLimits.js';
 import * as support from '../services/supportDesk.js';
@@ -553,6 +554,7 @@ r.post('/billing-mail/receipts/:id/resend', requireOperator, need('billing.manag
 }));
 r.use('/mailbox', requireOperator, need('mailbox.manage'), mailboxRoutes);
 r.use('/email', requireOperator, emailRoutes);
+r.use('/field-sales', requireOperator, fieldSalesRoutes);
 // ---- Announcements and release notes, integrations, running version
 r.get('/announcements', requireOperator, need('dashboard.view'), (_req, res) => res.json({ items: listAnnouncements(), version: versionInfo() }));
 r.post('/announcements', requireOperator, need('content.manage'), asyncH((req, res) => {
