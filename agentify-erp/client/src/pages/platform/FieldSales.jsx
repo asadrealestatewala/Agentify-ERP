@@ -80,15 +80,16 @@ const VisitTable = ({ rows, outcomes, reload, empty }) => (!rows.length ? <Empty
 function CommissionTable({ rows, manager, selected, onSelect }) {
   if (!rows.length) return <Empty title="No commission yet" hint="Commission appears when a confirmed workspace pays." />;
   return (
-    <div className="table-wrap"><table className="t"><thead><tr>{manager && <th />}<th>Date</th>{manager && <th>Agent</th>}<th>Workspace</th><th>For</th><th>Amount</th><th>Status</th></tr></thead>
+    <div className="table-wrap"><table className="t"><thead><tr>{manager && <th />}<th>Date</th>{manager && <th>Agent</th>}<th>Workspace</th><th>For</th><th>Amount</th><th>Pay on</th><th>Status</th></tr></thead>
       <tbody>{rows.map((c) => (
         <tr key={c.id}>
-          {manager && <td>{['pending', 'approved'].includes(c.status) && <input type="checkbox" aria-label="Select line" checked={selected.has(c.id)} onChange={() => onSelect(c.id)} />}</td>}
+          {manager && <td>{c.due && <input type="checkbox" aria-label="Select line" checked={selected.has(c.id)} onChange={() => onSelect(c.id)} />}</td>}
           <td className="nowrap">{day(c.created_at)}</td>
           {manager && <td>{c.agent_name}</td>}
           <td>{c.workspace_name || ''}{c.plan_name && <div className="muted">{c.plan_name}</div>}</td>
           <td>{c.kind_label}{c.month_no > 0 && c.kind === 'monthly' ? `, month ${c.month_no}` : ''}{c.pct ? <div className="muted">{c.pct}% of {rs(c.basis, c.currency)}</div> : null}{c.note && <div className="muted">{c.note}</div>}</td>
           <td className="mono nowrap">{rs(c.amount, c.currency)}</td>
+          <td className="nowrap">{c.status === 'paid' ? day(c.paid_at) : c.status === 'reversed' ? '' : c.payout_on || ''}{['pending', 'approved'].includes(c.status) && !c.due && <div className="muted">refund window</div>}</td>
           <td><Badge s={c.status} />{c.payout_ref && <div className="muted">{c.payout_ref}</div>}</td>
         </tr>))}</tbody></table></div>
   );
@@ -97,7 +98,7 @@ function CommissionTable({ rows, manager, selected, onSelect }) {
 function PayTable({ rows, rules }) {
   return (
     <>
-      <p className="muted" style={{ marginTop: 0 }}>Sales agent: {rules.sales_first_pct}% of the first paid month, then {rules.sales_monthly_pct}% of each month up to month {rules.sales_monthly_until}; a yearly upfront payment adds {rules.sales_yearly_bonus_pct}% once. Deployment agent: {rules.deploy_golive_pct}% at go-live and {rules.deploy_retention_pct}% when month {rules.deploy_retention_month} is paid. Only paid months count, never trials; a refund takes the commission back.</p>
+      <p className="muted" style={{ marginTop: 0 }}>Sales agent: {rules.sales_first_pct}% of the first paid month, then {rules.sales_monthly_pct}% of each month up to month {rules.sales_monthly_until}; a yearly upfront payment adds {rules.sales_yearly_bonus_pct}% once. Deployment agent: {rules.deploy_golive_pct}% at go-live and {rules.deploy_retention_pct}% when month {rules.deploy_retention_month} is paid. Only paid months count, never trials. Commission is paid on day {rules.payout_day} of the month after the client paid, once their {rules.refund_days}-day refund window has closed; a payment late in the month waits for the next payday. A refund takes the commission back.</p>
       <div className="table-wrap"><table className="t"><thead><tr><th>Plan</th><th>Price a month</th><th>Sales: first month</th><th>Sales: each later month</th><th>Sales total</th><th>Deployment: go-live</th><th>Deployment: month {rules.deploy_retention_month}</th><th>Deployment total</th></tr></thead>
         <tbody>{rows.map((p) => <tr key={p.plan}><td><b>{p.name}</b></td><td className="mono">{rs(p.price)}</td><td className="mono">{rs(p.sales_first)}</td><td className="mono">{rs(p.sales_monthly)}</td><td className="mono"><b>{rs(p.sales_total)}</b></td><td className="mono">{rs(p.deploy_golive)}</td><td className="mono">{rs(p.deploy_retention)}</td><td className="mono"><b>{rs(p.deploy_total)}</b></td></tr>)}</tbody></table></div>
     </>
@@ -118,7 +119,7 @@ export function MyFieldSales() {
     <div>
       <PageTitle title="My field sales" sub={`${data.me.name || ''}${data.me.slot ? ` · ${data.me.slot === 'deploy' ? 'Deployment agent' : 'Sales agent'}` : ''}. Today: ${data.today.visits} visits, ${data.today.demos} demos.`} />
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 10, marginBottom: 12 }}>
-        {[['Waiting for approval', sum(t.pending)], ['Approved, to be paid', sum(t.approved)], ['Paid this month', sum(t.paid_this_month)], ['Paid in total', sum(t.paid)]].map(([l, v]) => (
+        {[['Due on the next payday', sum(t.due)], [t.next_payday ? `Held until ${t.next_payday} (refund window)` : 'Held for the refund window', sum(t.held)], ['Paid this month', sum(t.paid_this_month)], ['Paid in total', sum(t.paid)]].map(([l, v]) => (
           <div key={l} className="card" style={{ padding: 12 }}><div className="muted" style={{ fontSize: 12 }}>{l}</div><div className="mono" style={{ fontSize: 18, fontWeight: 700 }}>{v}</div></div>))}
       </div>
       <FilterTabs value={tab} onChange={setTab} tabs={[['today', 'Log a visit'], ['follow', 'Follow-ups due', data.follow_ups.length], ['visits', 'My visits', data.visits.length], ['ws', 'My workspaces', data.workspaces.length], ['earn', 'My earnings', data.commissions.length], ['plan', 'Pay plan']]} />
@@ -143,7 +144,7 @@ function RulesCard({ rules, reload }) {
   const toast = useToast();
   const [r, setR] = useState(rules); const [err, setErr] = useState('');
   const FIELDS = [['sales_first_pct', 'Sales: first paid month (%)'], ['sales_monthly_pct', 'Sales: each later month (%)'], ['sales_monthly_until', 'Sales: later months up to month'], ['sales_yearly_bonus_pct', 'Sales: yearly upfront bonus (%)'],
-    ['deploy_golive_pct', 'Deployment: go-live (%)'], ['deploy_retention_pct', 'Deployment: still paying (%)'], ['deploy_retention_month', 'Deployment: still paying in month'], ['cap_sales', 'Most a sales agent earns on one workspace (Rs)'], ['cap_deploy', 'Most a deployment agent earns on one workspace (Rs)']];
+    ['deploy_golive_pct', 'Deployment: go-live (%)'], ['deploy_retention_pct', 'Deployment: still paying (%)'], ['deploy_retention_month', 'Deployment: still paying in month'], ['cap_sales', 'Most a sales agent earns on one workspace (Rs)'], ['cap_deploy', 'Most a deployment agent earns on one workspace (Rs)'], ['refund_days', 'Client refund window (days)'], ['payout_day', 'Payday (day of the next month)']];
   const save = async () => { setErr(''); try { await api.put(`${F}/rules`, r); toast('Rates saved. New lines use them; lines already made keep their amounts.'); reload(); } catch (e) { setErr(e.message); } };
   return (
     <FoldCard title="Commission rates" summary={`${rules.sales_first_pct}% + ${rules.sales_monthly_pct}% x ${rules.sales_monthly_until - 1} for sales · ${rules.deploy_golive_pct}% + ${rules.deploy_retention_pct}% for deployment`} id="field-rates">
@@ -198,12 +199,13 @@ export function FieldTeam() {
   if (!data) return <Loading />;
   const claims = data.attributions.filter((a) => a.status === 'claimed');
   const open = data.commissions.filter((c) => ['pending', 'approved'].includes(c.status));
+  const due = open.filter((c) => c.due);
   const toggle = (id) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const decide = async (a, d) => { try { await api.post(`${F}/attributions/${a.tenant_id}/${d}`, {}); toast(d === 'confirm' ? 'Confirmed' : 'Rejected'); load(); } catch (e) { toast(e.message, 'error'); } };
   const act = async (what) => {
     try {
       const r = what === 'approve' ? await api.post(`${F}/commissions/approve`, { ids: [...sel] }) : await api.post(`${F}/commissions/pay`, { ids: [...sel], payout_ref: ref });
-      toast(what === 'approve' ? `${r.approved} approved` : `${r.paid} marked paid`); setRef(''); load();
+      toast(what === 'approve' ? `${r.approved} approved` : `${r.paid} marked paid${r.held ? `, ${r.held} still in the refund window` : ''}`); setRef(''); load();
     } catch (e) { toast(e.message, 'error'); }
   };
   return (
@@ -214,10 +216,10 @@ export function FieldTeam() {
       </PageTitle>
       <div className="card flush" style={{ marginBottom: 12 }}>
         {!data.agents.length ? <Empty title="No field agents yet" hint="Add console users with the Field Sales Agent or Deployment Agent role in Team & security > Console users & roles." /> : (
-          <div className="table-wrap"><table className="t"><thead><tr><th>Agent</th><th>Role</th><th>Visits (7 days)</th><th>Pending</th><th>Approved</th><th>Paid this month</th></tr></thead>
-            <tbody>{data.agents.map((a) => <tr key={a.id}><td><b>{a.name}</b>{!a.active && <span className="muted"> (inactive)</span>}</td><td>{a.slot === 'deploy' ? 'Deployment' : 'Sales'}</td><td>{a.visits_7d}</td><td className="mono">{sum(a.totals.pending)}</td><td className="mono">{sum(a.totals.approved)}</td><td className="mono">{sum(a.totals.paid_this_month)}</td></tr>)}</tbody></table></div>)}
+          <div className="table-wrap"><table className="t"><thead><tr><th>Agent</th><th>Role</th><th>Visits (7 days)</th><th>Due now</th><th>Held (refund window)</th><th>Paid this month</th></tr></thead>
+            <tbody>{data.agents.map((a) => <tr key={a.id}><td><b>{a.name}</b>{!a.active && <span className="muted"> (inactive)</span>}</td><td>{a.slot === 'deploy' ? 'Deployment' : 'Sales'}</td><td>{a.visits_7d}</td><td className="mono">{sum(a.totals.due)}</td><td className="mono">{sum(a.totals.held)}</td><td className="mono">{sum(a.totals.paid_this_month)}</td></tr>)}</tbody></table></div>)}
       </div>
-      <FilterTabs value={tab} onChange={setTab} tabs={[['claims', 'Claims to confirm', claims.length], ['ws', 'All workspaces', data.attributions.length], ['pay', 'To approve and pay', open.length], ['all', 'All commission', data.commissions.length], ['visits', 'Visits', data.visits.length], ['plan', 'Pay plan']]} />
+      <FilterTabs value={tab} onChange={setTab} tabs={[['claims', 'Claims to confirm', claims.length], ['ws', 'All workspaces', data.attributions.length], ['pay', 'To approve and pay', due.length], ['all', 'All commission', data.commissions.length], ['visits', 'Visits', data.visits.length], ['plan', 'Pay plan']]} />
       <div style={{ marginTop: 10 }}>
         {(tab === 'claims' || tab === 'ws') && <div className="card flush">{!(tab === 'claims' ? claims : data.attributions).length ? <Empty title={tab === 'claims' ? 'No claims waiting' : 'No workspaces yet'} /> : (
           <div className="table-wrap"><table className="t"><thead><tr><th>Workspace</th><th>Plan</th><th>Sales</th><th>Deployment</th><th>Claimed</th><th>First paid</th><th>Status</th><th /></tr></thead>
@@ -231,7 +233,7 @@ export function FieldTeam() {
             <button className="btn" disabled={!sel.size} onClick={() => act('approve')}>Approve {sel.size || ''}</button>
             <input className="input" style={{ maxWidth: 260 }} value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Payroll or transfer reference" />
             <button className="btn primary" disabled={!sel.size || !ref.trim()} onClick={() => act('pay')}>Mark {sel.size || ''} paid</button>
-            <button className="btn sm" onClick={() => setSel(new Set(open.map((c) => c.id)))}>Select all</button>
+            <button className="btn sm" onClick={() => setSel(new Set(due.map((c) => c.id)))}>Select all due ({due.length})</button>
           </div>
           <CommissionTable rows={open} manager selected={sel} onSelect={toggle} /></div>}
         {tab === 'all' && <div className="card flush"><CommissionTable rows={data.commissions} manager selected={sel} onSelect={toggle} /></div>}

@@ -9,6 +9,9 @@
 //                   when month deploy_retention_month is paid: deploy_retention_pct
 //   The basis is the monthly amount the workspace actually paid (invoice amount less one-time fees, divided by the months it
 //   covers), so discounts and coupons are respected. Caps limit what one agent can earn on one workspace.
+// - Payout: on payout_day (the 5th) of the month after the money came in, once the client's refund window (refund_days, 14 days
+//   by our refund policy) has closed. A payment late in the month whose window is still open on the 5th waits for the next 5th.
+//   Each line carries its payout date (payout_on); a line can't be marked paid before it.
 // - A refunded invoice takes its commission back (unpaid lines are reversed; paid lines get a negative clawback line).
 // - Lines start pending; a manager approves them and marks them paid with the payroll reference. Bonuses, training share and
 //   upgrade bonuses are added by a manager as adjustments.
@@ -32,7 +35,7 @@ CREATE TABLE IF NOT EXISTS field_attribution(
 CREATE TABLE IF NOT EXISTS field_commissions(
   id INTEGER PRIMARY KEY, agent_id INTEGER NOT NULL, tenant_id INTEGER REFERENCES tenants(id) ON DELETE SET NULL, role TEXT NOT NULL, kind TEXT NOT NULL,
   invoice_id INTEGER, month_no INTEGER, basis INTEGER, pct REAL, amount INTEGER NOT NULL, currency TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','paid','reversed')), note TEXT, created_by TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','paid','reversed')), note TEXT, created_by TEXT, earned_at TEXT, payout_on TEXT,
   approved_by TEXT, approved_at TEXT, paid_at TEXT, payout_ref TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE UNIQUE INDEX IF NOT EXISTS idx_field_comm_key ON field_commissions(agent_id, tenant_id, role, kind, month_no) WHERE kind<>'adjustment';
 CREATE INDEX IF NOT EXISTS idx_field_comm_agent ON field_commissions(agent_id, status);`;
@@ -51,11 +54,11 @@ export const KINDS = {
 export const DEFAULT_RULES = {
   sales_first_pct: 50, sales_monthly_pct: 10, sales_monthly_until: 6, sales_yearly_bonus_pct: 50,
   deploy_golive_pct: 25, deploy_retention_pct: 25, deploy_retention_month: 3,
-  cap_sales: 60000, cap_deploy: 30000, clawback_days: 30,
+  cap_sales: 60000, cap_deploy: 30000, refund_days: 14, payout_day: 5,
 };
 const KEY = 'field_sales_rules';
 const LIMITS = { sales_first_pct: [0, 200], sales_monthly_pct: [0, 100], sales_monthly_until: [1, 24], sales_yearly_bonus_pct: [0, 200], deploy_golive_pct: [0, 200],
-  deploy_retention_pct: [0, 200], deploy_retention_month: [2, 24], cap_sales: [0, 10_000_000], cap_deploy: [0, 10_000_000], clawback_days: [0, 365] };
+  deploy_retention_pct: [0, 200], deploy_retention_month: [2, 24], cap_sales: [0, 10_000_000], cap_deploy: [0, 10_000_000], refund_days: [0, 90], payout_day: [1, 28] };
 
 export function getRules() {
   let saved = {};
@@ -202,6 +205,18 @@ export function listAttributions({ agentId = null } = {}) {
 
 // ---------------------------------------------------------------- commission engine
 const DAY = 86_400_000;
+const ymd = (d) => d.toISOString().slice(0, 10);
+/** The payday for money earned on `earned`: the first payout_day after the month it was earned in that falls on or after the end of the refund window. */
+export function payoutDate(earned, rules = getRules()) {
+  const t = Date.parse(String(earned || '').replace(' ', 'T') + (String(earned || '').length > 10 && !/Z$/.test(earned) ? 'Z' : ''));
+  if (!Number.isFinite(t)) return null;
+  const e = new Date(t), clear = ymd(new Date(t + rules.refund_days * DAY));
+  for (let k = 1; k < 24; k += 1) {
+    const p = ymd(new Date(Date.UTC(e.getUTCFullYear(), e.getUTCMonth() + k, rules.payout_day)));
+    if (p >= clear) return p;
+  }
+  return null;
+}
 function monthsCovered(inv) {
   const a = Date.parse(inv.period_start || ''), b = Date.parse(inv.period_end || '');
   if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return 1;
@@ -221,16 +236,16 @@ export function syncCommissions(tenantId) {
   const rules = getRules();
   const refunded = refundedIds(tenantId);
   const invs = paidInvoices(tenantId);
-  let added = 0, month = 0, firstBasis = null, firstCurrency = HOME, firstInvoice = null;
+  let added = 0, month = 0, firstBasis = null, firstCurrency = HOME, firstInvoice = null, firstAt = null;
   const earned = (agent, role) => db().prepare("SELECT COALESCE(SUM(amount),0) AS n FROM field_commissions WHERE agent_id=? AND tenant_id=? AND role=? AND kind NOT IN ('adjustment') AND status<>'reversed'").get(agent, tenantId, role).n;
-  const add = (agent, role, kind, monthNo, basis, pct, currency, invoiceId) => {
+  const add = (agent, role, kind, monthNo, basis, pct, currency, invoiceId, earnedAt) => {
     if (!agent) return;
     const cap = role === 'sales' ? rules.cap_sales : rules.cap_deploy;
     let amount = Math.round((basis * pct) / 100);
     if (cap > 0) amount = Math.max(0, Math.min(amount, cap - earned(agent, role)));
     if (amount <= 0) return;
-    const r = db().prepare('INSERT OR IGNORE INTO field_commissions(agent_id,tenant_id,role,kind,invoice_id,month_no,basis,pct,amount,currency,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
-      .run(agent, tenantId, role, kind, invoiceId, monthNo, basis, pct, amount, currency, 'system');
+    const r = db().prepare('INSERT OR IGNORE INTO field_commissions(agent_id,tenant_id,role,kind,invoice_id,month_no,basis,pct,amount,currency,created_by,earned_at,payout_on) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(agent, tenantId, role, kind, invoiceId, monthNo, basis, pct, amount, currency, 'system', earnedAt, payoutDate(earnedAt, rules));
     added += r.changes;
   };
   for (const inv of invs) {
@@ -238,24 +253,25 @@ export function syncCommissions(tenantId) {
     const months = monthsCovered(inv);
     const basis = Math.round(Math.max(0, inv.amount - (inv.one_time_amount || 0)) / months);
     if (basis <= 0) { month += months; continue; }
-    if (firstBasis == null) { firstBasis = basis; firstCurrency = inv.currency; firstInvoice = inv.id; }
+    if (firstBasis == null) { firstBasis = basis; firstCurrency = inv.currency; firstInvoice = inv.id; firstAt = inv.created_at; }
     for (let m = month + 1; m <= month + months; m += 1) {
-      if (m === 1) add(a.sales_agent_id, 'sales', 'first', 1, basis, rules.sales_first_pct, inv.currency, inv.id);
-      else if (m <= rules.sales_monthly_until) add(a.sales_agent_id, 'sales', 'monthly', m, basis, rules.sales_monthly_pct, inv.currency, inv.id);
-      if (m === rules.deploy_retention_month) add(a.deploy_agent_id, 'deploy', 'retention', m, basis, rules.deploy_retention_pct, inv.currency, inv.id);
+      if (m === 1) add(a.sales_agent_id, 'sales', 'first', 1, basis, rules.sales_first_pct, inv.currency, inv.id, inv.created_at);
+      else if (m <= rules.sales_monthly_until) add(a.sales_agent_id, 'sales', 'monthly', m, basis, rules.sales_monthly_pct, inv.currency, inv.id, inv.created_at);
+      if (m === rules.deploy_retention_month) add(a.deploy_agent_id, 'deploy', 'retention', m, basis, rules.deploy_retention_pct, inv.currency, inv.id, inv.created_at);
     }
-    if (months >= 12) add(a.sales_agent_id, 'sales', 'yearly_bonus', month + 1, basis, rules.sales_yearly_bonus_pct, inv.currency, inv.id);
+    if (months >= 12) add(a.sales_agent_id, 'sales', 'yearly_bonus', month + 1, basis, rules.sales_yearly_bonus_pct, inv.currency, inv.id, inv.created_at);
     month += months;
   }
-  if (a.golive_at && firstBasis != null) add(a.deploy_agent_id, 'deploy', 'golive', 1, firstBasis, rules.deploy_golive_pct, firstCurrency, firstInvoice);
+  if (a.golive_at && firstBasis != null) add(a.deploy_agent_id, 'deploy', 'golive', 1, firstBasis, rules.deploy_golive_pct, firstCurrency, firstInvoice, a.golive_at > firstAt ? a.golive_at : firstAt);
   // a refund takes the commission on that invoice back: unpaid lines are reversed, paid ones get a negative line
   for (const invId of refunded) {
     const lines = db().prepare("SELECT * FROM field_commissions WHERE tenant_id=? AND invoice_id=? AND kind NOT IN ('clawback','adjustment')").all(tenantId, invId);
     for (const l of lines) {
       if (l.status === 'pending' || l.status === 'approved') db().prepare("UPDATE field_commissions SET status='reversed', note='Invoice refunded' WHERE id=?").run(l.id);
       else if (l.status === 'paid') {
-        const r = db().prepare("INSERT OR IGNORE INTO field_commissions(agent_id,tenant_id,role,kind,invoice_id,month_no,basis,pct,amount,currency,note,created_by) VALUES(?,?,?,'clawback',?,?,?,?,?,?,?,?)")
-          .run(l.agent_id, tenantId, l.role, invId, -l.id, l.basis, l.pct, -l.amount, l.currency, 'Invoice refunded after payout', 'system');
+        const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+        const r = db().prepare("INSERT OR IGNORE INTO field_commissions(agent_id,tenant_id,role,kind,invoice_id,month_no,basis,pct,amount,currency,note,created_by,earned_at,payout_on) VALUES(?,?,?,'clawback',?,?,?,?,?,?,?,?,?,?)")
+          .run(l.agent_id, tenantId, l.role, invId, -l.id, l.basis, l.pct, -l.amount, l.currency, 'Invoice refunded after payout: taken from the next payout', 'system', now, ymd(new Date()));
         added += r.changes;
       }
     }
@@ -269,7 +285,8 @@ export function syncAll() {
 }
 
 const COMM_SQL = `SELECT c.*, a.name AS agent_name, t.name AS workspace_name, t.plan FROM field_commissions c LEFT JOIN platform_admins a ON a.id=c.agent_id LEFT JOIN tenants t ON t.id=c.tenant_id`;
-const shapeComm = (c) => ({ ...c, kind_label: KINDS[c.kind] || c.kind, plan_name: PLANS[c.plan]?.name || c.plan || null });
+const today = () => new Date().toISOString().slice(0, 10);
+const shapeComm = (c) => ({ ...c, kind_label: KINDS[c.kind] || c.kind, plan_name: PLANS[c.plan]?.name || c.plan || null, due: ['pending', 'approved'].includes(c.status) && (!c.payout_on || c.payout_on <= today()) });
 export function listCommissions({ agentId = null, status = null } = {}) {
   const where = [], args = [];
   if (agentId) { where.push('c.agent_id=?'); args.push(agentId); }
@@ -278,8 +295,11 @@ export function listCommissions({ agentId = null, status = null } = {}) {
 }
 export function totals(agentId = null) {
   const rows = db().prepare(`SELECT status, currency, SUM(amount) AS n FROM field_commissions ${agentId ? 'WHERE agent_id=?' : ''} GROUP BY status, currency`).all(...(agentId ? [agentId] : []));
-  const out = { pending: {}, approved: {}, paid: {}, reversed: {} };
+  const out = { pending: {}, approved: {}, paid: {}, reversed: {}, due: {}, held: {} };
   for (const r of rows) out[r.status][r.currency] = r.n;
+  // unpaid money split by payday: due now (refund window closed) or held until a later 5th
+  for (const r of db().prepare(`SELECT currency, SUM(amount) AS n, (payout_on IS NULL OR payout_on<=?) AS due FROM field_commissions WHERE status IN ('pending','approved') ${agentId ? 'AND agent_id=?' : ''} GROUP BY currency, due`).all(today(), ...(agentId ? [agentId] : []))) out[r.due ? 'due' : 'held'][r.currency] = r.n;
+  out.next_payday = db().prepare(`SELECT MIN(payout_on) AS d FROM field_commissions WHERE status IN ('pending','approved') AND payout_on>? ${agentId ? 'AND agent_id=?' : ''}`).get(today(), ...(agentId ? [agentId] : [])).d || null;
   const month = new Date().toISOString().slice(0, 7);
   out.paid_this_month = db().prepare(`SELECT currency, SUM(amount) AS n FROM field_commissions WHERE status='paid' AND substr(paid_at,1,7)=? ${agentId ? 'AND agent_id=?' : ''} GROUP BY currency`).all(month, ...(agentId ? [agentId] : []))
     .reduce((o, r) => ({ ...o, [r.currency]: r.n }), {});
@@ -297,9 +317,10 @@ export function payLines(ids, ref, by) {
   if (!list.length) throw bad('Pick at least one line');
   const payout = clip(ref, 120);
   if (!payout) throw bad('Type the payroll or transfer reference');
-  const st = db().prepare("UPDATE field_commissions SET status='paid', paid_at=datetime('now'), payout_ref=?, approved_by=COALESCE(approved_by,?), approved_at=COALESCE(approved_at,datetime('now')) WHERE id=? AND status IN ('pending','approved')");
-  let n = 0; for (const id of list) n += st.run(payout, by, id).changes;
-  return { paid: n };
+  // a line whose refund window is still open (payout date in the future) waits for its own payday
+  const st = db().prepare("UPDATE field_commissions SET status='paid', paid_at=datetime('now'), payout_ref=?, approved_by=COALESCE(approved_by,?), approved_at=COALESCE(approved_at,datetime('now')) WHERE id=? AND status IN ('pending','approved') AND (payout_on IS NULL OR payout_on<=?)");
+  let n = 0; for (const id of list) n += st.run(payout, by, id, today()).changes;
+  return { paid: n, held: list.length - n };
 }
 export function reverseLine(id, by, note) {
   const c = db().prepare('SELECT * FROM field_commissions WHERE id=?').get(id);
@@ -318,8 +339,9 @@ export function addAdjustment(by, b = {}) {
   if (!note) throw bad('Say what the adjustment is for');
   const role = AGENT_ROLES[db().prepare('SELECT role FROM platform_admins WHERE id=?').get(agent)?.role] || 'sales';
   const tenant = b.tenant_id ? Number(b.tenant_id) : null;
-  const id = db().prepare("INSERT INTO field_commissions(agent_id,tenant_id,role,kind,amount,currency,note,created_by) VALUES(?,?,?,'adjustment',?,?,?,?)")
-    .run(agent, tenant, role, amount, String(b.currency || HOME).toUpperCase().slice(0, 3), note, by).lastInsertRowid;
+  const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+  const id = db().prepare("INSERT INTO field_commissions(agent_id,tenant_id,role,kind,amount,currency,note,created_by,earned_at,payout_on) VALUES(?,?,?,'adjustment',?,?,?,?,?,?)")
+    .run(agent, tenant, role, amount, String(b.currency || HOME).toUpperCase().slice(0, 3), note, by, now, dateOnly(b.payout_on) || ymd(new Date())).lastInsertRowid;
   return shapeComm(db().prepare(`${COMM_SQL} WHERE c.id=?`).get(id));
 }
 

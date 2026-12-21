@@ -107,9 +107,25 @@ test('a yearly upfront payment pays the bonus at once; a refund takes it back', 
   assert.ok(s.commissions.filter((c) => c.tenant_id === tid2).every((c) => c.status === 'reversed'));
 });
 
-test('managers approve, pay and adjust; rates change the table', async () => {
+test('payday is the 5th of the next month once the 14-day refund window has closed', async () => {
+  const { payoutDate } = await import('../src/services/fieldSales.js');
+  assert.equal(payoutDate('2026-12-10 10:00:00'), '2027-01-05');
+  assert.equal(payoutDate('2026-12-22 09:00:00'), '2027-01-05', 'window closes on 5 Jan: same payday');
+  assert.equal(payoutDate('2026-12-25 18:00:00'), '2027-02-05', 'still refundable on 5 Jan: waits a month');
+  assert.equal(payoutDate('2026-12-01'), '2027-01-05');
   const team = (await call('GET', '/field-sales/team', null, root)).data;
-  const pending = team.commissions.filter((c) => c.status === 'pending' && c.agent_id === salesId).map((c) => c.id);
+  const held = team.commissions.filter((c) => c.status === 'pending' && c.agent_id === salesId);
+  assert.ok(held.length && held.every((c) => c.payout_on > new Date().toISOString().slice(0, 10) && !c.due), 'invoices paid today are held');
+  const r = await call('POST', '/field-sales/commissions/pay', { ids: held.map((c) => c.id), payout_ref: 'too early' }, root);
+  assert.deepEqual([r.data.paid, r.data.held], [0, held.length], 'cannot pay inside the refund window');
+  assert.ok(Object.keys((await call('GET', '/field-sales/me', null, sales)).data.totals.held).length);
+});
+
+test('managers approve, pay and adjust; rates change the table', async () => {
+  // move the payday into the past, as if the 5th has come
+  platformDb().prepare("UPDATE field_commissions SET payout_on='2026-12-05' WHERE agent_id=?").run(salesId);
+  const team = (await call('GET', '/field-sales/team', null, root)).data;
+  const pending = team.commissions.filter((c) => c.status === 'pending' && c.agent_id === salesId && c.due).map((c) => c.id);
   assert.ok(pending.length > 0);
   assert.equal((await call('POST', '/field-sales/commissions/pay', { ids: pending }, root)).status, 400, 'a payout reference is required');
   assert.equal((await call('POST', '/field-sales/commissions/pay', { ids: pending, payout_ref: 'Payroll Jan 2027' }, root)).data.paid, pending.length);
