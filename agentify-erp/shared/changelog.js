@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.193', date: '2026-12-21', title: 'Field sales: visit log and automatic commission for field agents',
+    items: [
+      { text: 'Two new console roles, Field Sales Agent and Deployment Agent, open on "My field sales": log an office visit in a few taps (outcome, plan they fit, follow-up date, who you visited with), see follow-ups due, the workspaces you closed or set up, and your earnings line by line. Works in the phone app at agentifyerp.co/platform.', where: 'Console > Field sales > My field sales', audience: 'platform' },
+      { text: 'Commission is worked out automatically from paid invoices only (never trials): by default the sales agent earns 50% of the first paid month and 10% of months 2 to 6, plus 50% once for a yearly upfront payment; the deployment agent earns 25% at go-live and 25% when month 3 is paid. Commission is paid on the 5th of the next month once the client\'s 14-day refund window has closed (a payment late in the month waits for the next 5th), and a refund takes it back.', where: 'Console > Field sales > Field team > Pay plan', audience: 'platform' },
+      { text: 'Managers confirm which agent closed or set up each workspace, approve lines, mark them paid with the payroll reference, add bonuses or corrections, and change the rates.', where: 'Console > Field sales > Field team', audience: 'platform' },
+    ],
+  },
+  {
     version: 'v1.192', date: '2026-12-17', title: 'Weekly progress emails switched on for One World',
     items: [
       { text: 'Weekly progress emails are switched on for One World Real Estate and Builders only (Mondays from 9:00 local time), once, on the first start after this release. A setting already saved in Console > Email is never changed.', where: 'Console > Email > Weekly progress emails', audience: 'platform' },

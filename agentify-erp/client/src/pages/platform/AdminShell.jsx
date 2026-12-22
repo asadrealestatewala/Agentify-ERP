@@ -32,6 +32,7 @@ export const NAV = [
   ] },
   { section: 'Clients', pages: [
     { key: 'ws', label: 'Workspaces', icon: 'building', tabs: [['Workspaces', '/platform/workspaces', 'workspaces.view'], ['Renewals & expiry', '/platform/expiry', 'workspaces.view'], ['Brands', '/platform/brands', 'workspaces.view'], ['Partner certificates', '/platform/certificates', 'workspaces.view']] },
+    { key: 'field', label: 'Field sales', icon: 'map', tabs: [['My field sales', '/platform/field-sales', 'fieldsales.own'], ['Field team', '/platform/field-sales/team', 'fieldsales.manage']] },
     { key: 'leads', label: 'Leads & reviews', icon: 'user', tabs: [['Demo requests', '/platform/demo-requests', 'workspaces.view'], ['Customer reviews', '/platform/reviews', 'content.manage'], ['Client feedback', '/platform/feedback', 'workspaces.view']] },
   ] },
   { section: 'Revenue', pages: [

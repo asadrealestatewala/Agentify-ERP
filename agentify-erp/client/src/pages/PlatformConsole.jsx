@@ -34,6 +34,7 @@ import { MailboxPage, SentLogPage, MailboxSettingsPage } from './platform/Mailbo
 import BillingMailPage from './platform/BillingMail.jsx';
 import ClientInvoicesPage from './platform/ClientInvoices.jsx';
 import BookingsPage from './platform/Bookings.jsx';
+import { MyFieldSales, FieldTeam } from './platform/FieldSales.jsx';
 import ClientFeedbackPage from './platform/ClientFeedback.jsx';
 import EmailOps from './platform/EmailOps.jsx';
 import { RegionsPage } from "./platform/Regions.jsx";
@@ -580,7 +581,9 @@ function ConsoleRoutes() {
   return (
     <>
       <Routes>
-        <Route index element={can('dashboard.view') || !can('content.calendar') ? <Allowed perm="dashboard.view"><HomePage /></Allowed> : <Navigate to="/platform/content" replace />} />
+        <Route index element={can('dashboard.view') ? <HomePage /> : can('fieldsales.own') ? <Navigate to="/platform/field-sales" replace /> : can('content.calendar') ? <Navigate to="/platform/content" replace /> : <Allowed perm="dashboard.view"><HomePage /></Allowed>} />
+        <Route path="field-sales" element={<Allowed perm="fieldsales.own"><MyFieldSales /></Allowed>} />
+        <Route path="field-sales/team" element={<Allowed perm="fieldsales.manage"><FieldTeam /></Allowed>} />
         <Route path="report" element={<Allowed perm="dashboard.view"><Dashboard /></Allowed>} />
         <Route path="profit" element={<Allowed perm="finance.view"><CostProfitPage /></Allowed>} />
         <Route path="storage" element={<Allowed perm="billing.view"><StoragePage /></Allowed>} />

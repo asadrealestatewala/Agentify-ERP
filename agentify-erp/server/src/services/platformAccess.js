@@ -34,6 +34,8 @@ export const PERMISSIONS = {
   'mailbox.manage': 'Read, send and delete company e-mail (Mailbox) and see the sent log',
   'bookings.view': 'See booked training, demo and support sessions on the calendar (amounts only with billing access)',
   'bookings.deliver': 'Mark booked sessions as done after they are delivered',
+  'fieldsales.own': 'Field sales: log office visits, claim the workspaces you closed or set up, mark setups live and see your own commission',
+  'fieldsales.manage': 'Field sales: set commission rates, confirm who closed each workspace, approve and pay field agents\' commission',
 };
 /** Money: payments, invoices, revenue, costs and payment settings. Roles without these never see amounts anywhere in the console. */
 export const FINANCE_PERMS = ['finance.view', 'billing.view', 'billing.manage', 'billing.configure'];
@@ -62,7 +64,10 @@ export const ROLES = {
    * (FINANCE_PERMS), read the company mailbox (billing mail arrives there), manage console users (that would let it raise its
    * own role) or delete workspace data (only Platform Owner / Super Admin, checked on the delete routes).
    */
-  onboarding_support_manager: { label: 'Onboarding & Support Manager', perms: ALL.filter((p) => !FINANCE_PERMS.includes(p) && !['admins.manage', 'mailbox.manage', 'workspaces.delete', 'workspaces.backup'].includes(p)) },
+  onboarding_support_manager: { label: 'Onboarding & Support Manager', perms: ALL.filter((p) => !FINANCE_PERMS.includes(p) && !['admins.manage', 'mailbox.manage', 'workspaces.delete', 'workspaces.backup', 'fieldsales.manage'].includes(p)) },
+  /** Agentify's own field team. They see only their visits, the workspaces they closed or set up, and their own commission. */
+  field_sales_agent: { label: 'Field Sales Agent', perms: ['fieldsales.own'] },
+  deployment_agent: { label: 'Deployment Agent', perms: ['fieldsales.own'] },
 };
 // (billing roles reach the full bookings page through billing.view / billing.manage; the routes accept either permission)
 /** Roles that hold every permission; at least one active account with one of them must always remain. */
