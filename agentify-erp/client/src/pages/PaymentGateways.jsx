@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Card, Empty, Field, Loading, PageHead, StatusBadge } from '../components/ui.jsx';
 import { api } from '../api.js';
 import { useAuth, useFetch, useToast } from '../context.jsx';
-import { money } from '../format.js';
+import { money, getRegion } from '../format.js';
 
 const STATUS_TONE = { paid: 'green', paid_test: 'blue', pending: 'amber', created: 'grey', failed: 'red', mismatch: 'red', needs_review: 'red', posting: 'amber' };
 const STATUS_LABEL = { paid: 'Paid', paid_test: 'Test payment (no receipt)', pending: 'Waiting for customer', created: 'Started', failed: 'Failed', mismatch: 'Amount mismatch', needs_review: 'Needs posting', posting: 'Posting' };
@@ -57,7 +57,7 @@ export default function PaymentGateways() {
   return (
     <div>
       <PageHead title="Payment gateways" sub="Connect your own merchant accounts so customers can pay installments online from their portal. Receipts are posted automatically once the provider confirms the payment." />
-      <div className="alert info" style={{ marginBottom: 12 }}>Bank accounts and wallet numbers (Easypaisa, JazzCash, bank transfer with a payment slip that your team confirms) are set up in <Link to="/settings/payment-methods">Payment methods</Link> and appear next to the online options.</div>
+      <div className="alert info" style={{ marginBottom: 12 }}>{getRegion().isPK ? 'Bank accounts and wallet numbers (Easypaisa, JazzCash, bank transfer with a payment slip that your team confirms)' : 'Bank accounts, Interac e-Transfer details and other offline methods that your team confirms'} are set up in <Link to="/settings/payment-methods">Payment methods</Link> and appear next to the online options.</div>
       {!data ? <Loading /> : <div className="stack">{data.map((g) => <GatewayCard key={g.id} g={g} can={can('settings', 'edit')} reload={reload} />)}</div>}
       <Card title="Online payments" flush>
         {!checkouts.data?.length ? <Empty icon="receipt" title="No online payments yet" hint="Payments started from the customer portal appear here." /> : (

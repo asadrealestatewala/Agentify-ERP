@@ -1,11 +1,28 @@
 // All display formatting lives here so dates/currency are consistent app-wide. It follows the workspace's region
 // (set once after sign-in with setRegion); until then, and for Pakistan, the output is exactly what it always was.
 import { buildRegion } from '../../shared/region/index.js';
+import { paymentMethodsFor, ONLINE_METHODS, PK_WALLETS, otherOnlineLabel, payByHint } from '../../shared/region/payments.js';
 
 let R = buildRegion({});
 /** Apply a workspace's region configuration (from /api/auth/region). */
 export function setRegion(cfg) { R = buildRegion(cfg || {}); }
 export const getRegion = () => R;
+
+// ---- Payment methods offered to this workspace (Pakistan: wallets; Canada: Interac e-Transfer; elsewhere: no wallets)
+export { ONLINE_METHODS };
+export const payMethods = () => paymentMethodsFor(R.config);
+export const isWallet = (m) => PK_WALLETS.includes(m);
+/** Customer-facing label of a method ("Online Transfer" reads "Other wallet / app" in Pakistan). */
+export const payMethodLabel = (m, { office = false } = {}) => (m === 'Online Transfer' ? otherOnlineLabel(R.config) : m === 'Bank Transfer' ? 'Bank transfer' : m === 'Cash' && office ? 'Cash at office' : m);
+export const payHint = () => payByHint(R.config);
+/** Example bank names for a "Bank / channel" field. */
+export const bankExample = () => (R.isPK ? 'e.g. HBL, Meezan' : R.config.region === 'CA' ? 'e.g. RBC, TD, Scotiabank' : 'Bank name');
+/** Where staff confirm a payment arrived, for the "Verified on" list. */
+export const verifyChannels = () => (R.isPK ? ['Bank portal', 'Easypaisa account', 'JazzCash account', 'Other wallet', 'Cash received', 'Bank statement', 'Other']
+  : ['Online banking', ...(payMethods().includes('Interac e-Transfer') ? ['Interac e-Transfer notification'] : []), 'Bank statement', 'Cash received', 'Other']);
+/** The "Verified on" choice that fits a payment method. */
+export const verifyChannelFor = (m) => (m === 'Easypaisa' ? 'Easypaisa account' : m === 'JazzCash' ? 'JazzCash account' : m === 'Cash' ? 'Cash received'
+  : m === 'Interac e-Transfer' && !R.isPK ? 'Interac e-Transfer notification' : R.isPK ? 'Bank portal' : 'Online banking');
 
 export const money = (n, opts) => R.money.format(n, opts);
 export const num = (n) => R.money.number(n);

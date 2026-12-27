@@ -3,11 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { Card, ConfirmDialog, Empty, Field, Loading, Modal, PageHead, StatusBadge, Tabs, Toggle } from '../components/ui.jsx';
 import { api } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast } from '../context.jsx';
-import { date, money, cur } from '../format.js';
+import { date, money, cur, getRegion, verifyChannels, verifyChannelFor } from '../format.js';
 
 const TONE = { pending: 'blue', verifying: 'purple', approved: 'green', rejected: 'red' };
 const LABEL = { pending: 'In process', verifying: 'Under verification', approved: 'Paid', rejected: 'Declined' };
-const CHANNELS = ['Bank portal', 'Easypaisa account', 'JazzCash account', 'Other wallet', 'Cash received', 'Bank statement', 'Other'];
 const today = () => new Date().toLocaleDateString('en-CA');
 
 /** Customers' payment reports: In process → Under verification → Paid (receipt issued), with manual or automatic confirmation. */
@@ -29,7 +28,7 @@ export default function PaymentClaims() {
   if (loading && !data) return <Loading />;
   const rows = data?.rows || [];
   const matched = rows.filter((c) => c.auto_matched && ['pending', 'verifying'].includes(c.status));
-  const open = (c) => { setApprove(c); setF({ account_id: String(guess(c)), verified_channel: c.feed_channel ? `Bank statement` : (c.method === 'Easypaisa' ? 'Easypaisa account' : c.method === 'JazzCash' ? 'JazzCash account' : 'Bank portal'), verified_ref: c.txn_id || '', amount: String(c.amount), received_date: c.feed_date || c.paid_date || today(), verified_note: '' }); };
+  const open = (c) => { setApprove(c); setF({ account_id: String(guess(c)), verified_channel: c.feed_channel ? `Bank statement` : verifyChannelFor(c.method), verified_ref: c.txn_id || '', amount: String(c.amount), received_date: c.feed_date || c.paid_date || today(), verified_note: '' }); };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const issue = async () => {
     try { const r = await api.post(`/api/payment-claims/${approve.id}/approve`, { ...f, account_id: Number(f.account_id), amount: Number(f.amount) }); toast('Marked paid — receipt issued and the customer was notified', 'ok'); setApprove(null); nav(`/receipts/${r.receipt_id}`); } catch (e) { toast(e.message, 'err'); }
@@ -74,9 +73,9 @@ export default function PaymentClaims() {
         <Modal title={`Mark paid · ${approve.ref}`} size="lg" onClose={() => setApprove(null)} footer={<><button className="btn" onClick={() => setApprove(null)}>Cancel</button><button className="btn primary" disabled={!f.account_id || !f.verified_channel || !(Number(f.amount) > 0)} onClick={issue}>Issue receipt &amp; mark paid</button></>}>
           <div className="stack">
             <div><b>{approve.customer}</b> reports <b>{money(approve.amount)}</b> by {approve.method}{approve.txn_id ? ` (${approve.txn_id})` : ''} for {approve.property}{approve.dues ? ` — ${approve.dues}` : ''}.</div>
-            {approve.auto_matched ? <div className="alert ok">This report matches a transaction in the bank / wallet feed ({approve.feed_channel}).</div> : <div className="muted">Confirm on the bank portal or the Easypaisa / JazzCash account first, then record the details below.</div>}
+            {approve.auto_matched ? <div className="alert ok">This report matches a transaction in the bank / wallet feed ({approve.feed_channel}).</div> : <div className="muted">{getRegion().isPK ? 'Confirm on the bank portal or the Easypaisa / JazzCash account first, then record the details below.' : 'Confirm the money arrived in your online banking first, then record the details below.'}</div>}
             <div className="form-grid">
-              <Field label="Verified on" required><select className="input" value={f.verified_channel} onChange={set('verified_channel')}>{CHANNELS.map((c) => <option key={c}>{c}</option>)}</select></Field>
+              <Field label="Verified on" required><select className="input" value={f.verified_channel} onChange={set('verified_channel')}>{verifyChannels().map((c) => <option key={c}>{c}</option>)}</select></Field>
               <Field label="Bank / wallet reference seen"><input className="input" value={f.verified_ref} onChange={set('verified_ref')} placeholder="transaction ID in your statement" /></Field>
               <Field label={`Amount received (${cur()})`} required hint={Number(f.amount) !== approve.amount ? `The customer reported ${money(approve.amount)}` : ''}><input className="input" type="number" min="1" value={f.amount} onChange={set('amount')} /></Field>
               <Field label="Date received" required><input className="input" type="date" max={today()} value={f.received_date} onChange={set('received_date')} /></Field>
@@ -123,7 +122,7 @@ function ImportModal({ onClose, onDone }) {
         </div>
       ) : (
         <div className="stack">
-          <p className="muted" style={{ margin: 0 }}>Paste the rows from your bank or Easypaisa / JazzCash statement (CSV or copied from Excel) including the header row. Credits are matched to customer reports by <b>transaction ID + amount</b>; debits are ignored.</p>
+          <p className="muted" style={{ margin: 0 }}>Paste the rows from your {getRegion().isPK ? 'bank or Easypaisa / JazzCash' : 'bank'} statement (CSV or copied from Excel) including the header row. Credits are matched to customer reports by <b>transaction ID + amount</b>; debits are ignored.</p>
           <Field label="Channel"><input className="input" value={channel} onChange={(e) => setChannel(e.target.value)} /></Field>
           <Field label="Statement file (optional)"><input type="file" accept=".csv,.txt,.tsv" onChange={async (e) => { const t = await e.target.files?.[0]?.text(); if (t) setCsv(t); }} /></Field>
           <Field label="Statement rows" hint="Header like: Date, Description, Debit, Credit, Reference No"><textarea className="textarea" rows={9} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={'Date,Description,Debit,Credit,Reference No\n10/10/2026,IBFT from Ali,,25000,HBL-77123'} /></Field>

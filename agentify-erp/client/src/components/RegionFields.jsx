@@ -35,12 +35,12 @@ export default function RegionFields({ entity, id, canEdit = true }) {
               ? <select className="input" disabled={!canEdit} value={vals[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)}><option value="">—</option>{f.options.map((o) => <option key={o}>{o}</option>)}</select>
               : f.type === 'money'
                 ? <CurrencyInput value={vals[f.key] == null || vals[f.key] === '' ? '' : Number(vals[f.key])} onChange={(v) => set(f.key, v)} disabled={!canEdit} />
-                : <input className="input" type={f.type === 'number' ? 'number' : 'text'} disabled={!canEdit} value={vals[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} />}
+                : <input className="input" type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'} disabled={!canEdit} value={vals[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} />}
           </Field>
         ))}
         {data.fields.length > 0 && canEdit && <div><button className="btn primary sm" onClick={save}>Save details</button></div>}
         {showId && (
-          <Field label={idInfo.label} hint="Stored encrypted. Only the last 4 characters are shown.">
+          <Field label={idInfo.label} hint={`${region.identity?.national_id?.note ? `${region.identity.national_id.note} ` : ''}Stored encrypted. Only the last 4 characters are shown.`}>
             <div className="row">
               <span className="mono">{idInfo.stored?.masked || 'Not provided'}</span>
               {canEdit && <><input className="input" style={{ maxWidth: 220 }} value={idInput} onChange={(e) => setIdInput(e.target.value)} placeholder="Enter or replace" autoComplete="off" /><button className="btn sm" disabled={!idInput} onClick={saveId}>Save</button></>}

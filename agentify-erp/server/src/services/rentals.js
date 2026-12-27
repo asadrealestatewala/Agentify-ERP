@@ -1,3 +1,4 @@
+import { ONLINE_METHODS, verifyChannelsHint } from '../../../shared/region/payments.js';
 import { all, get, run, tx, nextNo, getSetting, setSetting } from '../db.js';
 import { addDays, addMonths, bad, int, jparse, notFound, now, today, moneyText } from '../util.js';
 import { audit, activity, notify, notifyPerm } from '../audit.js';
@@ -25,7 +26,7 @@ import { removeRef } from './storage.js';
 export const FREQUENCIES = { monthly: 1, quarterly: 3, half_yearly: 6, yearly: 12 };
 export const FREQ_LABEL = { monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Every 6 months', yearly: 'Yearly' };
 export const CHARGE_KINDS = { rent: 'Rent', deposit: 'Security deposit', late_fee: 'Late fee', other: 'Other charge', commission: 'Letting commission', opening: 'Opening balance' };
-const ONLINE = ['Bank Transfer', 'Online Transfer', 'JazzCash', 'Easypaisa'];
+const ONLINE = ONLINE_METHODS;
 export const OPEN_PAYMENT = ['pending', 'verifying'];
 const money = (n) => moneyText(Math.round(Number(n || 0)));
 const renterUsers = (contactId) => all('SELECT id FROM users WHERE contact_id=? AND active=1', contactId).map((u) => u.id);
@@ -779,7 +780,7 @@ export function approveRentPayment(id, b, req, { auto = false } = {}) {
   const direct = !!b.direct_to_owner;
   const acc = direct ? null : assertTreasury(int(b.account_id));
   const channel = String(b.verified_channel || '').trim().slice(0, 80);
-  if (!channel) throw bad('Say where you verified the payment (bank portal, Easypaisa, JazzCash, …)');
+  if (!channel) throw bad(`Say where you verified the payment (${verifyChannelsHint(currentRegion().config)})`);
   const amount = int(b.amount) || p.amount;
   if (amount <= 0) throw bad('Enter the amount received');
   const date = isDate(b.received_date) ? b.received_date : p.paid_date;

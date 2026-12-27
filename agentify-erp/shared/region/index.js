@@ -11,6 +11,7 @@ export { createMoney, createUnits, createPhone, createFormat, createT, direction
 export { sdlt, dldFees, closingCosts, monthlyExtras, bands } from './purchaseCosts.js';
 export { effective, bracketTax } from './rules.js';
 export { roundHalfAway } from './money.js';
+export { ALL_PAYMENT_METHODS, ONLINE_METHODS, PK_WALLETS, paymentMethodsFor, otherOnlineLabel, payByHint, verifyChannelsHint } from './payments.js';
 
 /** The default configuration is Pakistan, byte-for-byte what the app did before regions existed. */
 export const PK_DEFAULTS = Object.freeze({
@@ -44,6 +45,8 @@ export function buildRegion(cfg = {}) {
     dir: direction(c.language || c.locale),
     /** Name of the national ID in this country (CNIC, SSN, Emirates ID, ...), without the "(last 4 shown)" suffix. */
     idLabel: String(c.identity?.national_id?.label || 'CNIC').replace(/\s*\(.*\)\s*$/, ''),
+    /** Name of the ID asked of employees (Canada: SIN for payroll), falling back to the client ID name. */
+    staffIdLabel: String(c.identity?.employee_id?.label || c.identity?.national_id?.label || 'CNIC').replace(/\s*\(.*\)\s*$/, ''),
     /** True for Pakistan, where the CNIC is stored on the contact itself. */
     isPK: (c.region || 'PK') === 'PK',
     /** Rewrites generic English labels with this country's own words ("Customers" -> "Clients"). Pakistan has no terms, so text is returned unchanged. */

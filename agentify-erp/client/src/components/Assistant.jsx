@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Icon from './Icon.jsx';
 import { api, downloadPost } from '../api.js';
 import { useAuth, useToast } from '../context.jsx';
-import { date, money } from '../format.js';
+import { date, money, payMethods } from '../format.js';
 import BackLayer from './BackLayer.jsx';
 import { ASK_ACTIONS, startValues, orderForRole } from '../../../shared/help/askActions.js';
 import PropertyPicker from './PropertyPicker.jsx';
@@ -236,7 +236,7 @@ function ActionCard({ action, onDone }) {
           {f.type === 'slot' ? <SlotPicker kind={v.kind} value={v[f.key] || ''} onChange={(t) => setV({ ...v, [f.key]: t })} compact />
             : f.type === 'lease' ? <LeasePicker value={v[f.key]} onChange={(id) => setV({ ...v, [f.key]: id })} />
             : f.type === 'property' ? <PropertyPicker value={v[f.key] || null} onChange={(id) => setV({ ...v, [f.key]: id || '' })} />
-            : f.type === 'select' ? <select value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value, ...(f.key === 'kind' && a.fields.some((x) => x.type === 'slot') ? { starts_at: '' } : {}) })} style={{ display: 'block', width: '100%' }}>{f.options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            : f.type === 'select' ? <select value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value, ...(f.key === 'kind' && a.fields.some((x) => x.type === 'slot') ? { starts_at: '' } : {}) })} style={{ display: 'block', width: '100%' }}>{(f.key === 'method' ? f.options.filter(([k]) => payMethods().includes(k)) : f.options).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             : f.type === 'role'
             ? <select value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value ? Number(e.target.value) : '' })} style={{ display: 'block', width: '100%' }}><option value="">Choose a role</option>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
             : <input type={f.type === 'email' ? 'email' : f.type === 'date' ? 'date' : f.type === 'datetime' ? 'datetime-local' : f.type === 'number' ? 'number' : 'text'} maxLength={f.max || 200} value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} style={{ display: 'block', width: '100%' }} />}

@@ -242,7 +242,7 @@ export function PaymentMethods() {
           <button className="btn sm primary" disabled={linking} onClick={() => linkAll(t)}>{linking ? 'Adding…' : 'Add to the books'}</button>
         </div>
       )}
-      fields={[{ name: 'value', label: 'Method name', required: true, placeholder: 'e.g. Meezan Bank — Main account' }, { name: 'kind', label: 'Type', type: 'select', options: PM_KINDS, allowEmpty: false }, { name: 'sort_order', label: 'Order', type: 'number' },
+      fields={[{ name: 'value', label: 'Method name', required: true, placeholder: getRegion().isPK ? 'e.g. Meezan Bank — Main account' : getRegion().config.region === 'CA' ? 'e.g. RBC — Business chequing' : 'e.g. Main bank account' }, { name: 'kind', label: 'Type', type: 'select', options: PM_KINDS, allowEmpty: false }, { name: 'sort_order', label: 'Order', type: 'number' },
         { name: 'bank_name', label: 'Bank name', showIf: bank }, { name: 'account_title', label: 'Account title', showIf: acct }, { name: 'account_number', label: 'Account number', showIf: bank }, { name: 'iban', label: 'IBAN', showIf: bank },
         { name: 'branch', label: 'Branch / branch code', showIf: bank }, { name: 'swift', label: 'SWIFT / BIC (optional)', showIf: bank }, { name: 'wallet_number', label: 'Wallet / mobile number', showIf: (f) => f.kind === 'Wallet' },
         { name: 'account_choice', label: 'Account in the books', type: 'select', allowEmpty: false, showIf: acct, full: true, hint: 'This is the account you pick under “Paid from” and “Deposit to” on payments and vouchers.',

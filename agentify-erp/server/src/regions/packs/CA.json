@@ -2,7 +2,7 @@
   "code": "CA",
   "name": "Canada",
   "status": "active",
-  "version": 4,
+  "version": 5,
   "locale": "en-CA",
   "language": "en",
   "languages": [ "en", "fr" ],
@@ -33,9 +33,13 @@
   },
   "identity": {
     "national_id": {
-      "label": "SIN (last 4 shown)",
-      "pattern": "^\\d{3}-?\\d{3}-?\\d{3}$",
-      "encrypted": true
+      "label": "Photo ID (last 4 shown)",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9 -]{3,24}$",
+      "encrypted": true,
+      "note": "Driver's licence, passport or provincial photo ID number. Do not ask clients for a SIN: it is only needed for payroll and tax slips."
+    },
+    "employee_id": {
+      "label": "SIN"
     }
   },
   "flags": {
@@ -45,8 +49,28 @@
     "templates": true
   },
   "rules": [],
+  "payment_methods": [ "Interac e-Transfer", "Bank Transfer", "Cheque", "Cash", "Online Transfer", "Other" ],
   "notes": "Phase 1 manifest only. Quebec requires French: fr-CA arrives with the translation phase.",
   "ext_fields": [
+    {
+      "entity": "contact",
+      "key": "id_type",
+      "label": "Photo ID type",
+      "type": "select",
+      "options": [ "Driver's licence", "Passport", "Provincial photo ID card", "Permanent resident card", "Other government photo ID" ]
+    },
+    {
+      "entity": "contact",
+      "key": "id_expiry",
+      "label": "Photo ID expiry date",
+      "type": "date"
+    },
+    {
+      "entity": "contact",
+      "key": "id_verified_on",
+      "label": "ID verified on",
+      "type": "date"
+    },
     {
       "entity": "contact",
       "key": "residency_province",

@@ -8,18 +8,16 @@ import { DocumentsPanel } from '../components/Uploaders.jsx';
 import { PORTIONS } from '../../../shared/rentPortions.js';
 import { api, download, isQueued } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast } from '../context.jsx';
-import { date, money, cur, getRegion } from '../format.js';
+import { date, money, cur, getRegion, payMethods, verifyChannels, verifyChannelFor, ONLINE_METHODS } from '../format.js';
 import DeleteLinksDialog, { checkThenDelete } from '../components/DeleteLinks.jsx';
 import AgreementPanel from '../components/AgreementPanel.jsx';
 
 /** Rent collection for agencies: leases, rent charges, the tenant ledger, payments to verify and reminders. */
 const FREQ = { monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Every 6 months', yearly: 'Yearly' };
-const METHODS = ['Cash', 'Bank Transfer', 'Online Transfer', 'JazzCash', 'Easypaisa', 'Cheque', 'Other'];
-const ONLINE = ['Bank Transfer', 'Online Transfer', 'JazzCash', 'Easypaisa'];
+const ONLINE = ONLINE_METHODS;
 const PAY_TONE = { pending: 'blue', verifying: 'purple', approved: 'green', rejected: 'red', void: 'grey' };
 const PAY_LABEL = { pending: 'In process', verifying: 'Under verification', approved: 'Paid', rejected: 'Declined', void: 'Void' };
 const STATE = { overdue: ['red', 'Overdue'], due: ['amber', 'Due soon'], upcoming: ['grey', 'Upcoming'], in_process: ['blue', 'In process'], verifying: ['purple', 'Under verification'] };
-const CHANNELS = ['Bank portal', 'Easypaisa account', 'JazzCash account', 'Other wallet', 'Cash received', 'Bank statement', 'Other'];
 const todayIso = () => new Date().toLocaleDateString('en-CA');
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const monthName = (m) => (m ? `${MONTH_NAMES[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}` : '');
@@ -431,7 +429,7 @@ function RecordPayment({ lease, charges, onClose, onDone }) {
         <div className="form-grid">
           <Field label={`Amount received (${cur()})`} required hint={`Selected: ${money(total)}. Anything extra is kept as advance rent.`}><input className="input" type="number" min="1" value={f.amount} placeholder={String(total || '')} onChange={set('amount')} /></Field>
           <Field label="Date received"><input className="input" type="date" max={todayIso()} value={f.paid_date} onChange={set('paid_date')} /></Field>
-          <Field label="Method"><select className="input" value={f.method} onChange={set('method')}>{METHODS.map((m) => <option key={m}>{m}</option>)}</select></Field>
+          <Field label="Method"><select className="input" value={f.method} onChange={set('method')}>{payMethods().map((m) => <option key={m}>{m}</option>)}</select></Field>
           <Field label="Where the money went" required><select className="input" value={acct} onChange={set('account_id')}><option value="">Select account…</option>{treasury.map((a) => <option key={a.id} value={a.id}>Received in {a.name}</option>)}
             {ownerLease && <option value="owner">Paid directly to the owner</option>}</select></Field>
           {direct && <div className="muted full" style={{ fontSize: 12.5 }}>The rent is marked paid and the tenant gets a receipt, but nothing goes into your accounts. Any management fee is still charged to the owner.</div>}
@@ -599,7 +597,7 @@ function PaymentsTable({ rows, onChanged }) {
   const [reject, setReject] = useState(null);
   const [voiding, setVoiding] = useState(null);
   const canAct = can('payments', 'create');
-  const open = (p) => { setApprove(p); setF({ account_id: String(treasury.find((a) => (p.method === 'Cash' ? a.subtype === 'cash' : ['bank', 'online'].includes(a.subtype)))?.id || ''), verified_channel: p.method === 'Easypaisa' ? 'Easypaisa account' : p.method === 'JazzCash' ? 'JazzCash account' : p.method === 'Cash' ? 'Cash received' : 'Bank portal', verified_ref: p.txn_id || '', amount: String(p.amount), received_date: p.paid_date || todayIso() }); };
+  const open = (p) => { setApprove(p); setF({ account_id: String(treasury.find((a) => (p.method === 'Cash' ? a.subtype === 'cash' : ['bank', 'online'].includes(a.subtype)))?.id || ''), verified_channel: verifyChannelFor(p.method), verified_ref: p.txn_id || '', amount: String(p.amount), received_date: p.paid_date || todayIso() }); };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   if (!rows.length) return <Card><Empty icon="check" title="Nothing here" hint="Payments tenants report from their portal appear here for you to verify." /></Card>;
   return (
@@ -626,7 +624,7 @@ function PaymentsTable({ rows, onChanged }) {
           <div className="stack">
             <div><b>{approve.renter}</b> reports <b>{money(approve.amount)}</b> by {approve.method}{approve.txn_id ? ` (${approve.txn_id})` : ''} for {approve.lease_no}. Check the bank portal or the wallet first.</div>
             <div className="form-grid">
-              <Field label="Verified on" required><select className="input" value={f.verified_channel} onChange={set('verified_channel')}>{CHANNELS.map((c) => <option key={c}>{c}</option>)}</select></Field>
+              <Field label="Verified on" required><select className="input" value={f.verified_channel} onChange={set('verified_channel')}>{verifyChannels().map((c) => <option key={c}>{c}</option>)}</select></Field>
               <Field label="Reference seen"><input className="input" value={f.verified_ref} onChange={set('verified_ref')} /></Field>
               <Field label={`Amount received (${cur()})`} required><input className="input" type="number" min="1" value={f.amount} onChange={set('amount')} /></Field>
               <Field label="Date received"><input className="input" type="date" max={todayIso()} value={f.received_date} onChange={set('received_date')} /></Field>

@@ -3,14 +3,15 @@ import { Card, Empty, Field, KV, Loading, Modal, StatusBadge, Tabs } from '../co
 import { OnlinePayBanner, PayTo } from '../components/PayNow.jsx';
 import { api, download } from '../api.js';
 import { useFetch, useToast } from '../context.jsx';
-import { date, money } from '../format.js';
+import { date, money, payMethods, payMethodLabel, isWallet, bankExample, ONLINE_METHODS } from '../format.js';
 
 /** The tenant's rent: what is due, the full statement, payments with their status and receipts, and Pay rent. */
 const STATE = { overdue: ['red', 'Overdue'], due: ['amber', 'Due soon'], upcoming: ['grey', 'Upcoming'], in_process: ['blue', 'In process'], verifying: ['purple', 'Under verification'] };
 const PAY = { pending: ['blue', 'In process'], verifying: ['purple', 'Under verification'], approved: ['green', 'Paid'], rejected: ['red', 'Declined'] };
 const FREQ = { monthly: 'monthly', quarterly: 'every 3 months', half_yearly: 'every 6 months', yearly: 'yearly' };
-const METHODS = [['Bank Transfer', 'Bank transfer'], ['Easypaisa', 'Easypaisa'], ['JazzCash', 'JazzCash'], ['Online Transfer', 'Other wallet / app'], ['Cheque', 'Cheque'], ['Cash', 'Cash at office']];
-const ONLINE = ['Bank Transfer', 'Online Transfer', 'JazzCash', 'Easypaisa'];
+const PORTAL_ORDER = ['Interac e-Transfer', 'Bank Transfer', 'Easypaisa', 'JazzCash', 'Online Transfer', 'Cheque', 'Cash'];
+const methodsList = () => PORTAL_ORDER.filter((m) => payMethods().includes(m)).map((m) => [m, payMethodLabel(m, { office: true })]);
+const ONLINE = ONLINE_METHODS;
 
 export default function PortalRent() {
   const toast = useToast();
@@ -74,7 +75,7 @@ function PayRent({ lease, gateways, onClose, onDone }) {
     try {
       const fd = new FormData();
       Object.entries({ ...f, amount: f.amount || total, lease_id: lease.id, charge_ids: sel.join(',') }).forEach(([k, v]) => v !== '' && v !== 0 && fd.append(k, v));
-      if (!f.bank && ['Easypaisa', 'JazzCash'].includes(f.method)) fd.set('bank', f.method);
+      if (!f.bank && isWallet(f.method)) fd.set('bank', f.method);
       if (slip) fd.append('slip', slip);
       const r = await api.upload('/api/portal/rent/payments', fd);
       setDone(r); onDone?.();
@@ -106,14 +107,14 @@ function PayRent({ lease, gateways, onClose, onDone }) {
         </div>}
         <div>
           <div className="section-title">{gateways?.length ? 'Or pay by bank / wallet and report it' : '2. Pay by bank or wallet'}</div>
-          <Field label="How did you pay?"><select className="input" value={f.method} onChange={set('method')}>{METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+          <Field label="How did you pay?"><select className="input" value={f.method} onChange={set('method')}>{methodsList().map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
           <PayTo method={f.method} />
         </div>
         <div className="form-grid">
           <Field label="Amount paid" hint={`Leave empty for ${money(total)}`}><input className="input" type="number" min="1" value={f.amount} onChange={set('amount')} placeholder={String(total)} /></Field>
           <Field label="Date paid"><input className="input" type="date" value={f.paid_date} max={new Date().toLocaleDateString('en-CA')} onChange={set('paid_date')} /></Field>
           {online && <Field label="Transaction ID" required><input className="input" value={f.txn_id} onChange={set('txn_id')} /></Field>}
-          {(online || f.method === 'Cheque') && <Field label="Bank / wallet you paid from" required={!['Easypaisa', 'JazzCash'].includes(f.method)}><input className="input" value={f.bank} onChange={set('bank')} placeholder={['Easypaisa', 'JazzCash'].includes(f.method) ? f.method : 'HBL, Meezan…'} /></Field>}
+          {(online || f.method === 'Cheque') && <Field label="Bank / wallet you paid from" required={!isWallet(f.method)}><input className="input" value={f.bank} onChange={set('bank')} placeholder={isWallet(f.method) ? f.method : bankExample()} /></Field>}
           {f.method === 'Cheque' && <Field label="Cheque no." required><input className="input" value={f.cheque_no} onChange={set('cheque_no')} /></Field>}
           <Field label="Proof (slip or screenshot)" className="full"><input type="file" accept="image/*,.pdf" onChange={(e) => setSlip(e.target.files?.[0] || null)} /></Field>
           <Field label="Note (optional)" className="full"><input className="input" value={f.note} onChange={set('note')} /></Field>

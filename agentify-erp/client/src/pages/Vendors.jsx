@@ -12,7 +12,7 @@ import { ExpensePreview } from '../components/VoucherPreview.jsx';
 import { useAuth, useFetch, useLookups, useMeta, useToast, useUndoDelete } from '../context.jsx';
 import { date, money, todayPK, getRegion } from '../format.js';
 import { DocFooter, DocHeader } from '../components/DocBrand.jsx';
-import { WA, useSharePdf, waLink, waNumber } from '../components/WhatsApp.jsx';
+import { WA, useSharePdf, waHello, waLink, waNumber } from '../components/WhatsApp.jsx';
 import { Modal } from '../components/ui.jsx';
 
 const vendorFields = () => [
@@ -82,7 +82,7 @@ export function VendorDetail() {
         onClose={() => setPaying(false)} onSave={async (f) => { await api.post(`/api/accounting/vendors/${v.id}/pay`, f); toast('Payment recorded', 'ok'); setPaying(false); reload(); }} />}
       {access && (
         <Modal title="Vendor portal login" size="sm" onClose={() => setAccess(null)} footer={<><button className="btn" onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}/vendor/login\nLogin: ${access.login}\nPassword: ${access.password}`); toast('Copied', 'ok'); }}>Copy</button>
-          {v.phone && <a className="btn success" target="_blank" rel="noreferrer" href={waLink(v.phone, `Assalam o Alaikum ${v.name}, your vendor portal is ready.\n\nLink: ${window.location.origin}/vendor/login\nLogin: ${access.login}\nPassword: ${access.password}\n\nPlease change the password after signing in.`)}><Icon name="whatsapp" size={14} />Send on WhatsApp</a>}
+          {v.phone && <a className="btn success" target="_blank" rel="noreferrer" href={waLink(v.phone, `${waHello(v.name)}, your vendor portal is ready.\n\nLink: ${window.location.origin}/vendor/login\nLogin: ${access.login}\nPassword: ${access.password}\n\nPlease change the password after signing in.`)}><Icon name="whatsapp" size={14} />Send on WhatsApp</a>}
           <button className="btn primary" onClick={() => setAccess(null)}>Done</button></>}>
           <div className="stack"><div className="alert warn">Shown only once — note it down or send it now.</div>
             <KV items={[['Sign in at', `${window.location.origin}/vendor/login`], ['Login', access.login], ['Password', <b className="mono">{access.password}</b>]]} /></div>

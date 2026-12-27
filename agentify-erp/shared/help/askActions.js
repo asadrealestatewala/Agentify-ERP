@@ -79,7 +79,7 @@ export const ASK_ACTIONS = {
     fields: [
       { key: 'lease_id', label: 'Lease', type: 'lease', required: true },
       { key: 'amount', label: 'Amount received', type: 'number', required: true },
-      { key: 'method', label: 'Paid by', type: 'select', options: [['Cash', 'Cash'], ['Bank Transfer', 'Bank transfer'], ['Online Transfer', 'Online transfer'], ['JazzCash', 'JazzCash'], ['Easypaisa', 'Easypaisa'], ['Cheque', 'Cheque'], ['Other', 'Other']], required: true, default: 'Cash' },
+      { key: 'method', label: 'Paid by', type: 'select', options: [['Cash', 'Cash'], ['Bank Transfer', 'Bank transfer'], ['Online Transfer', 'Online transfer'], ['JazzCash', 'JazzCash'], ['Easypaisa', 'Easypaisa'], ['Interac e-Transfer', 'Interac e-Transfer'], ['Cheque', 'Cheque'], ['Other', 'Other']], required: true, default: 'Cash' },
       { key: 'paid_date', label: 'Date received', type: 'date' },
       { key: 'txn_id', label: 'Transaction ID', max: 80, when: (v) => !['Cash', 'Cheque', 'Other'].includes(v.method) },
       { key: 'bank', label: 'Bank or channel', max: 80, when: (v) => !['Cash', 'Other'].includes(v.method) },

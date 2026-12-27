@@ -13,6 +13,7 @@
  *     passed to the seller (2690).
  * Every step is a balanced journal; every step can be reversed by a reversal journal, and is written to the audit log.
  */
+import { ONLINE_METHODS } from '../../../shared/region/payments.js';
 import { get, all, run, tx, nextNo, getSetting } from '../db.js';
 import { now, today, bad, notFound, forbidden, int, moneyText, jparse } from '../util.js';
 import { postJournal, reverseJournal, assertTreasury, assertFunds } from './accounting.js';
@@ -47,7 +48,7 @@ export const CHARGE_TYPES = [
 ];
 export const DEAL_STATUS = ['token', 'bayana', 'closed', 'cancelled'];
 const ENTRY_LABEL = { token: 'Token received', bayana: 'Bayana received', refund: 'Refunded to buyer', kept: 'Deduction kept', to_seller: 'Passed to seller', seller_payout: 'Paid to seller', charge_paid: 'Charge paid on' };
-const ONLINE = ['Bank Transfer', 'Online Transfer', 'JazzCash', 'Easypaisa'];
+const ONLINE = ONLINE_METHODS;
 
 function checkMoney(inp, { needAccount = true } = {}) {
   const amount = int(inp.amount);
