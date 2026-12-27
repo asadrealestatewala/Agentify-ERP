@@ -1,3 +1,4 @@
+import { ALL_PAYMENT_METHODS, ONLINE_METHODS } from '../../../shared/region/payments.js';
 import { get, all, run, tx, nextNo } from '../db.js';
 import { now, today, bad, int, moneyText, curCode } from '../util.js';
 import { postJournal, reverseJournal, assertTreasury, assertFunds } from './accounting.js';
@@ -5,8 +6,9 @@ import { audit, activity, notify } from '../audit.js';
 
 export const PAYMENT_TYPES = ['Booking Payment', 'Advance Payment', 'Installment', 'Balloon Payment', 'Down Payment',
   'Partial Payment', 'Full Payment', 'Refund', 'Adjustment', 'Other'];
-export const PAYMENT_METHODS = ['Cash', 'Bank Transfer', 'Online Transfer', 'JazzCash', 'Easypaisa', 'Cheque', 'Other'];
-const ONLINE = ['Bank Transfer', 'Online Transfer', 'JazzCash', 'Easypaisa'];
+// Every method ever offered stays valid (stored receipts use them); what a workspace is offered follows its region.
+export const PAYMENT_METHODS = ALL_PAYMENT_METHODS;
+const ONLINE = ONLINE_METHODS;
 
 const instStatus = (paid, amount) => (paid >= amount ? 'paid' : paid > 0 ? 'partial' : 'pending');
 

@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.194', date: '2026-12-27', title: 'Canadian workspaces: Interac e-Transfer, photo ID and +1 phone numbers',
+    items: [
+      { text: 'Canadian workspaces are offered Interac e-Transfer, bank transfer, cheque and cash for receipts, rent and client portal payments. Easypaisa and JazzCash are no longer offered outside Pakistan; past receipts keep their method.', where: 'Receipts, Rentals and the client portal', guide: 'canada-workspace-basics' },
+      { text: 'Canadian clients are asked for a photo ID (driver\'s licence, passport or provincial ID) with its type, expiry date and the date you checked it, instead of a SIN. Employee records keep the SIN for payroll.', where: 'Client > Canada details; HRM > Employees', guide: 'canada-workspace-basics' },
+      { text: 'Phone numbers saved the Canadian way (416 555 0100) open the right WhatsApp chat and get reminders, and WhatsApp messages outside Pakistan start with "Hi" and end with "Thank you."', where: 'WhatsApp buttons and rent reminders', guide: 'canada-workspace-basics' },
+    ],
+  },
+  {
     version: 'v1.193', date: '2026-12-21', title: 'Field sales: visit log and automatic commission for field agents',
     items: [
       { text: 'Two new console roles, Field Sales Agent and Deployment Agent, open on "My field sales": log an office visit in a few taps (outcome, plan they fit, follow-up date, who you visited with), see follow-ups due, the workspaces you closed or set up, and your earnings line by line. Works in the phone app at agentifyerp.co/platform.', where: 'Console > Field sales > My field sales', audience: 'platform' },

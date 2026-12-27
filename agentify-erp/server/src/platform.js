@@ -13,7 +13,7 @@ import { initPlans } from './services/plansStore.js';
 import { PLAN_SETTINGS, PLANS, PRODUCT_CHOICES } from './services/plans.js';
 import crypto from 'node:crypto';
 import { seedRegionDemo } from './regions/demo.js';
-import { syncRegionLookups } from './regions/lookups.js';
+import { syncRegionLookups, syncRegionPaymentMethods } from './regions/lookups.js';
 import { initRegions, REGION_COLUMNS, selectableRegions } from './regions/index.js';
 
 export const PLATFORM_DB_FILE = process.env.ERP_PLATFORM_DB || path.join(DATA_DIR, 'platform.db');
@@ -487,6 +487,7 @@ export function createTenant({ slug, name, adminName, adminEmail, adminPassword,
       bootstrap({ companyName: tenant.name, adminName, adminEmail: email, adminPassword, currency: tenant.currency });
       upgradePermissions();
       syncRegionLookups();
+      syncRegionPaymentMethods();
       ensureSite({ withPosts: demo });
       if (freeSite) setSetting('site_offline', '1'); // offline until the owner confirms their email and publishes
       if (demo) { if (region === 'PK') seedDemo(); else seedRegionDemo(); }

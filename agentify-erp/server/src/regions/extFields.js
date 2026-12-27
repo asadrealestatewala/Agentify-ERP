@@ -14,6 +14,7 @@ export function fieldDefs(entity) {
 function clean(def, v) {
   if (v === undefined || v === null || v === '') return null;
   if (def.type === 'number' || def.type === 'money') { const n = Number(v); if (!Number.isInteger(n) || n < 0) throw bad(`${def.label} must be a whole non-negative number`); return String(n); }
+  if (def.type === 'date') { const t = String(v).trim(); if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || Number.isNaN(Date.parse(`${t}T00:00:00Z`))) throw bad(`${def.label} must be a date (YYYY-MM-DD)`); return t; }
   if (def.type === 'select') { if (!def.options.includes(v)) throw bad(`${def.label}: choose one of the listed values`); return String(v); }
   const t = String(v).trim();
   if (t.length > 200) throw bad(`${def.label} is too long`);

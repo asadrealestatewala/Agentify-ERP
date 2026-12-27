@@ -577,6 +577,28 @@ export const GUIDES = {
       'The hand-over reuses the one-time code of Google sign-in (oauth_login_codes, 2 minutes, once) to <workspace>/login?sso=. Wrong passwords count towards each workspace account\'s own lock; locked accounts are skipped.',
       'Closed workspace databases are never opened; only a count of closed workspaces whose owner email matches is shown, to a person who already proved who they are.'],
   },
+  'canada-workspace-basics': {
+    title: 'Canadian workspaces: Interac payments, photo ID and +1 phone numbers', since: 'v1.194', module: 'Settings',
+    who: 'Workspaces set to Canada. Pakistan workspaces keep Easypaisa, JazzCash, CNIC and their usual messages.',
+    keywords: ['canada', 'canadian', 'ontario', 'toronto', 'interac', 'e-transfer', 'etransfer', 'photo id', 'drivers licence', 'driver\'s license', 'passport', 'sin', 'fintrac id', '+1', 'whatsapp canada'],
+    steps: [
+      'Payment methods offer Interac e-Transfer first, then bank transfer, cheque and cash. Easypaisa and JazzCash are not offered in Canada.',
+      'Record an Interac e-Transfer like any online payment: enter the reference number and the bank it came from (for example RBC or TD).',
+      'Open a client and use the Canada details card: choose the photo ID type (driver\'s licence, passport, provincial photo ID), enter the ID number, its expiry date and the date you checked it.',
+      'The ID number is stored encrypted and only the last 4 characters are shown. Do not ask clients for a SIN; the SIN field is only on employee records for payroll.',
+      'Save phone numbers the Canadian way (416 555 0100); WhatsApp links and reminders add +1 for you.',
+      'WhatsApp messages you send from the app start with "Hi" and end with "Thank you."',
+    ],
+    limits: ['Sales tax (HST, GST, PST, QST) is not added to invoices or commissions yet.',
+      'The ID fields help you keep a record of the check; they do not replace your brokerage\'s own anti-money-laundering (FINTRAC) program.'],
+    faq: [
+      { q: 'Where do I add our Interac e-Transfer email for clients?', a: 'Settings > Payment methods: open Interac e-Transfer and write the email clients should send to, and any reference to include, in "Instructions for the payer".' },
+      { q: 'Old receipts show Easypaisa or JazzCash. Are they lost?', a: 'No. Past receipts keep the method they were recorded with; only the choices for new payments changed.' },
+    ],
+    internal: ['Pack field payment_methods (server/src/regions/packs/CA.json v5) drives what is offered; shared/region/payments.js. Server still accepts every method ever offered.',
+      'One-time sync syncRegionPaymentMethods (setting region_payment_methods_v1:<region>) removes unused wallets and clears the sample Meezan bank details for non-PK workspaces.',
+      'identity.employee_id.label = SIN -> staffIdLabel in HR. Contact ext fields id_type, id_expiry, id_verified_on (new ext field type "date").'],
+  },
   'weekly-progress-email': {
     title: 'Weekly progress email for managers and the team', since: 'v1.191', module: 'Settings',
     who: 'Everyone with a staff login. Managers (the full administrators and roles that approve leads) get the team summary; everyone else gets their own week.',

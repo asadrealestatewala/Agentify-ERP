@@ -1,8 +1,11 @@
+import { ONLINE_METHODS, verifyChannelsHint } from '../../../shared/region/payments.js';
 import crypto from 'node:crypto';
 import { all, get, getSetting, run, setSetting, tx } from '../db.js';
 import { bad, int, jparse, notFound, now, today, moneyText } from '../util.js';
 import { audit, notify, notifyPerm } from '../audit.js';
 import { PAYMENT_METHODS, receivePayment } from './payments.js';
+import { currentRegion } from '../regions/runtime.js';
+import { toE164 } from './phone.js';
 
 /**
  * Customer payments, from "I have paid" to a receipt.
@@ -16,17 +19,23 @@ import { PAYMENT_METHODS, receivePayment } from './payments.js';
  */
 
 export const OPEN = ['pending', 'verifying'];
-const ONLINE = ['Bank Transfer', 'Online Transfer', 'JazzCash', 'Easypaisa'];
+const ONLINE = ONLINE_METHODS;
 export const claimRef = (id) => `CLM-${String(id).padStart(5, '0')}`;
 export const normTxn = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const pkr = (n) => `${moneyText(Math.round(Number(n || 0)))}`;
 const customerUsers = (contactId) => all('SELECT id FROM users WHERE contact_id=? AND active=1', contactId).map((u) => u.id);
 
-/** The company WhatsApp number in international form (0300… → 92300…). */
+/** The company WhatsApp number in international digits, read the way people write numbers in the workspace's country
+ * (0300… → 92300… in Pakistan, 416 555 0100 → 14165550100 in Canada). */
 export function companyWhatsApp() {
   const c = jparse(getSetting('site_config'), {}).contact || {};
-  let n = String(c.whatsapp || c.phone || getSetting('company_phone', '')).replace(/[^\d]/g, '');
-  if (n.startsWith('00')) n = n.slice(2); else if (n.startsWith('0')) n = `92${n.slice(1)}`;
+  const raw = String(c.whatsapp || c.phone || getSetting('company_phone', '')).trim();
+  if (!raw) return null;
+  const intl = toE164(raw.replace(/^00/, '+'));
+  if (intl) return intl.slice(1);
+  let n = raw.replace(/[^\d]/g, '');
+  if (n.startsWith('00')) n = n.slice(2);
+  else if (n.startsWith('0') && currentRegion().config.region === 'PK') n = `92${n.slice(1)}`; // Pakistani landlines, as before
   return n || null;
 }
 function waUrl(c) {
@@ -153,7 +162,7 @@ export function approveClaim(id, body, req, { auto = false } = {}) {
   if (!OPEN.includes(c.status)) throw bad('This payment was already decided');
   if (!body.account_id) throw bad('Choose the account the money was deposited to');
   const channel = String(body.verified_channel || '').trim();
-  if (!channel) throw bad('Say where you verified the payment (bank portal, Easypaisa, JazzCash, …)');
+  if (!channel) throw bad(`Say where you verified the payment (${verifyChannelsHint(currentRegion().config)})`);
   const amount = int(body.amount) || c.amount;
   if (amount <= 0) throw bad('Enter the amount received');
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.received_date || '')) ? body.received_date : c.paid_date;

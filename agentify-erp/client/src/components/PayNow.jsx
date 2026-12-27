@@ -3,10 +3,12 @@ import { useSearchParams } from 'react-router-dom';
 import { Card, Empty, Field, KV, Modal, StatusBadge } from './ui.jsx';
 import { api } from '../api.js';
 import { useFetch, useToast } from '../context.jsx';
-import { date, money, cur } from '../format.js';
+import { date, money, cur, payMethods, payMethodLabel, payHint, isWallet, bankExample, ONLINE_METHODS } from '../format.js';
 
-const METHODS = [['Bank Transfer', '🏦 Bank transfer'], ['Easypaisa', 'Easypaisa'], ['JazzCash', 'JazzCash'], ['Online Transfer', 'Other wallet / app'], ['Cheque', 'Cheque'], ['Cash', 'Cash at office']];
-const ONLINE = ['Bank Transfer', 'Online Transfer', 'JazzCash', 'Easypaisa'];
+// What a customer can choose, in the order that fits the workspace's country (Pakistan: bank, wallets; Canada: Interac first).
+const PORTAL_ORDER = ['Interac e-Transfer', 'Bank Transfer', 'Easypaisa', 'JazzCash', 'Online Transfer', 'Cheque', 'Cash'];
+const methodsList = () => PORTAL_ORDER.filter((m) => payMethods().includes(m)).map((m) => [m, m === 'Bank Transfer' ? '🏦 Bank transfer' : payMethodLabel(m, { office: true })]);
+const ONLINE = ONLINE_METHODS;
 
 export const STATE = {
   overdue: ['red', 'Overdue'], due: ['amber', 'Due soon'], upcoming: ['grey', 'Upcoming'], in_process: ['blue', 'In process'], verifying: ['purple', 'Under verification'],
@@ -68,7 +70,7 @@ export function DuesCard({ refreshKey, onPay }) {
   if (!data) return null;
   if (!data.length) return <Card title="Payments due"><Empty icon="check" title="You are all paid up" hint="Nothing is due right now." /></Card>;
   return (
-    <Card title="Payments due" flush actions={<span className="muted" style={{ fontSize: 12 }}>Pay by bank, Easypaisa, JazzCash or any wallet, then send us the proof</span>}>
+    <Card title="Payments due" flush actions={<span className="muted" style={{ fontSize: 12 }}>{payHint()}</span>}>
       <table className="t"><thead><tr><th>Due date</th><th>Plan</th><th>Payment</th><th className="num">Amount</th><th>Status</th><th /></tr></thead>
         <tbody>{data.map((d) => (
           <tr key={d.id} style={d.state === 'overdue' ? { background: 'var(--red-bg)' } : undefined}>
@@ -116,7 +118,7 @@ export function PayNowModal({ onClose, onDone, presetIds }) {
     try {
       const fd = new FormData();
       Object.entries({ ...f, amount: f.amount || total, installment_ids: sel.join(',') }).forEach(([k, v]) => v !== '' && v !== 0 && fd.append(k, v));
-      if (!f.bank && ['Easypaisa', 'JazzCash'].includes(f.method)) fd.set('bank', f.method);
+      if (!f.bank && isWallet(f.method)) fd.set('bank', f.method);
       if (slip) fd.append('slip', slip);
       const r = await api.upload('/api/portal/payment-claims', fd);
       setDone({ ...r, amount: Number(f.amount || total) }); onDone?.();
@@ -155,7 +157,7 @@ export function PayNowModal({ onClose, onDone, presetIds }) {
                 <button type="button" key={g.id} className="btn primary" disabled={busy || !chosen.length} onClick={() => payOnline(g)}>Pay {chosen.length ? money(total) : ''} online with {g.label}{g.test_mode ? ' (test)' : ''}</button>))}</div>
               <div className="muted" style={{ fontSize: 12 }}>You will be taken to a secure payment page. Your receipt appears here automatically once the payment is confirmed. Or pay by bank / wallet below and report it.</div>
             </div>)}
-          <div className="row wrap" style={{ gap: 6, marginBottom: 10 }}>{METHODS.map(([v, l]) => <button type="button" key={v} className={`btn sm ${f.method === v ? 'primary' : ''}`} onClick={() => setF({ ...f, method: v })}>{l}</button>)}</div>
+          <div className="row wrap" style={{ gap: 6, marginBottom: 10 }}>{methodsList().map(([v, l]) => <button type="button" key={v} className={`btn sm ${f.method === v ? 'primary' : ''}`} onClick={() => setF({ ...f, method: v })}>{l}</button>)}</div>
           {f.method === 'Cash' ? <div className="muted">Pay at our office and ask for your receipt — no need to report it here.</div> : <PayTo method={f.method} />}
         </div>
         <div>
@@ -163,7 +165,7 @@ export function PayNowModal({ onClose, onDone, presetIds }) {
           <form className="form-grid" onSubmit={submit}>
             <Field label={`Amount paid (${cur()})`} required hint={chosen.length ? `Selected: ${money(total)}` : ''}><input className="input" type="number" min="1" value={f.amount} onChange={set('amount')} placeholder={total ? String(total) : ''} /></Field>
             <Field label="Date paid" required><input className="input" type="date" max={new Date().toLocaleDateString('en-CA')} value={f.paid_date} onChange={set('paid_date')} /></Field>
-            {(online || f.method === 'Cheque') && <Field label={f.method === 'Cheque' ? 'Bank' : 'Bank / channel you paid from'} required><input className="input" value={f.bank} onChange={set('bank')} placeholder={['Easypaisa', 'JazzCash'].includes(f.method) ? f.method : 'e.g. HBL, Meezan'} /></Field>}
+            {(online || f.method === 'Cheque') && <Field label={f.method === 'Cheque' ? 'Bank' : 'Bank / channel you paid from'} required><input className="input" value={f.bank} onChange={set('bank')} placeholder={isWallet(f.method) ? f.method : bankExample()} /></Field>}
             {online && <Field label="Transaction ID" required hint="From your bank / wallet receipt"><input className="input" value={f.txn_id} onChange={set('txn_id')} /></Field>}
             {f.method === 'Cheque' && <Field label="Cheque number" required><input className="input" value={f.cheque_no} onChange={set('cheque_no')} /></Field>}
             <Field label="Payment slip / screenshot (optional — you can also send it on WhatsApp next)" className="full"><input type="file" accept="image/*,.pdf" onChange={(e) => setSlip(e.target.files?.[0] || null)} /></Field>

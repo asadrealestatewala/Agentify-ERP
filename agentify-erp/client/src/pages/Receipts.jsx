@@ -12,10 +12,10 @@ import CustomerPicker from '../components/CustomerPicker.jsx';
 import { DraftNotice, useFormDraft } from '../components/Drafts.jsx';
 import { ReceiptPreview } from '../components/VoucherPreview.jsx';
 import { useAuth, useFetch, useLookups, useMeta, useToast } from '../context.jsx';
-import { date, money, todayPK, getRegion } from '../format.js';
+import { date, money, todayPK, getRegion, payMethods, isWallet, bankExample, ONLINE_METHODS } from '../format.js';
 
 export const PAY_TYPES = ['Booking Payment', 'Advance Payment', 'Installment', 'Balloon Payment', 'Down Payment', 'Partial Payment', 'Full Payment', 'Refund', 'Adjustment', 'Other'];
-export const ONLINE = ['Bank Transfer', 'Online Transfer', 'JazzCash', 'Easypaisa'];
+export const ONLINE = ONLINE_METHODS;
 export const emptyPayment = { payment_type: 'Installment', method: 'Cash', date: todayPK(), amount: '', account_id: '', reference_no: '', cheque_no: '', bank: '', txn_id: '', sender: '', notes: '' };
 
 /** Method-specific payment fields shared by the receipt voucher and the sale booking collection. */
@@ -24,14 +24,14 @@ export function PaymentFields({ p, set, treasury, hideAmount }) {
   const online = ONLINE.includes(p.method);
   // A bank / wallet payment method linked to its own books account picks that account.
   const linkedAcc = (m) => { const id = (L.payment_method || []).find((x) => x.value === m)?.meta?.account_id; return treasury.some((a) => a.id === Number(id)) ? Number(id) : null; };
-  const defaultAcc = (m) => linkedAcc(m) || treasury.find((a) => (m === 'Cash' ? a.subtype === 'cash' : m === 'Cheque' || m === 'Bank Transfer' ? a.subtype === 'bank' : ['JazzCash', 'Easypaisa', 'Online Transfer'].includes(m) ? a.subtype === 'online' : true))?.id;
+  const defaultAcc = (m) => linkedAcc(m) || treasury.find((a) => (m === 'Cash' ? a.subtype === 'cash' : m === 'Cheque' || m === 'Bank Transfer' ? a.subtype === 'bank' : ['JazzCash', 'Easypaisa', 'Online Transfer', 'Interac e-Transfer'].includes(m) ? a.subtype === 'online' : true))?.id;
   useEffect(() => { if (!p.account_id) { const d = defaultAcc(p.method); if (d) set('account_id', d); } /* eslint-disable-next-line */ }, [treasury.length]);
   return (
     <div className="form-grid">
-      <Field label="Payment method" required><Select allowEmpty={false} value={p.method} onChange={(v) => { set('method', v); const d = defaultAcc(v); if (d) set('account_id', d); }} options={list('payment_method').length ? list('payment_method') : ['Cash', 'Bank Transfer', 'Online Transfer', 'JazzCash', 'Easypaisa', 'Cheque', 'Other']} /></Field>
+      <Field label="Payment method" required><Select allowEmpty={false} value={p.method} onChange={(v) => { set('method', v); const d = defaultAcc(v); if (d) set('account_id', d); }} options={list('payment_method').length ? list('payment_method') : payMethods()} /></Field>
       <Field label="Deposit to (cash / bank / till)" required><Select allowEmpty={false} value={p.account_id} onChange={(v) => set('account_id', Number(v))} options={[{ value: '', label: 'Select account…' }, ...treasury.map((a) => ({ value: a.id, label: `${a.name}` }))]} /></Field>
       {online && <><Field label="Transaction ID" required><input className="input" value={p.txn_id} onChange={(e) => set('txn_id', e.target.value)} /></Field>
-        <Field label="Bank / channel" required><input className="input" value={p.bank} onChange={(e) => set('bank', e.target.value)} placeholder={p.method === 'JazzCash' || p.method === 'Easypaisa' ? p.method : 'e.g. HBL'} /></Field>
+        <Field label="Bank / channel" required><input className="input" value={p.bank} onChange={(e) => set('bank', e.target.value)} placeholder={isWallet(p.method) ? p.method : bankExample()} /></Field>
         <Field label="Reference ID"><input className="input" value={p.reference_no} onChange={(e) => set('reference_no', e.target.value)} /></Field>
         <Field label="Sender (name / account)"><input className="input" value={p.sender} onChange={(e) => set('sender', e.target.value)} /></Field></>}
       {p.method === 'Cheque' && <><Field label="Cheque number" required><input className="input" value={p.cheque_no} onChange={(e) => set('cheque_no', e.target.value)} /></Field>

@@ -16,7 +16,9 @@ import { sendPdf } from '../services/pdf.js';
 import { scheduleFor } from '../services/schedule.js';
 import { letterDraft, lettersForSale, letterById, issueLetter, cancelLetter, sendLetterPdf, sendLettersPdf, verifyUrl, assertAllotmentEnabled, listLetters, bulkCandidates, bulkIssue, scansFor } from '../services/allotment.js';
 import { recordDeveloperPayment } from '../services/developerRebates.js';
-import { receivePayment, voidReceipt, customerLedger, ledgerTable, PAYMENT_TYPES, PAYMENT_METHODS } from '../services/payments.js';
+import { receivePayment, voidReceipt, customerLedger, ledgerTable, PAYMENT_TYPES } from '../services/payments.js';
+import { currentRegion } from '../regions/runtime.js';
+import { paymentMethodsFor } from '../../../shared/region/payments.js';
 import { approveCommission, payCommission, cancelCommission, deleteCommission, commissionSettings, saveCommissionSettings } from '../services/commissions.js';
 
 const r = Router();
@@ -268,7 +270,7 @@ r.get('/receipts', can('payments', 'view'), asyncH(async (req, res) => {
   const sum = get(`SELECT COALESCE(SUM(CASE WHEN r.payment_type='Refund' THEN -r.amount ELSE r.amount END),0) v FROM (${RC_BASE} WHERE ${where.join(' AND ')} AND r.status='valid') r`, ...params).v;
   res.json({ rows, total, page, limit, net_total: sum });
 }));
-r.get('/receipts/options', can('payments', 'view'), (req, res) => res.json({ types: PAYMENT_TYPES, methods: PAYMENT_METHODS }));
+r.get('/receipts/options', can('payments', 'view'), (req, res) => res.json({ types: PAYMENT_TYPES, methods: paymentMethodsFor(currentRegion().config) }));
 // own-records roles (sales agents) see a receipt only when the customer or one of the sales it pays is theirs
 const RC_OWN = '(c.agent_id=? OR EXISTS(SELECT 1 FROM receipt_sales ox JOIN sales os ON os.id=ox.sale_id WHERE ox.receipt_id=r.id AND os.agent_id=?))';
 function loadReceipt(id, req) {

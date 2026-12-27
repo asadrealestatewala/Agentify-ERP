@@ -5,7 +5,7 @@ import ResourcePage, { FormModal } from '../components/ResourcePage.jsx';
 import { BackLink, Card, Empty, Field, Loading, Modal, PageHead, Select, Stat, StatusBadge } from '../components/ui.jsx';
 import { api } from '../api.js';
 import { useAuth, useFetch, useToast } from '../context.jsx';
-import { money } from '../format.js';
+import { money, payMethods, ONLINE_METHODS } from '../format.js';
 
 const devFields = [
   { name: 'name', label: 'Developer name', required: true }, { name: 'company', label: 'Company' }, { name: 'phone', label: 'Phone' },
@@ -123,7 +123,6 @@ function CombinePlotsModal({ developer, plots, onClose, onDone }) {
   );
 }
 
-const METHODS = ['Cash', 'Bank Transfer', 'Online Transfer', 'JazzCash', 'Easypaisa', 'Cheque', 'Other'];
 
 /** Staff record a customer payment the developer has approved (call, chat, cash at the developer's office). The rebate is posted with it. */
 function ApprovedPaymentModal({ developerId, files, onClose, onDone }) {
@@ -133,7 +132,7 @@ function ApprovedPaymentModal({ developerId, files, onClose, onDone }) {
   const treasury = (accounts || []).filter((a) => ['cash', 'bank', 'custody', 'online'].includes(a.subtype));
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target ? e.target.value : e });
-  const online = ['Bank Transfer', 'Online Transfer', 'JazzCash', 'Easypaisa'].includes(f.method);
+  const online = ONLINE_METHODS.includes(f.method);
   const save = async () => {
     setBusy(true);
     try {
@@ -149,7 +148,7 @@ function ApprovedPaymentModal({ developerId, files, onClose, onDone }) {
         <Field label="File" required><Select value={f.sale_id} onChange={(v) => set('sale_id')(v)} allowEmpty={false} options={files.map((p) => ({ value: p.sale_id, label: `${p.booking_id} · ${p.title} · ${p.customer_name}` }))} /></Field>
         <Field label="Amount" required><input className="input" type="number" min="0" value={f.amount} onChange={set('amount')} /></Field>
         <Field label="Payment type"><Select value={f.payment_type} onChange={(v) => set('payment_type')(v)} allowEmpty={false} options={['Booking Payment', 'Down Payment', 'Installment', 'Balloon Payment', 'Partial Payment', 'Full Payment'].map((x) => ({ value: x, label: x }))} /></Field>
-        <Field label="Method"><Select value={f.method} onChange={(v) => set('method')(v)} allowEmpty={false} options={METHODS.map((x) => ({ value: x, label: x }))} /></Field>
+        <Field label="Method"><Select value={f.method} onChange={(v) => set('method')(v)} allowEmpty={false} options={payMethods().map((x) => ({ value: x, label: x }))} /></Field>
         {online && <Field label="Transaction ID" required><input className="input" value={f.txn_id} onChange={set('txn_id')} /></Field>}
         {(online || f.method === 'Cheque') && <Field label="Bank / channel" required><input className="input" value={f.bank} onChange={set('bank')} /></Field>}
         <Field label="Date received"><input className="input" type="date" value={f.date} onChange={set('date')} /></Field>
@@ -183,7 +182,7 @@ function SendToDeveloperModal({ developerId, files, onClose, onDone }) {
         <Field label="Sent to the developer" required><input className="input" type="number" min="0" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
         <Field label="Rebate kept (optional)"><input className="input" type="number" min="0" value={f.rebate_kept} onChange={(e) => setF({ ...f, rebate_kept: e.target.value })} /></Field>
         <Field label="Sent from" required><Select value={f.account_id} onChange={(v) => setF({ ...f, account_id: v })} options={treasury.map((a) => ({ value: a.id, label: `${a.code} ${a.name}` }))} /></Field>
-        <Field label="Method"><Select value={f.method} onChange={(v) => setF({ ...f, method: v })} allowEmpty={false} options={METHODS.map((x) => ({ value: x, label: x }))} /></Field>
+        <Field label="Method"><Select value={f.method} onChange={(v) => setF({ ...f, method: v })} allowEmpty={false} options={payMethods().map((x) => ({ value: x, label: x }))} /></Field>
         <Field label="Reference / transaction ID"><input className="input" value={f.reference_no} onChange={(e) => setF({ ...f, reference_no: e.target.value })} /></Field>
         <Field label="Date sent"><input className="input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
       </div>
@@ -210,7 +209,7 @@ function FileRebateModal({ developerId, files, onClose, onDone }) {
         <Field label="File" required><Select value={f.sale_id} onChange={(v) => setF({ ...f, sale_id: v })} allowEmpty={false} options={files.map((p) => ({ value: p.sale_id, label: `${p.booking_id} · ${p.title} · ${p.customer_name}` }))} /></Field>
         <Field label="Rebate received" required><input className="input" type="number" min="0" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
         <Field label="Received into" required><Select value={f.account_id} onChange={(v) => setF({ ...f, account_id: v })} options={treasury.map((a) => ({ value: a.id, label: `${a.code} ${a.name}` }))} /></Field>
-        <Field label="Method"><Select value={f.method} onChange={(v) => setF({ ...f, method: v })} allowEmpty={false} options={METHODS.map((x) => ({ value: x, label: x }))} /></Field>
+        <Field label="Method"><Select value={f.method} onChange={(v) => setF({ ...f, method: v })} allowEmpty={false} options={payMethods().map((x) => ({ value: x, label: x }))} /></Field>
         <Field label="Reference / transaction ID"><input className="input" value={f.reference_no} onChange={(e) => setF({ ...f, reference_no: e.target.value })} /></Field>
         <Field label="Date received"><input className="input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
       </div>
@@ -235,7 +234,7 @@ function RebatePaidModal({ developerId, onClose, onDone }) {
       <p>Records that the developer paid everything currently due. It moves the amount from “Rebate receivable” into the account you choose.</p>
       <div className="form-grid">
         <Field label="Paid into" required><Select value={f.account_id} onChange={(v) => setF({ ...f, account_id: v })} options={treasury.map((a) => ({ value: a.id, label: `${a.code} ${a.name}` }))} /></Field>
-        <Field label="Method"><Select value={f.method} onChange={(v) => setF({ ...f, method: v })} allowEmpty={false} options={METHODS.map((x) => ({ value: x, label: x }))} /></Field>
+        <Field label="Method"><Select value={f.method} onChange={(v) => setF({ ...f, method: v })} allowEmpty={false} options={payMethods().map((x) => ({ value: x, label: x }))} /></Field>
         {f.method === 'Cheque' && <Field label="Cheque number"><input className="input" value={f.cheque_no} onChange={(e) => setF({ ...f, cheque_no: e.target.value })} /></Field>}
         {f.method !== 'Cash' && <Field label="Bank"><input className="input" value={f.bank} onChange={(e) => setF({ ...f, bank: e.target.value })} /></Field>}
         <Field label="Reference / transaction ID"><input className="input" value={f.reference_no} onChange={(e) => setF({ ...f, reference_no: e.target.value })} /></Field>

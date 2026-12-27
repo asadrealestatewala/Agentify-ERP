@@ -14,6 +14,7 @@ import { bad, forbidden, notFound, HttpError } from '../util.js';
 import { saveIntegration, integrationConfig, integrationRow, markTested, removeIntegration, logIntegration, mask } from '../integrations/store.js';
 import { whatsappProvider, cleanNumber, verifySignature, classifyError } from '../integrations/botlinkd.js';
 import { currentTenant } from '../context.js';
+import { toE164 } from './phone.js';
 import { whatsappAccess, REASON_TEXT } from './whatsappAccess.js';
 import { currentAssignment, logHumanResponse } from './leadFlow.js';
 import { submitLead } from './leads.js';
@@ -280,7 +281,8 @@ const renderTemplate = (tpl, values) => (tpl.preview ? tpl.preview.replace(/\{\{
  */
 export async function sendTemplateMessage(user, { thread = null, number = null, name = null, template, language = null, values = [], consent = false, mineOnly = null }) {
   if (waMode() === 'qr' && qrConfig()) throw bad('Templates belong to the official Botlinkd connection. Switch QR mode off to send one.');
-  const waId = thread ? thread.wa_id : cleanNumber(number);
+  // a number saved the local way (0300 1234567, 416 555 0100) is read with the workspace's country code first
+  const waId = thread ? thread.wa_id : cleanNumber(toE164(number) || number);
   if (!waId) throw bad('Enter the WhatsApp number in international form, digits only, for example 447700900123.');
   const tpl = (pubInfo().templates || []).find((x) => x.name === template && (!language || x.language === language));
   if (!tpl) throw bad('Choose one of the saved templates. An admin adds them in Settings > WhatsApp.');
