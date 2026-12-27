@@ -26,6 +26,7 @@ import { actionsFor, cleanAction, cleanOffers, actionsText } from '../../../shar
 import { claudeMessage, claudeAskReady, claudeWithTools } from './anthropicGateway.js';
 import { hasPerm } from '../rbac.js';
 import { activationStatus } from './activation.js';
+import { askDealHits, askDealText } from './askDealWords.js';
 
 const MAX_CHARS = 6500;
 const clip = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -68,7 +69,7 @@ export function material(q, lang = detectLanguage(q)) {
   let search = !en ? bare : `${en.query} ${bare}`;
   // drop weak matches: a hit must cover at least a fifth of the meaningful words and be near the best hit's coverage
   const strong = (s) => {
-    const all = searchKnowledge(s).slice(0, 8);
+    const all = askDealHits(searchKnowledge(s).slice(0, 8));
     const cov = all.filter((h) => h.coverage != null).map((h) => h.coverage);
     const best = cov.length ? Math.max(...cov) : 0;
     return all.filter((h) => h.coverage == null ? (!cov.length || best >= 0.5) : h.coverage >= Math.max(0.2, best - 0.2)).slice(0, 4);
@@ -82,7 +83,7 @@ export function material(q, lang = detectLanguage(q)) {
     else if (h.type === 'screen') { const sc = h.screen; out.push({ title: `Screen: ${sc.label}`, menu: `${sc.section} > ${sc.label}`, about: sc.about || '', text: `${sc.label} is under ${sc.section} in the menu (Menu path: ${sc.section} > ${sc.label}). ${sc.about || ''} Address: ${sc.path}` }); }
     else out.push({ title: `${h.version}: ${h.title}`, text: `${h.item.text}${h.item.where ? ` Where: ${h.item.where}` : ''}` });
   }
-  for (const x of searchDocs(search, systemDocs(), 3)) if (x.coverage >= 0.5) out.push({ title: x.doc.title, text: x.doc.text });
+  for (const x of searchDocs(search, systemDocs(), 3)) if (x.coverage >= 0.5) out.push({ title: askDealText(x.doc.title, x.doc), text: askDealText(x.doc.text, x.doc) });
   const blocks = []; let used = 0;
   for (const b of out) { const t = clip(b.text, 1800); if (used + t.length > MAX_CHARS) break; blocks.push({ ...b, text: t }); used += t.length; }
   return blocks;
@@ -235,8 +236,8 @@ WRITING: lead with what you CAN do or the answer itself; never open with what yo
 OFFERS: when the person asks what you can do for them, or several ACTIONS would fit, set "offers" to the list of those action keys (most useful first, at most six). The app shows them as buttons that open the card, so do not list the same actions again in the answer text; say one short line such as "Here is what I can set up for you. Tap one to start." Otherwise null.
 OUTPUT: one JSON object only, no other text: {"found": true or false, "answer": "<plain text, under 180 words>", "show_me": null or {...}, "action": null or {...}, "offers": null or [...]}.`;
 
-const tourMap = () => Object.entries(TOURS).map(([k, t]) => `${k}: ${t.title}${t.path ? ` [${t.path}]` : ' (on any page)'}`).join('; ');
-const pathMap = () => { const seen = new Set(); return SCREENS.filter((s) => !seen.has(s.path) && seen.add(s.path)).map((s) => `${s.section} > ${s.label} [${s.path}]${SCREEN_NOTES[s.path] ? ` ${clip(SCREEN_NOTES[s.path], 60)}` : ''}`).join('; '); };
+const tourMap = () => Object.entries(TOURS).map(([k, t]) => `${k}: ${askDealText(t.title, t)}${t.path ? ` [${t.path}]` : ' (on any page)'}`).join('; ');
+const pathMap = () => { const seen = new Set(); return SCREENS.filter((s) => !seen.has(s.path) && seen.add(s.path)).map((s) => `${s.section} > ${askDealText(s.label)} [${s.path}]${SCREEN_NOTES[s.path] ? ` ${clip(askDealText(SCREEN_NOTES[s.path]), 60)}` : ''}`).join('; '); };
 const PATHS = () => new Set(SCREENS.map((s) => s.path));
 const canFor = (user) => (m, a) => !!user?.perms && hasPerm(user, m, a); // a console test has no workspace user: no actions
 /** The workspace's setup checklist in words (only for people who may change settings; the owner's view of what is left). */
@@ -252,7 +253,7 @@ function setupText(user) {
 /** Show me: a known tour, or a menu address. Anything else is dropped. */
 export function cleanShow(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  if (raw.tour && TOURS[raw.tour]) return { tour: String(raw.tour), path: TOURS[raw.tour].path || null, label: TOURS[raw.tour].title };
+  if (raw.tour && TOURS[raw.tour]) return { tour: String(raw.tour), path: TOURS[raw.tour].path || null, label: askDealText(TOURS[raw.tour].title, TOURS[raw.tour]) };
   const p = String(raw.path || '').split(/[?#]/)[0];
   if (p && PATHS().has(p)) { const sc = SCREENS.find((s) => s.path === p); return { tour: null, path: p, label: `${sc.section} > ${sc.label}` }; }
   return null;
