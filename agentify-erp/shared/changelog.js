@@ -6,6 +6,14 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.195', date: '2026-12-27', title: 'Sales tax (GST/HST) on commission for Canadian workspaces',
+    items: [
+      { text: 'Canadian workspaces can charge GST/HST on their commission: enter your GST/HST number and switch it on. The rate follows your province (for example HST 13% in Ontario), or enter your accountant\'s own rates.', where: 'Settings > Payment methods > Sales tax', guide: 'sales-tax' },
+      { text: 'Closing a deal adds the tax: taken out of the seller\'s share for the seller\'s commission, added to the buyer\'s total for the buyer\'s commission and the charges you keep. It is booked as tax payable, not income, and kept back before the seller is paid.', where: 'Sales > Token & Bayana > Close sale', guide: 'sales-tax' },
+      { text: 'Download a commission invoice for the seller or the buyer, with your GST/HST number and the tax, and see the tax collected this year month by month.', where: 'Sales > Token & Bayana > a closed deal; Settings > Payment methods', guide: 'sales-tax' },
+    ],
+  },
+  {
     version: 'v1.194', date: '2026-12-27', title: 'Canadian workspaces: Interac e-Transfer, photo ID and +1 phone numbers',
     items: [
       { text: 'Canadian workspaces are offered Interac e-Transfer, bank transfer, cheque and cash for receipts, rent and client portal payments. Easypaisa and JazzCash are no longer offered outside Pakistan; past receipts keep their method.', where: 'Receipts, Rentals and the client portal', guide: 'canada-workspace-basics' },

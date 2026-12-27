@@ -19,6 +19,7 @@ import { now, today, bad, notFound, forbidden, int, moneyText, jparse } from '..
 import { postJournal, reverseJournal, assertTreasury, assertFunds } from './accounting.js';
 import { receivePayment, PAYMENT_METHODS } from './payments.js';
 import { createSale, saleSummary } from './sales.js';
+import { chargeTax, currentSalesTax, ensureTaxAccount, TAX_ACCOUNT } from './salesTax.js';
 import { audit, activity, notify, notifyPerm } from '../audit.js';
 
 const DEAL_ACCOUNTS = [
@@ -102,10 +103,11 @@ export function dealFigures(d) {
   const passTotal = charges.filter((c) => !c.keep).reduce((a, c) => a + int(c.amount), 0);
   const closed = d.status === 'closed' && live;
   const commission = closed ? d.commission_buyer + d.commission_seller : 0;
-  const sellerOwed = (closed ? d.property_value - d.commission_seller : 0) + toSeller;
+  const taxBuyer = closed ? (d.tax_buyer || 0) : 0, taxSeller = closed ? (d.tax_seller || 0) : 0;
+  const sellerOwed = (closed ? d.property_value - d.commission_seller - taxSeller : 0) + toSeller;
   const sellerPaid = payouts + direct;
   const cashIn = deposits - refund + cashFromSale;
-  const ours = closed ? commission + chargesTotal : kept;
+  const ours = closed ? commission + chargesTotal + taxBuyer + taxSeller : kept; // tax collected is held for the tax authority
   const cashForSeller = Math.max(0, cashIn - ours - payouts);
   const sellerBalance = sellerOwed - sellerPaid;
   return {
@@ -114,6 +116,7 @@ export function dealFigures(d) {
     outstanding: closed ? sale.net_price - sale.paid_amount : 0, commission, commission_buyer: closed ? d.commission_buyer : 0, commission_seller: closed ? d.commission_seller : 0,
     charges_total: closed ? chargesTotal : 0, charges_kept: closed ? chargesTotal - passTotal : 0, charges_to_pay_on: closed ? passTotal : 0, charges_paid_on: chargesPaid,
     charges_left_to_pay: closed ? passTotal - chargesPaid : 0,
+    tax_buyer: taxBuyer, tax_seller: taxSeller, tax_total: taxBuyer + taxSeller,
     seller_owed: sellerOwed, paid_to_seller: payouts, paid_direct_to_seller: direct, seller_balance: sellerBalance,
     cash_in: cashIn, payable_to_seller_now: Math.max(0, Math.min(sellerBalance, cashForSeller)),
   };
@@ -132,7 +135,7 @@ export function dealSummary(id) {
     FROM receipt_sales rs JOIN receipts r ON r.id=rs.receipt_id JOIN accounts a ON a.id=r.account_id WHERE rs.sale_id=? ORDER BY r.date, r.id`, d.sale_id) : [];
   const figures = dealFigures(d);
   return { ...d, charges: jparse(d.charges, []), figures, entries, receipts, sale: d.sale_id ? saleSummary(d.sale_id, false) : null,
-    assurances: jparse(d.assurances, null), deadline: dealDeadline(d, figures) };
+    assurances: jparse(d.assurances, null), tax_lines: jparse(d.tax_lines, []), deadline: dealDeadline(d, figures) };
 }
 
 export function listDeals(q, user) {
@@ -329,8 +332,17 @@ export function closeFigures(inp) {
   const charges = cleanCharges(inp.charges);
   const chargesTotal = charges.reduce((a, c) => a + c.amount, 0);
   const pass = charges.filter((c) => !c.keep).reduce((a, c) => a + c.amount, 0);
+  // sales tax (Canada: GST/HST) on the agency's own services: the buyer pays it on the buyer's commission and the charges
+  // the agency keeps; the seller's share is taken out of what the seller is owed. Zero where the workspace has it off.
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(inp.sale_date || '')) ? inp.sale_date : today();
+  const tax = currentSalesTax(date);
+  const taxB = chargeTax(cb + chargesTotal - pass, date), taxS = chargeTax(cs, date);
+  if (cs + taxS.total > value) throw bad('The seller’s commission and its tax cannot be more than the property value');
+  const byName = new Map();
+  for (const l of [...taxB.lines, ...taxS.lines]) byName.set(l.name, { name: l.name, rate_bp: l.rate_bp, tax: (byName.get(l.name)?.tax || 0) + l.tax });
   return { property_value: value, commission_buyer: cb, commission_seller: cs, commission: cb + cs, charges, charges_total: chargesTotal, charges_kept: chargesTotal - pass, charges_to_pay_on: pass,
-    gross_payable: value + cb + chargesTotal, seller_gets: value - cs };
+    tax_buyer: taxB.total, tax_seller: taxS.total, tax_total: taxB.total + taxS.total, tax_lines: [...byName.values()], tax_label: tax.enabled ? tax.label : null,
+    gross_payable: value + cb + chargesTotal + taxB.total, seller_gets: value - cs - taxS.total };
 }
 
 /**
@@ -358,10 +370,11 @@ export function closeDeal(id, inp, req) {
       { account: '2695', credit: c.charges_to_pay_on, contactId: d.contact_id, memo: 'Charges to pay on' },
       { account: '4710', credit: c.charges_kept, contactId: d.contact_id, memo: 'Charges kept' },
     ];
+    if (c.tax_total > 0) { ensureTaxAccount(); lines.push({ account: TAX_ACCOUNT, credit: c.tax_total, contactId: d.contact_id, memo: `${c.tax_label || 'Sales tax'} on commission and charges` }); }
     const out = createSale({
       kind: 'property', contact_id: d.contact_id, property_id: d.property_id, agent_id: d.agent_id || undefined, sale_date: saleDate,
       sale_price: c.gross_payable, discount: 0, booking_amount: f.held, num_installments: n, first_due: remaining > 0 ? inp.balance_due : undefined,
-      notes: [`Brokerage deal ${d.deal_no}. Property value ${moneyText(c.property_value)}, commission ${moneyText(c.commission)}, charges ${moneyText(c.charges_total)}.`, inp.notes].filter(Boolean).join(' '),
+      notes: [`Brokerage deal ${d.deal_no}. Property value ${moneyText(c.property_value)}, commission ${moneyText(c.commission)}, charges ${moneyText(c.charges_total)}${c.tax_total ? `, ${c.tax_label} ${moneyText(c.tax_total)}` : ''}.`, inp.notes].filter(Boolean).join(' '),
       brokerage: { deal_id: d.id, property_value: c.property_value, commission_buyer: c.commission_buyer, commission_seller: c.commission_seller, charges_total: c.charges_total, lines },
     }, req);
     const saleId = out.id;
@@ -369,8 +382,8 @@ export function closeDeal(id, inp, req) {
       receivePayment({ contact_id: d.contact_id, sale_id: saleId, amount: f.held, payment_type: 'Booking Payment', method: 'Other', date: saleDate,
         notes: `Token and bayana held on ${d.deal_no} applied to the sale` }, req, { clearing: '2680', clearingContactId: d.contact_id });
     }
-    run("UPDATE deals SET status='closed', sale_id=?, property_value=?, commission_buyer=?, commission_seller=?, charges=?, gross_payable=?, closed_at=?, updated_at=? WHERE id=?",
-      saleId, c.property_value, c.commission_buyer, c.commission_seller, JSON.stringify(c.charges), c.gross_payable, now(), now(), d.id);
+    run("UPDATE deals SET status='closed', sale_id=?, property_value=?, commission_buyer=?, commission_seller=?, charges=?, gross_payable=?, tax_buyer=?, tax_seller=?, tax_lines=?, closed_at=?, updated_at=? WHERE id=?",
+      saleId, c.property_value, c.commission_buyer, c.commission_seller, JSON.stringify(c.charges), c.gross_payable, c.tax_buyer, c.tax_seller, JSON.stringify(c.tax_lines), now(), now(), d.id);
     audit(req, 'Closed deal', 'deal', d.id, `${d.deal_no}: value ${moneyText(c.property_value)}, commission ${moneyText(c.commission)}, charges ${moneyText(c.charges_total)}, gross payable ${moneyText(c.gross_payable)}`);
     return { id: d.id, sale_id: saleId, portal: out.portal };
   });
@@ -551,4 +564,43 @@ export function runDealDeadlineTick() {
     alerts++;
   }
   return { alerts };
+}
+
+/**
+ * Commission invoice for one side of a closed deal (seller or buyer), with the sales tax charged on it and the
+ * workspace's tax registration number. Returns a spec for services/pdf.js sendPdf.
+ */
+export function commissionInvoiceSpec(id, party) {
+  const d = dealSummary(id);
+  if (!d) throw notFound('Deal not found');
+  if (d.status !== 'closed') throw bad('Close the sale first; the commission invoice is made from the closed figures');
+  const side = party === 'buyer' || party === 'seller' ? party : (d.commission_seller > 0 ? 'seller' : 'buyer');
+  const commission = side === 'seller' ? d.commission_seller : d.commission_buyer;
+  const kept = side === 'buyer' ? d.charges.filter((c) => c.keep) : [];
+  if (commission <= 0 && !kept.length) throw bad(`There is no commission charged to the ${side} on this deal`);
+  const t = currentSalesTax(String(d.closed_at || '').slice(0, 10));
+  const taxBase = commission + kept.reduce((a, c) => a + c.amount, 0);
+  const taxTotal = side === 'seller' ? d.tax_seller : d.tax_buyer;
+  // tax lines for this side, split by name in the same proportion as stored (one component in most provinces)
+  const all = d.tax_lines || [];
+  const allTotal = all.reduce((a, l) => a + l.tax, 0);
+  let left = taxTotal;
+  const taxRows = all.map((l, i) => { const v = i === all.length - 1 ? left : Math.round((taxTotal * l.tax) / (allTotal || 1)); left -= v; return { item: `${l.name} ${Number((l.rate_bp / 100).toFixed(3))}%`, amount: v }; })
+    .filter((r) => r.amount);
+  const rows = [
+    ...(commission > 0 ? [{ item: `Commission on the sale of ${d.property_title}`, amount: commission }] : []),
+    ...kept.map((c) => ({ item: c.label, amount: c.amount })),
+    ...taxRows,
+  ];
+  const billTo = side === 'seller' ? d.seller_name : d.customer_name;
+  return {
+    title: 'COMMISSION INVOICE',
+    subtitle: `Invoice ${d.deal_no}-${side === 'seller' ? 'S' : 'B'}${t.registration_no ? `\n${t.registration_label} ${t.registration_no}` : ''}`,
+    details: [['Bill to', billTo], ['Role', side === 'seller' ? 'Seller' : 'Buyer'], ['Property', d.property_title], ['Deal no.', d.deal_no], ['Sale no.', d.sale_no],
+      ['Closed on', String(d.closed_at || '').slice(0, 10)], ['Sale price', moneyText(d.property_value)], ...(t.registration_no ? [[t.registration_label, t.registration_no]] : [])],
+    columns: [{ key: 'item', label: 'Description' }, { key: 'amount', label: 'Amount', type: 'money' }],
+    rows,
+    totals: { amount: taxBase + taxTotal },
+    amount: { label: 'Total', value: moneyText(taxBase + taxTotal), sub: taxTotal ? `Includes ${moneyText(taxTotal)} ${t.label}` : undefined },
+  };
 }

@@ -88,7 +88,8 @@ function migrateAgreements() {
   const addCol = (t, name, def) => { if (cols(t).length && !cols(t).some((c) => c.name === name)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${name} ${def}`); };
   for (const [c, d] of [['notice_months', 'INTEGER'], ['police_status', 'TEXT'], ['police_station', 'TEXT'], ['police_ref', 'TEXT'], ['police_date', 'TEXT']]) addCol('leases', c, d);
   for (const [c, d] of [['balance_due_date', 'TEXT'], ['title_reference', 'TEXT'], ['buyer_default', "TEXT NOT NULL DEFAULT 'forfeit'"], ['seller_default_multiple', 'REAL NOT NULL DEFAULT 2'],
-    ['costs_by', "TEXT NOT NULL DEFAULT 'buyer'"], ['assurances', 'TEXT'], ['default_by', 'TEXT']]) addCol('deals', c, d);
+    ['costs_by', "TEXT NOT NULL DEFAULT 'buyer'"], ['assurances', 'TEXT'], ['default_by', 'TEXT'],
+    ['tax_buyer', 'INTEGER NOT NULL DEFAULT 0'], ['tax_seller', 'INTEGER NOT NULL DEFAULT 0'], ['tax_lines', 'TEXT']]) addCol('deals', c, d);
 }
 
 /** Bring databases created by earlier versions up to date (idempotent). */

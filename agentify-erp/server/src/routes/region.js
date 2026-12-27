@@ -6,6 +6,7 @@ import { get } from '../db.js';
 import { getExt, saveExt, entityExists } from '../regions/extFields.js';
 import { saveIdentity, maskedIdentity, revealIdentity } from '../regions/identity.js';
 import { currentRegion } from '../regions/runtime.js';
+import { currentSalesTax, saveSalesTax, taxCollected } from '../services/salesTax.js';
 
 const r = Router();
 const ENTITY = { contact: 'crm', property: 'properties' };
@@ -22,6 +23,16 @@ function guardEntity(req, mode) {
 
 r.get('/ext/:entity/:id', asyncH((req, res) => { const { entity, id } = guardEntity(req, 'read'); res.json(getExt(entity, id)); }));
 r.put('/ext/:entity/:id', asyncH((req, res) => { const { entity, id } = guardEntity(req, 'write'); res.json(saveExt(req, entity, id, req.body?.values || {})); }));
+
+// sales tax the workspace charges on commission (Canada: GST/HST): everyone reads it (forms show the tax), admins change it
+r.get('/sales-tax', asyncH((req, res) => res.json(currentSalesTax(req.query.date))));
+r.put('/sales-tax', can('settings', 'edit'), asyncH((req, res) => res.json(saveSalesTax(req, req.body || {}))));
+r.get('/sales-tax/collected', can('accounting', 'view'), asyncH((req, res) => {
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  const to = iso.test(String(req.query.to || '')) ? req.query.to : new Date().toISOString().slice(0, 10);
+  const from = iso.test(String(req.query.from || '')) ? req.query.from : `${to.slice(0, 4)}-01-01`;
+  res.json({ from, to, ...taxCollected(from, to) });
+}));
 
 // identity numbers: encrypted at rest, masked in the app; only an administrator can reveal one and every reveal is audited
 const idGuard = (req, mode) => {

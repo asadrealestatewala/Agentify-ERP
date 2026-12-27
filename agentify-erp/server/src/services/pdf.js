@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getSetting, uploadDir } from '../db.js';
 import { now, moneyText } from '../util.js';
+import { currentRegion } from '../regions/runtime.js';
 
 const money = (n) => `${moneyText(Math.round(Number(n) || 0))}`;
 const NAVY = '#0f1b33', GREY = '#667085', LINE = '#e4e7ec', ZEBRA = '#f7f8fa';
@@ -51,7 +52,7 @@ export function sendPdf(res, filename, spec) {
   doc.font('Helvetica-Bold').fontSize(15).fillColor(NAVY).text(b.name, tx, y, { width: W - (tx - M) - 170 });
   doc.font('Helvetica').fontSize(8.5).fillColor(GREY).text([b.address, [b.phone, b.email, b.website].filter(Boolean).join('  ·  ')].filter(Boolean).join('\n'), tx, doc.y + 1, { width: W - (tx - M) - 170 });
   doc.font('Helvetica-Bold').fontSize(13).fillColor(NAVY).text(spec.title, M, y, { width: W, align: 'right' });
-  doc.font('Helvetica').fontSize(8.5).fillColor(GREY).text([spec.subtitle, `Generated ${now()} PKT`].filter(Boolean).join('\n'), M, doc.y + 1, { width: W, align: 'right' });
+  doc.font('Helvetica').fontSize(8.5).fillColor(GREY).text([spec.subtitle, `Generated ${now()}${currentRegion().config.region === 'PK' ? ' PKT' : ''}`].filter(Boolean).join('\n'), M, doc.y + 1, { width: W, align: 'right' });
   y = Math.max(doc.y, y + 50) + 13;
   doc.moveTo(M, y).lineTo(M + W, y).lineWidth(1.5).strokeColor(NAVY).stroke();
   doc.y = y + 10;

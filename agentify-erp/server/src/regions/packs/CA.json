@@ -2,7 +2,7 @@
   "code": "CA",
   "name": "Canada",
   "status": "active",
-  "version": 5,
+  "version": 6,
   "locale": "en-CA",
   "language": "en",
   "languages": [ "en", "fr" ],
@@ -49,6 +49,30 @@
     "templates": true
   },
   "rules": [],
+  "sales_tax": {
+    "label": "GST/HST",
+    "registration_label": "GST/HST number",
+    "registration_pattern": "^\\d{9}\\s?RT\\s?\\d{4}$",
+    "registration_example": "123456789 RT0001",
+    "applies_to": "Commission and the service charges the agency keeps",
+    "needs_legal_review": true,
+    "note": "GST/HST (and QST in Quebec) on real estate commission. Provincial sales tax (PST/RST) in BC, Manitoba and Saskatchewan is not included; add it with your own rates if your accountant says it applies.",
+    "rates": {
+      "Ontario": [ { "name": "HST", "rate_bp": 1300, "from": "2010-07-01" } ],
+      "Nova Scotia": [ { "name": "HST", "rate_bp": 1500, "from": "2010-07-01", "to": "2025-03-31" }, { "name": "HST", "rate_bp": 1400, "from": "2025-04-01" } ],
+      "New Brunswick": [ { "name": "HST", "rate_bp": 1500, "from": "2016-07-01" } ],
+      "Newfoundland and Labrador": [ { "name": "HST", "rate_bp": 1500, "from": "2016-07-01" } ],
+      "Prince Edward Island": [ { "name": "HST", "rate_bp": 1500, "from": "2016-10-01" } ],
+      "Quebec": [ { "name": "GST", "rate_bp": 500, "from": "2008-01-01" }, { "name": "QST", "rate_bp": 997.5, "from": "2013-01-01" } ],
+      "Alberta": [ { "name": "GST", "rate_bp": 500, "from": "2008-01-01" } ],
+      "British Columbia": [ { "name": "GST", "rate_bp": 500, "from": "2013-04-01" } ],
+      "Manitoba": [ { "name": "GST", "rate_bp": 500, "from": "2008-01-01" } ],
+      "Saskatchewan": [ { "name": "GST", "rate_bp": 500, "from": "2008-01-01" } ],
+      "Northwest Territories": [ { "name": "GST", "rate_bp": 500, "from": "2008-01-01" } ],
+      "Nunavut": [ { "name": "GST", "rate_bp": 500, "from": "2008-01-01" } ],
+      "Yukon": [ { "name": "GST", "rate_bp": 500, "from": "2008-01-01" } ]
+    }
+  },
   "payment_methods": [ "Interac e-Transfer", "Bank Transfer", "Cheque", "Cash", "Online Transfer", "Other" ],
   "notes": "Phase 1 manifest only. Quebec requires French: fr-CA arrives with the translation phase.",
   "ext_fields": [
