@@ -91,7 +91,7 @@ function AgreementForm({ kind, recordId, start, editing, urdu, assurances, onClo
           <Party label="Seller (first party)" p={f.seller} set={set('seller')} idLabel={idLabel} />
           <Party label="Buyer (second party)" p={f.buyer} set={set('buyer')} idLabel={idLabel} />
           <Field label="Property" className="full" hint="Plot, street, sector, city and size"><input className="input" value={f.property || ''} onChange={set('property')} /></Field>
-          <Field label="Seller's title document" className="full" hint="For example: Letter No. CDA/EM/1336 dated 06-10-2021"><input className="input" value={f.title_reference || ''} onChange={set('title_reference')} /></Field>
+          <Field label="Seller's title document" className="full" hint={pk ? 'For example: Letter No. CDA/EM/1336 dated 06-10-2021' : undefined}><input className="input" value={f.title_reference || ''} onChange={set('title_reference')} /></Field>
           <Field label="Sale price"><CurrencyInput value={f.price} onChange={set('price')} /></Field>
           <Field label={pk ? 'Earnest money (bayana)' : 'Earnest money'} hint={`Balance: ${money(Math.max(0, Number(f.price || 0) - Number(f.earnest || 0)))}`}><CurrencyInput value={f.earnest} onChange={set('earnest')} /></Field>
           <Field label="Earnest paid" className="full" hint="Printed after the amount"><input className="input" value={f.earnest_method || ''} onChange={set('earnest_method')} placeholder="by Online Bank Transfer in the account of …" /></Field>

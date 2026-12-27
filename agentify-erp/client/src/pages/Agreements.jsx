@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Card, Empty, Loading, PageHead, Select } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { useAuth, useFetch } from '../context.jsx';
-import { date } from '../format.js';
+import { date, dealWords, getRegion } from '../format.js';
 
 /*
  * Agreements (v1.182): one page in the menu that lists every tenancy agreement and agreement to sell this person may see.
@@ -27,13 +27,13 @@ export default function Agreements() {
   if (!can('payments', 'view') && !can('sales', 'view')) return <Empty title="No access to agreements" hint="Agreements follow Rentals (tenancy) and Sales (agreements to sell) permissions. Ask your admin." />;
   return (
     <div>
-      <PageHead title="Agreements" sub="Tenancy agreements and agreements to sell, prepared from a lease or a token & bayana deal, printed in English or Urdu, then signed">
+      <PageHead title="Agreements" sub={dealWords(`Tenancy agreements and agreements to sell, prepared from a lease or a token & bayana deal, printed in English${getRegion().isPK ? ' or Urdu' : ''}, then signed`)}>
         {canRent && <Link className="btn" to="/rentals/leases"><Icon name="plus" size={14} />Tenancy agreement</Link>}
         {canSale && <Link className="btn primary" to="/sales/deals"><Icon name="plus" size={14} />Agreement to sell</Link>}
       </PageHead>
       {(canRent || canSale) && (
         <div className="alert" style={{ marginBottom: 12 }}>
-          <Icon name="help" size={14} /> To prepare a new agreement, open the {canRent ? <>lease (Rentals &gt; Leases &amp; Tenants) and choose the <b>Agreement</b> tab</> : null}{canRent && canSale ? ', or the ' : ''}{canSale ? <>deal (Customers &gt; Token &amp; Bayana) and scroll to <b>Agreement to sell</b></> : null}. The parties, rent or price are filled in for you.
+          <Icon name="help" size={14} /> To prepare a new agreement, open the {canRent ? <>lease (Rentals &gt; Leases &amp; Tenants) and choose the <b>Agreement</b> tab</> : null}{canRent && canSale ? ', or the ' : ''}{canSale ? <>deal ({getRegion().localize('Customers')} &gt; {dealWords('Token & Bayana')}) and scroll to <b>Agreement to sell</b></> : null}. The parties, rent or price are filled in for you.
         </div>
       )}
       <Card flush>
@@ -44,7 +44,7 @@ export default function Agreements() {
         </div>
         {error && <div className="alert err">{error}</div>}
         {!data ? <Loading /> : !data.rows.length ? (
-          <Empty title={q || status || kind ? 'No agreements match' : 'No agreements yet'} hint="Open a lease or a token & bayana deal to prepare the first one, or file an agreement you already signed on e-stamp paper." />
+          <Empty title={q || status || kind ? 'No agreements match' : 'No agreements yet'} hint={getRegion().isPK ? 'Open a lease or a token & bayana deal to prepare the first one, or file an agreement you already signed on e-stamp paper.' : dealWords('Open a lease or a token & bayana deal to prepare the first one, or file an agreement you already signed.')} />
         ) : (
           <div className="table-wrap"><table className="t"><thead><tr><th>Number</th><th>Type</th><th>Property</th><th>Owner / seller</th><th>Tenant / buyer</th><th>Date</th><th>Status</th></tr></thead>
             <tbody>{data.rows.map((a) => (

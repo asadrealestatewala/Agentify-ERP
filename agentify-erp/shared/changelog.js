@@ -6,11 +6,18 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.196', date: '2026-12-27', title: 'Deal and deposit words in your country\'s language',
+    items: [
+      { text: 'Canadian workspaces now say "Initial deposit" and "Firm deposit" instead of Token and Bayana, and the menu reads Deals & deposits. US, UK and UAE workspaces get their own words too (for example Earnest money in the US). Pakistani workspaces are unchanged.', where: 'Customers > Deals & deposits', guide: 'brokerage-deals' },
+      { text: 'Help guides, product tours and What\'s New use the same local words in those countries.', where: 'Help, tours and What\'s New', guide: 'brokerage-deals' },
+    ],
+  },
+  {
     version: 'v1.195', date: '2026-12-27', title: 'Sales tax (GST/HST) on commission for Canadian workspaces',
     items: [
       { text: 'Canadian workspaces can charge GST/HST on their commission: enter your GST/HST number and switch it on. The rate follows your province (for example HST 13% in Ontario), or enter your accountant\'s own rates.', where: 'Settings > Payment methods > Sales tax', guide: 'sales-tax' },
-      { text: 'Closing a deal adds the tax: taken out of the seller\'s share for the seller\'s commission, added to the buyer\'s total for the buyer\'s commission and the charges you keep. It is booked as tax payable, not income, and kept back before the seller is paid.', where: 'Sales > Token & Bayana > Close sale', guide: 'sales-tax' },
-      { text: 'Download a commission invoice for the seller or the buyer, with your GST/HST number and the tax, and see the tax collected this year month by month.', where: 'Sales > Token & Bayana > a closed deal; Settings > Payment methods', guide: 'sales-tax' },
+      { text: 'Closing a deal adds the tax: taken out of the seller\'s share for the seller\'s commission, added to the buyer\'s total for the buyer\'s commission and the charges you keep. It is booked as tax payable, not income, and kept back before the seller is paid.', where: 'Customers > Token & Bayana > Close sale', guide: 'sales-tax' },
+      { text: 'Download a commission invoice for the seller or the buyer, with your GST/HST number and the tax, and see the tax collected this year month by month.', where: 'Customers > Token & Bayana > a closed deal; Settings > Payment methods', guide: 'sales-tax' },
     ],
   },
   {

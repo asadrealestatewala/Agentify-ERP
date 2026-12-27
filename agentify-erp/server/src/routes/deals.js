@@ -5,7 +5,7 @@ import { get, setSetting } from '../db.js';
 import { sendPdf } from '../services/pdf.js';
 import { audit } from '../audit.js';
 import {
-  CHARGE_TYPES, listDeals, dealSummary, assertDealAccess, createDeal, addDealMoney, confirmBayana, setDealSeller, cancelDeal, reopenDeal,
+  chargeTypes, listDeals, dealSummary, assertDealAccess, createDeal, addDealMoney, confirmBayana, setDealSeller, cancelDeal, reopenDeal,
   closeFigures, closeDeal, commissionInvoiceSpec, paySeller, directToSeller, payCharge, reverseDealEntry, dealSettings, saveDealTerms, SELLER_ASSURANCES,
 } from '../services/deals.js';
 
@@ -20,8 +20,8 @@ const either = (...perms) => (req, _res, next) => (perms.some((p) => hasPerm(req
 const access = (req) => { const d = get('SELECT * FROM deals WHERE id=?', id(req)); assertDealAccess(req, d); return d; };
 const out = (req) => dealSummary(id(req));
 
-r.get('/', can('sales', 'view'), asyncH((req, res) => res.json({ rows: listDeals(req.query, req.user), charge_types: CHARGE_TYPES })));
-r.get('/meta', can('sales', 'view'), asyncH((req, res) => res.json({ charge_types: CHARGE_TYPES, assurances: SELLER_ASSURANCES, ...dealSettings(), can_edit_settings: hasPerm(req.user, 'settings', 'edit') })));
+r.get('/', can('sales', 'view'), asyncH((req, res) => res.json({ rows: listDeals(req.query, req.user), charge_types: chargeTypes() })));
+r.get('/meta', can('sales', 'view'), asyncH((req, res) => res.json({ charge_types: chargeTypes(), assurances: SELLER_ASSURANCES, ...dealSettings(), can_edit_settings: hasPerm(req.user, 'settings', 'edit') })));
 r.put('/settings', can('settings', 'edit'), asyncH((req, res) => {
   const v = req.body?.commission_base;
   if (!['commission', 'price'].includes(v)) throw bad('Choose commission or price');
