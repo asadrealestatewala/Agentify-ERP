@@ -4,6 +4,7 @@ import 'driver.js/dist/driver.css';
 import { useLocation } from 'react-router-dom';
 import { useAuth, useToast } from '../context.jsx';
 import { TOURS } from '../../../shared/help/tours.js';
+import { dealWords } from '../format.js';
 
 const onScreen = (el) => {
   if (!el) return false;
@@ -29,7 +30,7 @@ export default function ProductTour() {
     const steps = tour.steps
       .map((s) => ({ el: document.querySelector(`[data-tour="${s.target}"]`), s }))
       .filter((x) => onScreen(x.el))
-      .map(({ el, s }) => ({ element: el, popover: { title: s.title, description: s.text } }));
+      .map(({ el, s }) => ({ element: el, popover: { title: dealWords(s.title, tour), description: dealWords(s.text, tour) } }));
     if (!steps.length) { if (manual) latest.current.toast?.('Nothing to show on this screen yet.'); return; }
     const d = driver({
       showProgress: true, allowClose: true, overlayOpacity: 0.55, stagePadding: 6, popoverClass: 'erp-tour',

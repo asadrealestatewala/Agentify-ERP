@@ -7,6 +7,9 @@ let R = buildRegion({});
 /** Apply a workspace's region configuration (from /api/auth/region). */
 export function setRegion(cfg) { R = buildRegion(cfg || {}); }
 export const getRegion = () => R;
+/** Deal words for help text: a text (or a whole guide, release or tour) that talks about the token and bayana is shown with
+ * this country's deposit words. Pakistan has none, so nothing changes; text that never mentions bayana is left alone. */
+export const dealWords = (text, about = text) => (/bayana/i.test(typeof about === 'string' ? about : JSON.stringify(about || '')) ? R.dealText(text) : text);
 
 // ---- Payment methods offered to this workspace (Pakistan: wallets; Canada: Interac e-Transfer; elsewhere: no wallets)
 export { ONLINE_METHODS };

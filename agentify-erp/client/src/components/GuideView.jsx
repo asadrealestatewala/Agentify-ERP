@@ -1,5 +1,10 @@
 // A release guide: steps, things to know, FAQs. Used under What's new and in the console's Support knowledge base.
-export default function GuideView({ guide, internal = false, videoUrl }) {
+import { dealWords } from '../format.js';
+
+export default function GuideView({ guide: g, internal = false, videoUrl }) {
+  // a guide about deals uses this country's deposit words (Pakistan: Token and Bayana, unchanged)
+  const w = (s) => dealWords(s, g);
+  const guide = { ...g, who: w(g.who), steps: g.steps.map(w), limits: g.limits?.map(w), faq: g.faq?.map((f) => ({ q: w(f.q), a: w(f.a) })) };
   return (
     <div className="stack" style={{ marginTop: 6, fontSize: 13.5 }}>
       <div className="muted" style={{ fontSize: 12 }}>Who it affects: {guide.who}</div>

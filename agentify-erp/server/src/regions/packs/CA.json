@@ -2,7 +2,7 @@
   "code": "CA",
   "name": "Canada",
   "status": "active",
-  "version": 6,
+  "version": 7,
   "locale": "en-CA",
   "language": "en",
   "languages": [ "en", "fr" ],
@@ -28,7 +28,11 @@
   },
   "sub_region_label": "Province / territory",
   "sub_regions": [ "Alberta", "British Columbia", "Manitoba", "New Brunswick", "Newfoundland and Labrador", "Northwest Territories", "Nova Scotia", "Nunavut", "Ontario", "Prince Edward Island", "Quebec", "Saskatchewan", "Yukon" ],
+  "deal_charge_labels": {"cda": "Land transfer tax", "transfer": "Title registration fee", "government": "Municipal and government fees"},
   "terminology": {
+    "deal_token": "Initial deposit",
+    "deal_bayana": "Firm deposit",
+    "deal_page": "Deals & deposits",
     "customer": "Client"
   },
   "identity": {

@@ -21,7 +21,7 @@ const identity = await import('../src/regions/identity.js');
 test('every country is selectable by default and the console can still close one', () => {
   const pdb = platformDb();
   assert.deepEqual([...selectableRegions(pdb).keys()].sort(), ['AE', 'CA', 'PK', 'UK', 'US']);
-  assert.equal(regionFor({ region: 'US', money_scale: 2 }).config.pack_version, 4);
+  assert.equal(regionFor({ region: 'US', money_scale: 2 }).config.pack_version, 5);
   admin.setRegionStatus(pdb, 'US', 'draft', 'tester');
   assert.deepEqual([...selectableRegions(pdb).keys()].sort(), ['AE', 'CA', 'PK', 'UK']);
   admin.setRegionStatus(pdb, 'US', 'active', 'tester');
