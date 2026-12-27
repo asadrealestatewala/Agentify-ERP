@@ -577,6 +577,27 @@ export const GUIDES = {
       'The hand-over reuses the one-time code of Google sign-in (oauth_login_codes, 2 minutes, once) to <workspace>/login?sso=. Wrong passwords count towards each workspace account\'s own lock; locked accounts are skipped.',
       'Closed workspace databases are never opened; only a count of closed workspaces whose owner email matches is shown, to a person who already proved who they are.'],
   },
+  'sales-tax': {
+    title: 'Sales tax (GST/HST) on your commission', since: 'v1.195', module: 'Settings',
+    who: 'Canadian workspaces that are registered for GST/HST. Admins switch it on; anyone who closes deals sees the tax.',
+    keywords: ['hst', 'gst', 'qst', 'sales tax', 'tax on commission', 'gst/hst number', 'business number', 'rt0001', 'tax invoice', 'commission invoice', 'tax collected', 'cra'],
+    steps: [
+      'Open Settings > Payment methods. The Sales tax card shows the rate for your province, for example HST 13% in Ontario.',
+      'Enter your GST/HST number (for example 123456789 RT0001), switch "Charge sales tax" on and press Save sales tax.',
+      'Close a deal as usual. The tax on the seller\'s commission is taken out of what the seller is owed; the tax on the buyer\'s commission and the charges you keep is added to what the buyer pays.',
+      'The close window and the deal page show the tax. It is booked to Sales Tax Payable (account 2350), not income, and is kept back before the seller can be paid.',
+      'On a closed deal, press "Commission invoice (seller)" or "(buyer)" to download the invoice with your GST/HST number and the tax.',
+      'The Sales tax card shows the tax collected this year, month by month, to help you file your return.',
+    ],
+    limits: ['Tax is added to brokerage deals (commission and the charges you keep). Property sales by a developer, rent and expenses are not taxed by the app yet, and tax you paid on expenses (input tax credits) is not tracked.',
+      'Rates are a starting point, not tax advice. If your accountant gives you different rates (for example PST in BC, Manitoba or Saskatchewan), choose "Use my own rates" and enter them.'],
+    faq: [
+      { q: 'We are not registered yet. Do we need this?', a: 'No. Leave it off; nothing changes until you switch it on with your GST/HST number.' },
+      { q: 'A deal was closed before we switched it on. Does it get tax now?', a: 'No. Only deals closed after you switch it on are taxed. Cancel and close the sale again if you need to correct one.' },
+    ],
+    internal: ['Pack CA.json sales_tax.rates per province with from/to dates (QST 997.5 bp). shared/region/salesTax.js; server/src/services/salesTax.js; setting key sales_tax {enabled, registration_no, own_rates}.',
+      'API: GET/PUT /api/region/sales-tax, GET /api/region/sales-tax/collected (accounting view). Deals store tax_buyer, tax_seller, tax_lines; journal line to 2350. PDF: GET /api/deals/:id/commission-invoice/pdf?party=seller|buyer.'],
+  },
   'canada-workspace-basics': {
     title: 'Canadian workspaces: Interac payments, photo ID and +1 phone numbers', since: 'v1.194', module: 'Settings',
     who: 'Workspaces set to Canada. Pakistan workspaces keep Easypaisa, JazzCash, CNIC and their usual messages.',

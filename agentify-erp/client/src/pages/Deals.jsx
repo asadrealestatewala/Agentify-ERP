@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { BackLink, Card, CurrencyInput, Empty, Field, Loading, Modal, PageHead, Select, StatusBadge } from '../components/ui.jsx';
-import { api } from '../api.js';
+import { api, download } from '../api.js';
 import { useAuth, useFetch, useLookups, useToast } from '../context.jsx';
 import { date, money, todayPK, getRegion } from '../format.js';
 import { PaymentFields, emptyPayment } from './Receipts.jsx';
@@ -148,12 +148,13 @@ function CloseModal({ d, types, onClose, onDone }) {
           <td style={{ width: 220 }}><Select allowEmpty={false} value={c.keep ? 'keep' : 'pass'} onChange={(v) => setCharges((l) => l.map((x, j) => (j === i ? { ...x, keep: v === 'keep' } : x)))} options={[{ value: 'pass', label: 'We pay it on (authority)' }, { value: 'keep', label: 'We keep it (income)' }]} /></td></tr>)}</tbody></table>
       {pv && (
         <div className="grid g4" style={{ marginTop: 12 }}>
-          <Box l="Gross payable by buyer" v={money(pv.gross_payable)} hint="Value + commission + charges" />
+          <Box l="Gross payable by buyer" v={money(pv.gross_payable)} hint={pv.tax_buyer ? `Value + commission + charges + ${pv.tax_label} ${money(pv.tax_buyer)}` : 'Value + commission + charges'} />
           <Box l="Already held (token + bayana)" v={money(held)} />
           <Box l="Balance the buyer owes" v={money(balance)} tone="warn" />
-          <Box l="Owed to the seller" v={money(pv.seller_gets)} hint={`Your commission ${money(pv.commission)}`} />
+          <Box l="Owed to the seller" v={money(pv.seller_gets)} hint={pv.tax_seller ? `Your commission ${money(pv.commission)}; ${pv.tax_label} ${money(pv.tax_seller)} on the seller's commission is taken out` : `Your commission ${money(pv.commission)}`} />
         </div>
       )}
+      {pv?.tax_total > 0 && <div className="muted" style={{ marginTop: 8 }} data-tour="deal-close-tax">{pv.tax_label} charged: {pv.tax_lines.map((l) => `${l.name} ${Number((l.rate_bp / 100).toFixed(3))}% ${money(l.tax)}`).join(' + ')}. Held for the tax authority, not income.</div>}
       {balance > 0 && <div className="form-grid" style={{ marginTop: 12 }}>
         <Field label="Balance due on" required><input className="input" type="date" value={f.balance_due} onChange={(e) => set('balance_due', e.target.value)} /></Field>
         <Field label="Paid in (monthly parts)" hint="1 = all at once on that date"><input className="input" type="number" min={1} value={f.num_installments} onChange={(e) => set('num_installments', e.target.value)} /></Field>
@@ -235,6 +236,9 @@ export function DealDetail() {
         {f.seller_balance > 0 && can('payments', 'create') && <button className="btn primary" data-tour="deal-pay-seller" onClick={() => setOpen('payseller')}>Pay seller</button>}
         {d.status === 'closed' && f.outstanding > 0 && f.seller_balance > 0 && can('payments', 'create') && <button className="btn" onClick={() => setOpen('direct')}>Buyer paid seller directly</button>}
         {d.status === 'closed' && f.outstanding > 0 && can('payments', 'create') && <Link className="btn" to={`/receipts/new?contact=${d.contact_id}&sale=${d.sale_id}`}>Record buyer payment</Link>}
+        {d.status === 'closed' && ['seller', 'buyer'].filter((side) => (side === 'seller' ? d.commission_seller > 0 : d.commission_buyer > 0 || d.charges.some((c) => c.keep && c.amount > 0))).map((side) => (
+          <button key={side} className="btn" data-tour="deal-commission-invoice" onClick={() => download(`/api/deals/${d.id}/commission-invoice/pdf`, { party: side }, `commission-invoice-${d.deal_no}-${side}.pdf`).catch((e) => toast(e.message, 'err'))}>Commission invoice ({side})</button>
+        ))}
         {f.charges_left_to_pay > 0 && can('payments', 'create') && <button className="btn" onClick={() => setOpen('charge')}>Pay a charge on</button>}
         {d.status === 'cancelled' && can('payments', 'delete') && <button className="btn" onClick={async () => { const r = window.prompt('Reopen this deal? Give a reason:'); if (r) post('reopen', 'Deal reopened')({ reason: r }); }}>Reopen deal</button>}
       </PageHead>
@@ -251,12 +255,13 @@ export function DealDetail() {
           <Box l="Held for the client" v={money(f.held)} hint="Not income" />
         </div>
         {d.status === 'closed' && <div className="grid g4" style={{ marginTop: 10 }}>
-          <Box l="Gross payable" v={money(f.gross_payable)} hint="Value + commission + charges" />
+          <Box l="Gross payable" v={money(f.gross_payable)} hint={f.tax_total ? 'Value + commission + charges + tax' : 'Value + commission + charges'} />
           <Box l="Received from buyer" v={money(f.received)} tone="pos" />
           <Box l="Buyer still owes" v={money(f.outstanding)} tone={f.outstanding ? 'warn' : ''} />
           <Box l="Our commission" v={money(f.commission)} hint={`Buyer ${money(f.commission_buyer)} · seller ${money(f.commission_seller)}`} tone="pos" />
           <Box l="Charges" v={money(f.charges_total)} hint={`We keep ${money(f.charges_kept)} · to pay on ${money(f.charges_left_to_pay)}`} />
           <Box l="Owed to seller" v={money(f.seller_owed)} />
+          {f.tax_total > 0 && <Box l="Sales tax collected" v={money(f.tax_total)} hint={`${(d.tax_lines || []).map((l) => l.name).join(' + ') || 'Tax'}: buyer ${money(f.tax_buyer)} · seller ${money(f.tax_seller)}. Not income`} />}
           <Box l="Paid to seller" v={money(f.paid_to_seller + f.paid_direct_to_seller)} hint={f.paid_direct_to_seller ? `${money(f.paid_direct_to_seller)} paid by the buyer directly` : undefined} />
           <Box l="Seller balance" v={money(f.seller_balance)} tone={f.seller_balance ? 'warn' : ''} hint={f.seller_balance ? `${money(f.payable_to_seller_now)} can be paid now` : undefined} />
         </div>}

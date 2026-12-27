@@ -2,10 +2,11 @@ import { Router } from 'express';
 import { can, hasPerm, requireStaff } from '../rbac.js';
 import { asyncH, bad, forbidden } from '../util.js';
 import { get, setSetting } from '../db.js';
+import { sendPdf } from '../services/pdf.js';
 import { audit } from '../audit.js';
 import {
   CHARGE_TYPES, listDeals, dealSummary, assertDealAccess, createDeal, addDealMoney, confirmBayana, setDealSeller, cancelDeal, reopenDeal,
-  closeFigures, closeDeal, paySeller, directToSeller, payCharge, reverseDealEntry, dealSettings, saveDealTerms, SELLER_ASSURANCES,
+  closeFigures, closeDeal, commissionInvoiceSpec, paySeller, directToSeller, payCharge, reverseDealEntry, dealSettings, saveDealTerms, SELLER_ASSURANCES,
 } from '../services/deals.js';
 
 /**
@@ -31,6 +32,7 @@ r.put('/settings', can('settings', 'edit'), asyncH((req, res) => {
 r.post('/close-preview', can('sales', 'view'), asyncH((req, res) => res.json(closeFigures(req.body || {}))));
 r.post('/', either('crm:edit', 'payments:create'), asyncH((req, res) => res.status(201).json(dealSummary(createDeal(req.body || {}, req)))));
 r.get('/:id(\\d+)', can('sales', 'view'), asyncH((req, res) => { access(req); res.json(out(req)); }));
+r.get('/:id(\\d+)/commission-invoice/pdf', can('sales', 'view'), asyncH((req, res) => { const d = access(req); sendPdf(res, `commission-invoice-${d.deal_no}-${req.query.party || 'seller'}`, commissionInvoiceSpec(d.id, req.query.party)); }));
 r.post('/:id(\\d+)/money', either('crm:edit', 'payments:create'), asyncH((req, res) => { access(req); addDealMoney(id(req), req.body || {}, req); res.json(out(req)); }));
 r.post('/:id(\\d+)/confirm', either('crm:edit', 'payments:create'), asyncH((req, res) => { access(req); confirmBayana(id(req), req.body || {}, req); res.json(out(req)); }));
 r.put('/:id(\\d+)/seller', either('crm:edit', 'payments:create'), asyncH((req, res) => { access(req); setDealSeller(id(req), req.body?.seller_contact_id, req); res.json(out(req)); }));

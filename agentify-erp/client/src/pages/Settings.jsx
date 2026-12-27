@@ -8,6 +8,7 @@ import { api } from '../api.js';
 import { useAuth, useFetch, useLookups, useMeta, useToast } from '../context.jsx';
 import PushToggle from '../components/Push.jsx';
 import Icon from '../components/Icon.jsx';
+import SalesTaxCard from '../components/SalesTaxCard.jsx';
 import MenuCustomiser from '../components/MenuCustomiser.jsx';
 import { useNavGroups } from '../components/Layout.jsx';
 import { dateTime, titleCase, cur, money, getRegion } from '../format.js';
@@ -236,12 +237,12 @@ export function PaymentMethods() {
   return (
     <ResourcePage title="Payment methods" sub="Methods available on receipts and vouchers. Bank and wallet details here are shown to customers in their portal under “How to pay”. Each bank or wallet also gets its own account in the books, so you can choose it under “Paid from” and “Deposit to”." endpoint="/api/settings/lookups" module="settings" noun="payment method" tableId="lk-payment_method" filters={{ type: 'payment_method' }} limit={100}
       onChanged={() => unlinked.reload()}
-      banner={(t) => missing.length > 0 && (
+      banner={(t) => <>{getRegion().config.sales_tax && <SalesTaxCard />}{missing.length > 0 && (
         <div className="alert warn row between" style={{ marginBottom: 10, gap: 10, flexWrap: 'wrap' }}>
           <span><b>{missing.map((m) => m.value).join(', ')}</b> {missing.length === 1 ? 'is' : 'are'} not in your books yet, so {missing.length === 1 ? 'it does' : 'they do'} not show under “Paid from” or “Deposit to”.</span>
           <button className="btn sm primary" disabled={linking} onClick={() => linkAll(t)}>{linking ? 'Adding…' : 'Add to the books'}</button>
         </div>
-      )}
+      )}</>}
       fields={[{ name: 'value', label: 'Method name', required: true, placeholder: getRegion().isPK ? 'e.g. Meezan Bank — Main account' : getRegion().config.region === 'CA' ? 'e.g. RBC — Business chequing' : 'e.g. Main bank account' }, { name: 'kind', label: 'Type', type: 'select', options: PM_KINDS, allowEmpty: false }, { name: 'sort_order', label: 'Order', type: 'number' },
         { name: 'bank_name', label: 'Bank name', showIf: bank }, { name: 'account_title', label: 'Account title', showIf: acct }, { name: 'account_number', label: 'Account number', showIf: bank }, { name: 'iban', label: 'IBAN', showIf: bank },
         { name: 'branch', label: 'Branch / branch code', showIf: bank }, { name: 'swift', label: 'SWIFT / BIC (optional)', showIf: bank }, { name: 'wallet_number', label: 'Wallet / mobile number', showIf: (f) => f.kind === 'Wallet' },
