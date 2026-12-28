@@ -6,6 +6,12 @@
 // Write for customers: plain words, what changed and where to find it. See "Releases and versions" in CLAUDE.md.
 export const CHANGELOG = [
   {
+    version: 'v1.197', date: '2026-12-27', title: 'Ask uses your country\'s deal and deposit words',
+    items: [
+      { text: 'When Ask answers from the help guides, Canadian workspaces now read "Initial deposit" and "Firm deposit" (and US, UK and UAE workspaces their own words) instead of Token and Bayana. Pakistani workspaces get the same answers as before.', where: 'Ask', guide: 'brokerage-deals' },
+    ],
+  },
+  {
     version: 'v1.196', date: '2026-12-27', title: 'Deal and deposit words in your country\'s language',
     items: [
       { text: 'Canadian workspaces now say "Initial deposit" and "Firm deposit" instead of Token and Bayana, and the menu reads Deals & deposits. US, UK and UAE workspaces get their own words too (for example Earnest money in the US). Pakistani workspaces are unchanged.', where: 'Customers > Deals & deposits', guide: 'brokerage-deals' },

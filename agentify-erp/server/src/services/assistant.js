@@ -8,6 +8,7 @@ import { teamView, leaderboard, overview, salesAgents } from './goals.js';
 import { searchKnowledge, searchDocs } from '../../../shared/guides.js';
 import { isHowTo } from '../../../shared/help/askTerms.js';
 import { systemDocs } from './systemKnowledge.js';
+import { askDealHits, askDealDoc } from './askDealWords.js';
 import { ensureLibrary, visible as visibleVideos } from '../routes/training.js';
 
 const money = (n) => `${moneyText(Math.round(Number(n) || 0))}`;
@@ -83,8 +84,8 @@ export function videoLinks(user, topic, limit = 2) {
 function bestHelp(q) {
   const where = /^ ?(where|what is|what'?s|open|go to|find)\b/.test(q), process = /^ ?(how (does|do|are|is|can)|explain|tell me about|describe)\b/.test(q), roleQ = /\b(roles?|permissions?|access|allowed|who can|what can|can (see|do|view|edit|approve))\b/.test(q);
   const cands = [];
-  for (const h of searchKnowledge(q).slice(0, 6)) cands.push({ kind: h.type, rank: (h.coverage ?? 0.5) + (h.type === 'guide' ? (process && /\b(works?|working)\b|^ ?(explain|tell me about|describe)\b/.test(q) ? 0.05 : 0.25) : 0) + (h.named && where ? 0.4 : 0) + (h.type === 'release' ? -0.1 : 0), h });
-  for (const x of searchDocs(q, systemDocs(), 4)) {
+  for (const h of askDealHits(searchKnowledge(q).slice(0, 6))) cands.push({ kind: h.type, rank: (h.coverage ?? 0.5) + (h.type === 'guide' ? (process && /\b(works?|working)\b|^ ?(explain|tell me about|describe)\b/.test(q) ? 0.05 : 0.25) : 0) + (h.named && where ? 0.4 : 0) + (h.type === 'release' ? -0.1 : 0), h });
+  for (const x of searchDocs(q, systemDocs(), 4).map(askDealDoc)) {
     const d = x.doc, roleDoc = d.source === 'Roles' || d.source === 'Permissions';
     cands.push({ kind: 'system', rank: x.coverage + (d.workflow && process ? 0.2 : 0) + (roleDoc ? (roleQ ? 0.35 : -0.6) : 0), h: x });
   }
