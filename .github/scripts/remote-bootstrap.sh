@@ -82,12 +82,19 @@ for k in S3_ENDPOINT S3_REGION S3_BUCKET S3_ACCESS_KEY S3_SECRET_KEY GOOGLE_MAPS
   fi
 done
 
-if ! have nginx; then
+# Once Caddy serves the certificates (remote-tls.sh), nginx must stay off: if it is enabled again it starts first after
+# a server restart, takes ports 80/443 and answers with an old certificate, so every address shows a certificate error.
+caddy_in_charge=0
+if have caddy && grep -q "domain-check" /etc/caddy/Caddyfile 2>/dev/null; then caddy_in_charge=1; fi
+
+if [ "$caddy_in_charge" = "1" ]; then
+  echo "Caddy serves https; nginx stays off (remote-tls.sh checks which one answers)"
+elif ! have nginx; then
   echo "installing nginx"
   apt-get update -y -qq && apt-get install -y -qq nginx || echo "nginx install failed; the app will only be reachable on port 4000"
 fi
 
-if have nginx && [ ! -f /etc/nginx/sites-available/agentify-erp ]; then
+if [ "$caddy_in_charge" = "0" ] && have nginx && [ ! -f /etc/nginx/sites-available/agentify-erp ]; then
   cat > /etc/nginx/sites-available/agentify-erp <<'NGINXCONF'
 server {
     listen 80;
@@ -124,12 +131,12 @@ NGINXCONF
   fi
 fi
 
-if have nginx; then
+if [ "$caddy_in_charge" = "0" ] && have nginx; then
   systemctl enable nginx >/dev/null 2>&1 || true
   systemctl start nginx >/dev/null 2>&1 || true
 fi
 
-if have certbot && [ -f /etc/nginx/sites-available/agentify-erp ] && [ ! -d "/etc/letsencrypt/live/$DOMAIN" ]; then
+if [ "$caddy_in_charge" = "0" ] && have certbot && [ -f /etc/nginx/sites-available/agentify-erp ] && [ ! -d "/etc/letsencrypt/live/$DOMAIN" ]; then
   certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --register-unsafely-without-email --redirect || echo "certbot failed (HTTP still works)"
 fi
 
