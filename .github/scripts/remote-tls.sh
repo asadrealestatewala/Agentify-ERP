@@ -38,9 +38,21 @@ if [ -z "$probe_ip" ] || [ "$probe_ip" != "$main_ip" ]; then
 fi
 echo "tls: wildcard DNS resolves ($probe -> $probe_ip)"
 
-if systemctl is-active --quiet caddy && grep -q "domain-check" /etc/caddy/Caddyfile 2>/dev/null; then
+# "Serving" means Caddy runs AND nginx is neither running nor set to start at boot. After a server restart an enabled
+# nginx grabs ports 80/443 first (Caddy then fails to start) and hands out an old certificate; that is repaired below.
+if systemctl is-active --quiet caddy && grep -q "domain-check" /etc/caddy/Caddyfile 2>/dev/null \
+  && ! systemctl is-active --quiet nginx 2>/dev/null && ! systemctl is-enabled --quiet nginx 2>/dev/null; then
   echo "tls: Caddy is already serving certificates for workspaces"
   exit 0
+fi
+if grep -q "domain-check" /etc/caddy/Caddyfile 2>/dev/null; then
+  if systemctl is-active --quiet caddy; then
+    echo "tls: Caddy is running but nginx is set to start at boot; switching nginx off so a restart cannot take the ports"
+    systemctl stop nginx >/dev/null 2>&1 || true
+    systemctl disable nginx >/dev/null 2>&1 || true
+    exit 0
+  fi
+  echo "tls: Caddy was set up before but is not running (nginx probably took ports 80/443 after a restart); handing them back to Caddy"
 fi
 
 if ! have caddy; then
